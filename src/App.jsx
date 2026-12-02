@@ -15,7 +15,6 @@ import ResetPassword from '@/pages/ResetPassword';
 import Landing from '@/pages/Landing';
 import DraftEditor from '@/pages/DraftEditor';
 import Library from '@/pages/Library';
-import Mfa from '@/pages/Mfa';
 import WeavingCompanion from '@/pages/WeavingCompanion';
 import WarpingCompanion from '@/pages/WarpingCompanion';
 import YarnStash from '@/pages/YarnStash';
@@ -49,7 +48,6 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/mfa" element={<Mfa />} />
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/editor" element={<DraftEditor />} />
@@ -68,7 +66,7 @@ function App() {
     <ThemeProvider>
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <Router>
+        <Router basename={import.meta.env.BASE_URL}>
           <AuthenticatedApp />
         </Router>
         <Toaster />

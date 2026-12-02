@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { loomSettingsApi } from '@/lib/supabaseDb';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,11 +12,11 @@ export default function LoomSettingsSection({ onUse }) {
 
   const { data: settings = [], isLoading } = useQuery({
     queryKey: ['loom-settings'],
-    queryFn: () => base44.entities.LoomSetting.list('-updated_date'),
+    queryFn: () => loomSettingsApi.list(),
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.LoomSetting.create(data),
+    mutationFn: (data) => loomSettingsApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['loom-settings'] });
       setFormOpen(false);
@@ -26,7 +26,7 @@ export default function LoomSettingsSection({ onUse }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.LoomSetting.delete(id),
+    mutationFn: (id) => loomSettingsApi.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['loom-settings'] }),
   });
 

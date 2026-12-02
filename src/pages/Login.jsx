@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { Link, useNavigate } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
+import { useAuth } from '@/lib/AuthContext';
+import { safeReturnTo } from '@/lib/authReturnTo';
 
 export default function Login() {
+  const navigate = useNavigate();
+  const { checkUserAuth } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -18,10 +22,16 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = '/';
+      const sb = requireSupabase();
+      const { error: signInError } = await sb.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (signInError) throw signInError;
+      await checkUserAuth();
+      navigate(safeReturnTo(), { replace: true });
     } catch (err) {
-      setError(err.message || 'Login failed');
+      setError(err?.message || 'Sign in failed');
     } finally {
       setLoading(false);
     }
@@ -38,26 +48,44 @@ export default function Login() {
           <CardDescription>Sign in to Project Fibre: Weave</CardDescription>
         </CardHeader>
         <CardContent>
+          {!isSupabaseConfigured && (
+            <p className="mb-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
+              Supabase environment variables are not set yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to sign in.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label>Email</Label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="rounded-xl" />
+              <Label htmlFor="login-email">Email</Label>
+              <Input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="rounded-xl"
+              />
             </div>
             <div>
-              <Label>Password</Label>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="rounded-xl" />
+              <Label htmlFor="login-password">Password</Label>
+              <Input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="rounded-xl"
+              />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full rounded-xl" disabled={loading}>
+            <Button type="submit" className="w-full rounded-xl" disabled={loading || !isSupabaseConfigured}>
               {loading ? 'Signing in...' : 'Sign In'}
-            </Button>
-            <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => base44.auth.loginWithProvider('google', '/')}>
-              Continue with Google
             </Button>
           </form>
           <div className="mt-4 text-center text-sm space-y-1">
             <Link to="/forgot-password" className="text-primary hover:underline block">Forgot password?</Link>
-            <Link to="/register" className="text-muted-foreground hover:underline block">Don't have an account? Register</Link>
+            <Link to="/register" className="text-muted-foreground hover:underline block">Don&apos;t have an account? Register</Link>
           </div>
         </CardContent>
       </Card>

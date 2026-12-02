@@ -1,22 +1,33 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Link } from 'react-router-dom';
+import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
-    try { await base44.auth.resetPasswordRequest(email); } catch {}
-    setSent(true);
-    setLoading(false);
+    try {
+      const sb = requireSupabase();
+      const { error: resetError } = await sb.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: appUrl('/reset-password'),
+      });
+      if (resetError) throw resetError;
+      setSent(true);
+    } catch (err) {
+      setError(err?.message || 'Could not send reset email');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -29,11 +40,27 @@ export default function ForgotPassword() {
         <CardContent>
           {!sent ? (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="rounded-xl" /></div>
-              <Button type="submit" className="w-full rounded-xl" disabled={loading}>{loading ? 'Sending...' : 'Send Reset Link'}</Button>
+              <div>
+                <Label htmlFor="forgot-email">Email</Label>
+                <Input
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="rounded-xl"
+                />
+              </div>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+              <Button type="submit" className="w-full rounded-xl" disabled={loading || !isSupabaseConfigured}>
+                {loading ? 'Sending...' : 'Send Reset Link'}
+              </Button>
             </form>
           ) : (
-            <p className="text-center text-sm text-muted-foreground">If an account exists with that email, you'll receive a reset link.</p>
+            <p className="text-center text-sm text-muted-foreground">
+              If an account exists with that email, you&apos;ll receive a reset link.
+            </p>
           )}
           <p className="text-center text-sm mt-4"><Link to="/login" className="text-primary hover:underline">Back to login</Link></p>
         </CardContent>

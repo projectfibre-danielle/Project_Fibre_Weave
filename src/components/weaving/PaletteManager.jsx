@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Palette, Trash2, Check, Pencil, Save, Sparkles } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { colorPalettesApi } from '@/lib/supabaseDb';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PRESET_COLORS } from '@/lib/colorPresets';
 import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
@@ -24,14 +24,14 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
 
   const { data: palettes = [] } = useQuery({
     queryKey: ['palettes'],
-    queryFn: () => base44.entities.ColorPalette.list(),
+    queryFn: () => colorPalettesApi.list(),
   });
 
   const saveMutation = useMutation({
     mutationFn: (data) =>
       editing?.id
-        ? base44.entities.ColorPalette.update(editing.id, data)
-        : base44.entities.ColorPalette.create(data),
+        ? colorPalettesApi.update(editing.id, data)
+        : colorPalettesApi.create(data),
     onSuccess: (saved, variables) => {
       queryClient.invalidateQueries({ queryKey: ['palettes'] });
       onSelectPalette(variables.colors, variables.name);
@@ -40,7 +40,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.ColorPalette.delete(id),
+    mutationFn: (id) => colorPalettesApi.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['palettes'] }),
   });
 

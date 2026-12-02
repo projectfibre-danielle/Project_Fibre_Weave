@@ -1,86 +1,59 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Repeat } from 'lucide-react';
 
-const CELL = 18;
-const LANE = 22;
+export default function RepeatDialog({ open, onOpenChange, range, onApply }) {
+  const [count, setCount] = useState('2');
 
-// Draws the repeat marks over a bracketed range of ends or picks.
-// `mirror` measures the range from the right, because the threading is read right to left.
-// `flip` turns a horizontal bracket upside down, legs up with its count underneath.
-export default function RepeatBrackets({
-  brackets = [],
-  count = 0,
-  direction = 'horizontal',
-  mirror = false,
-  flip = false,
-  onRemove,
-  forExport = false,
-}) {
-  if (!brackets.length || !count) return null;
-  const horizontal = direction === 'horizontal';
-  // A printed export needs the deep brand plum so the marks stay legible on paper.
-  const edge = forExport ? 'border-bracket' : 'border-primary';
-  const ink = forExport ? 'text-bracket' : 'text-primary';
-  const lanes = Math.max(...brackets.map((bracket) => bracket.lane || 0)) + 1;
+  useEffect(() => {
+    if (open) setCount('2');
+  }, [open]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onApply(parseInt(count, 10));
+  };
 
   return (
-    <div
-      className="relative select-none"
-      style={horizontal
-        ? { width: count * CELL, height: LANE * lanes }
-        : { width: 34, height: count * CELL }}
-    >
-      {brackets.map((bracket, index) => {
-        const span = Math.max(0, bracket.end - bracket.start + 1);
-        const style = horizontal
-          ? {
-            left: (mirror ? count - 1 - bracket.end : bracket.start) * CELL,
-            width: span * CELL,
-            top: (bracket.lane || 0) * LANE,
-          }
-          : {
-            top: bracket.start * CELL,
-            height: span * CELL,
-            left: 0,
-          };
-        return (
-          <button
-            key={`${bracket.start}-${bracket.end}-${index}`}
-            type="button"
-            onClick={onRemove ? () => onRemove(index) : undefined}
-            title={onRemove ? 'Tap to remove this bracket' : undefined}
-            className={`absolute flex ${horizontal ? 'flex-col items-center' : 'flex-row items-center'} ${
-              onRemove ? 'cursor-pointer' : 'cursor-default'
-            }`}
-            style={style}
-          >
-            {horizontal ? (
-              flip ? (
-                <>
-                  <span className={`h-1.5 w-full rounded-t-sm border-l-2 border-r-2 border-t-2 ${edge}`} />
-                  <span className={`mt-0.5 font-heading text-[9px] font-bold leading-none ${ink}`}>
-                    {bracket.label || `${bracket.count}x`}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className={`font-heading text-[9px] font-bold leading-none ${ink}`}>
-                    {bracket.label || `${bracket.count}x`}
-                  </span>
-                  <span className={`mt-0.5 h-1.5 w-full rounded-b-sm border-b-2 border-l-2 border-r-2 ${edge}`} />
-                </>
-              )
-            ) : (
-              <>
-                {/* The long side of the bracket faces the weft, with the count on its far side */}
-                <span className={`mr-0.5 h-full w-1.5 rounded-l-sm border-b-2 border-r-2 border-t-2 ${edge}`} />
-                <span className={`font-heading text-[9px] font-bold leading-none ${ink}`}>
-                  {bracket.label || `${bracket.count}x`}
-                </span>
-              </>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xs rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="font-heading text-primary flex items-center gap-2">
+            <Repeat className="w-4 h-4" /> Mark Repeat
+          </DialogTitle>
+          <DialogDescription>
+            {range
+              ? `${range.label} ${range.start + 1}–${range.end + 1}`
+              : 'Choose how many times this section repeats.'}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="repeat-count" className="text-xs">Repeat count</Label>
+            <Input
+              id="repeat-count"
+              type="number"
+              min={2}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              className="rounded-xl"
+              autoFocus
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="rounded-full">
+              Cancel
+            </Button>
+            <Button type="submit" className="rounded-full">
+              Apply
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

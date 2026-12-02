@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import html2canvas from 'html2canvas';
-import { base44 } from '@/api/base44Client';
+import { draftRevisionsApi, DraftLimitError, FREE_DRAFT_LIMIT, weavingDraftsApi } from '@/lib/supabaseDb';
+import { useAuth } from '@/lib/AuthContext';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import useUndoRedo from '@/lib/useUndoRedo';
@@ -133,9 +134,11 @@ export default function DraftEditor() {
   const [draftId, setDraftId] = useState(null);
   const [newDraftOpen, setNewDraftOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [limitMessage, setLimitMessage] = useState('');
   const draftRef = useRef(null);
   const exportRef = useRef(null);
   const queryClient = useQueryClient();
+  const { isPro } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   // A draft opened from the library holds the editor on a loading screen until it is drawn
@@ -190,10 +193,10 @@ export default function DraftEditor() {
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       const saved = draftId
-        ? await base44.entities.WeavingDraft.update(draftId, data)
-        : await base44.entities.WeavingDraft.create(data);
+        ? await weavingDraftsApi.update(draftId, data)
+        : await weavingDraftsApi.create(data, { isPro });
       // Snapshot every save into the draft's revision history
-      await base44.entities.DraftRevision.create({
+      await draftRevisionsApi.create({
         draft_id: saved.id,
         title: data.title,
         shafts: data.shafts,
@@ -217,12 +220,19 @@ export default function DraftEditor() {
       return saved;
     },
     onSuccess: (result) => {
+      setLimitMessage('');
       if (!draftId && result?.id) setDraftId(result.id);
       queryClient.invalidateQueries({ queryKey: ['drafts'] });
       queryClient.invalidateQueries({ queryKey: ['draft-revisions', result?.id || draftId] });
       toast.success('Draft saved! ✨');
     },
     onError: (err) => {
+      if (err instanceof DraftLimitError || err?.code === 'FREE_DRAFT_LIMIT') {
+        const msg = err?.message || `Free accounts can save up to ${FREE_DRAFT_LIMIT} drafts. Delete an existing draft or upgrade to Pro to create more.`;
+        setLimitMessage(msg);
+        toast.error(msg, { duration: 6000 });
+        return;
+      }
       toast.error('Save failed: ' + (err?.message || 'Unknown error'));
     },
   });
@@ -869,6 +879,25 @@ export default function DraftEditor() {
           isSaving={saveMutation.isPending}
           draftId={draftId}
         />
+
+        {limitMessage && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <span>{limitMessage}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button asChild variant="outline" size="sm" className="h-7 rounded-full border-destructive/40 text-destructive hover:bg-destructive/10">
+                <Link to="/library">Manage drafts</Link>
+              </Button>
+              <button
+                type="button"
+                aria-label="Dismiss limit notice"
+                onClick={() => setLimitMessage('')}
+                className="p-1 hover:opacity-75"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Color + tool controls */}
         <div className="flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
