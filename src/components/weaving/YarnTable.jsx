@@ -1,0 +1,184 @@
+import React from 'react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CONSTRUCTIONS, FIBERS, gramsFor, yarnSpec } from '@/lib/projectMath';
+
+function Amount({ label, yards, grams, emphasis = false }) {
+  return (
+    <div className={`rounded-lg px-2 py-1 ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="font-heading text-sm font-bold text-foreground">
+        {grams ? `≈ ${Math.round(grams)} g` : '—'}
+      </p>
+      <p className={`font-heading text-sm font-bold ${yards ? 'text-foreground' : 'text-muted-foreground'}`}>
+        {yards ? `≈ ${Math.round(yards).toLocaleString()} yd` : 'add WPI and sizes'}
+      </p>
+    </div>
+  );
+}
+
+// One row per color in the draft, with the yarn the weaver chose for it.
+export default function YarnTable({ rows = [], details = [], stash = [], onChange }) {
+  if (!rows.length) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Add warp or weft colors to the draft and each one will appear here.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {rows.map((row) => {
+        const detail = details.find((item) => item.color === row.color) || {};
+        const spec = yarnSpec({
+          wpi: detail.wpi,
+          fiber: detail.fiber,
+          construction: detail.construction,
+        });
+        const stashItem = detail.stash_id ? stash.find((item) => item.id === detail.stash_id) : null;
+        // The whole need for this color, checked against this one stash entry.
+        const needYards = row.yards || 0;
+        // Everything this colour needs, warp and weft together.
+        const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+        const needGrams = gramsFor(row.yards, spec) || 0;
+        const gramsShort = stashItem?.grams ? Math.round(needGrams - stashItem.grams) : 0;
+        const yardsShort = stashItem?.yards ? Math.round(needYards - stashItem.yards) : 0;
+        const short = gramsShort > 0 || yardsShort > 0;
+
+        const pickStash = (value) => {
+          if (value === 'none') {
+            onChange(row.color, 'stash_id', '');
+            return;
+          }
+          const item = stash.find((entry) => entry.id === value);
+          if (!item) return;
+          onChange(row.color, 'stash_id', item.id);
+          onChange(row.color, 'name', item.name || '');
+          onChange(row.color, 'wpi', item.wpi || '');
+          onChange(row.color, 'fiber', item.fiber || '');
+          onChange(row.color, 'construction', item.construction || '');
+        };
+
+        return (
+          <div key={row.color} className="rounded-xl border border-border bg-muted/20 p-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="h-4 w-4 shrink-0 rounded border border-border"
+                style={{ background: row.color }}
+              />
+              <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-heading font-semibold uppercase tracking-wide text-secondary-foreground">
+                {row.usage}
+              </span>
+              <Input
+                value={detail.name || ''}
+                onChange={(event) => onChange(row.color, 'name', event.target.value)}
+                placeholder="Yarn name"
+                className="h-8 rounded-lg text-sm"
+              />
+            </div>
+
+            {stash.length > 0 && (
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <Select value={detail.stash_id || 'none'} onValueChange={pickStash}>
+                  <SelectTrigger className="h-8 flex-1 rounded-lg text-sm">
+                    <SelectValue placeholder="Choose yarn from stash" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not from my stash</SelectItem>
+                    {stash.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}{item.color_name ? ` · ${item.color_name}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="mt-1.5 flex flex-wrap items-end gap-1.5">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">WPI</span>
+                <Input
+                  value={detail.wpi || ''}
+                  onChange={(event) => onChange(row.color, 'wpi', event.target.value)}
+                  inputMode="numeric"
+                  placeholder="40"
+                  className="h-8 w-16 rounded-lg text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Fiber</span>
+                <Select
+                  value={detail.fiber || undefined}
+                  onValueChange={(value) => onChange(row.color, 'fiber', value)}
+                >
+                  <SelectTrigger className="h-8 w-24 rounded-lg text-sm">
+                    <SelectValue placeholder="Fiber" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FIBERS.map((fiber) => (
+                      <SelectItem key={fiber} value={fiber}>{fiber}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Ply</span>
+                <Select
+                  value={detail.construction || undefined}
+                  onValueChange={(value) => onChange(row.color, 'construction', value)}
+                >
+                  <SelectTrigger className="h-8 w-24 rounded-lg text-sm">
+                    <SelectValue placeholder="Ply" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CONSTRUCTIONS.map((construction) => (
+                      <SelectItem key={construction} value={construction}>{construction}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+              <div className="ml-auto text-right">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Yarn count</p>
+                <p className="font-heading text-sm font-bold text-foreground">
+                  {spec ? spec.label : '—'}
+                </p>
+                {spec ? (
+                  <p className="text-[10px] text-muted-foreground">
+                    ≈ {Math.round(spec.yardsPerPound).toLocaleString()} yd/lb
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <Amount label="Warp needed" yards={row.warpYards} grams={gramsFor(row.warpYards, spec)} />
+              <Amount label="Weft needed" yards={row.weftYards} grams={gramsFor(row.weftYards, spec)} />
+              <Amount label="Total needed" yards={totalYards} grams={gramsFor(totalYards, spec)} emphasis />
+            </div>
+
+            {stashItem && (
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                In your stash
+                {stashItem.color_name ? ` (${stashItem.color_name})` : ''}:
+                {stashItem.grams ? ` ${Math.round(stashItem.grams)} g` : ''}
+                {stashItem.grams && stashItem.yards ? ' ·' : ''}
+                {stashItem.yards ? ` ${Math.round(stashItem.yards).toLocaleString()} yd` : ''}
+              </p>
+            )}
+
+            {short && (
+              <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] font-heading font-semibold leading-snug text-destructive">
+                Not enough in your stash:
+                {gramsShort > 0 ? ` you need ≈ ${gramsShort} g more` : ''}
+                {gramsShort > 0 && yardsShort > 0 ? ' and' : ''}
+                {yardsShort > 0 ? ` ≈ ${yardsShort.toLocaleString()} yd more` : ''}.
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

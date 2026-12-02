@@ -1,0 +1,53 @@
+{
+  "name": "CompanionSession",
+  "type": "object",
+  "properties": {
+    "draft_id": {
+      "type": "string",
+      "description": "The saved draft this companion follows"
+    },
+    "draft_title": {
+      "type": "string",
+      "description": "Draft title when the progress was last saved"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "weaving",
+        "warping"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "Which companion this progress belongs to"
+    },
+    "position": {
+      "type": "number",
+      "default": 0,
+      "description": "Current pick (weaving) or warp end (warping), zero based"
+    },
+    "reed_size": {
+      "type": "number",
+      "description": "Reed dents per inch used for the sleying plan"
+    }
+  },
+  "required": [
+    "draft_id",
+    "kind"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

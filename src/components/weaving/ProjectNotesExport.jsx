@@ -1,0 +1,203 @@
+import React from 'react';
+import {
+  formatLength, gramsFor, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnSpec, yarnUsage,
+} from '@/lib/projectMath';
+import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { sleyingPlan } from '@/lib/companionPlans';
+
+const ROWS = [
+  { key: 'epi', label: 'EPI' },
+  { key: 'ppi', label: 'PPI' },
+  { key: 'reed_dpi', label: 'Reed DPI' },
+  { key: 'planned_width', label: 'Planned weaving width', length: true },
+  { key: 'planned_length', label: 'Needed woven length', length: true },
+  { key: 'loom_waste', label: 'Estimated loom waste', length: true },
+  { key: 'take_up', label: 'Estimated take up' },
+];
+
+// The Project Notes block printed on every PNG export.
+export default function ProjectNotesExport({
+  projectNotes = {},
+  notes = '',
+  warpEnds = 0,
+  weftPicks = 0,
+  warpColors = [],
+  weftColors = [],
+}) {
+  const units = projectNotes.units || 'in';
+  const takeUpMode = projectNotes.take_up_mode || 'percent';
+
+  const length = lengthNeeded({
+    plannedLength: projectNotes.planned_length,
+    loomWaste: projectNotes.loom_waste,
+    takeUp: projectNotes.take_up,
+    takeUpMode,
+    units,
+  });
+  const treadling = treadlingRepeatPlan({
+    ppi: projectNotes.ppi,
+    lengthInches: length?.wovenWithTakeUpInches,
+    weftPicks,
+    customCount: projectNotes.treadling_repeats,
+    mode: projectNotes.treadling_repeat_mode,
+  });
+  const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+  const threading = threadingRepeatPlan({
+    epi: projectNotes.epi,
+    plannedWidth: projectNotes.planned_width,
+    units,
+    threadCount: warpEnds,
+    customCount: projectNotes.threading_repeats,
+    mode: projectNotes.threading_repeat_mode,
+  });
+  const yarns = yarnUsage({
+    warpColors,
+    weftColors,
+    epi: projectNotes.epi,
+    ppi: projectNotes.ppi,
+    plannedWidth: projectNotes.planned_width,
+    units,
+    lengthNeededInches: length?.inches,
+    wovenLengthInches: length?.wovenWithTakeUpInches,
+    threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
+    treadlingRepeats: repeats,
+  });
+
+  const rows = ROWS
+    .filter((row) => (projectNotes[row.key] || '').trim())
+    .map((row) => {
+      const raw = projectNotes[row.key];
+      const value = row.length
+        ? `${raw} ${unitLabel(units)}`
+        : row.key === 'take_up' && takeUpMode !== 'percent'
+          ? `${raw} ${unitLabel(takeUpMode)}`
+          : row.key === 'take_up'
+            ? `${raw}%`
+            : raw;
+      return { label: row.label, value };
+    });
+
+  // The reed sleying plan sits right under the reed it comes from.
+  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi);
+  if (sley) {
+    const sleyRow = {
+      label: 'Reed sley plan',
+      value: sley.tooFine
+        ? `Reed too fine for ${projectNotes.epi} EPI`
+        : sley.repeat.period === 1
+          ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
+          : `Sley ${sley.repeat.unit.join('-')} ends per dent · repeats every ${sley.repeat.period} dents`,
+    };
+    const reedIndex = rows.findIndex((row) => row.label === 'Reed DPI');
+    if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);
+    else rows.push(sleyRow);
+  }
+
+  if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  if (threading) rows.push({ label: 'Threading repeats', value: threading.label });
+  if (repeats) rows.push({ label: 'Treadling repeats', value: `${repeats}x` });
+
+  if (!rows.length && !notes.trim() && !yarns.length) return null;
+
+  // Two columns of labels keep the printed notes wide and short.
+  const half = Math.ceil(rows.length / 2);
+  const columns = [rows.slice(0, half), rows.slice(half)].filter((column) => column.length);
+
+  return (
+    <div style={{ marginTop: 20, color: '#2d1f3d', minWidth: 420 }}>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: 1.5,
+          textTransform: 'uppercase',
+          marginBottom: 8,
+          paddingBottom: 4,
+          borderBottom: '1px solid #e8d5e0',
+        }}
+      >
+        Project Notes
+      </div>
+
+      {rows.length > 0 && (
+        <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
+          {columns.map((column, index) => (
+            <div
+              key={index}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                columnGap: 12,
+                rowGap: 4,
+                fontSize: 13,
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              {column.map((row) => (
+                <React.Fragment key={row.label}>
+                  <span style={{ color: '#8a7080' }}>{row.label}</span>
+                  <span style={{ whiteSpace: 'pre-wrap' }}>{row.value}</span>
+                </React.Fragment>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {yarns.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#8a7080' }}>
+            Yarns used
+          </div>
+          <div
+            style={{
+              marginTop: 4,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: '4px 20px',
+              fontSize: 12,
+            }}
+          >
+            {yarns.map((row) => {
+              const detail = (projectNotes.yarn_details || []).find((item) => item.color === row.color) || {};
+              const spec = yarnSpec({
+                wpi: detail.wpi,
+                fiber: detail.fiber,
+                construction: detail.construction,
+              });
+              const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+              const warpGrams = gramsFor(row.warpYards, spec);
+              const weftGrams = gramsFor(row.weftYards, spec);
+              return (
+                <div key={row.color} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ width: 10, height: 10, background: row.color, borderRadius: 2, display: 'inline-block' }} />
+                  <span style={{ fontWeight: 600 }}>{detail.name || row.color}</span>
+                  {totalYards ? (
+                    <span style={{ fontWeight: 600 }}>≈ {Math.round(totalYards).toLocaleString()} yd</span>
+                  ) : null}
+                  {spec ? <span style={{ color: '#8a7080' }}>{spec.label}</span> : null}
+                  {warpGrams ? <span>warp ≈ {Math.round(warpGrams)} g</span> : null}
+                  {weftGrams ? <span>weft ≈ {Math.round(weftGrams)} g</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {notes.trim() && (
+        <div
+          style={{
+            marginTop: rows.length || yarns.length ? 12 : 0,
+            fontSize: 13,
+            lineHeight: 1.5,
+            whiteSpace: 'pre-wrap',
+          }}
+        >
+          {notes}
+        </div>
+      )}
+    </div>
+  );
+}

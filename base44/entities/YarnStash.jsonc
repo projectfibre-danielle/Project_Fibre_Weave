@@ -1,0 +1,59 @@
+{
+  "name": "YarnStash",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Yarn name, such as 2/16 wool"
+    },
+    "color_name": {
+      "type": "string",
+      "description": "Colour of this cone or skein, such as Rosewood"
+    },
+    "color_hex": {
+      "type": "string",
+      "description": "Swatch colour of this yarn colour"
+    },
+    "fiber": {
+      "type": "string",
+      "description": "Fiber of the yarn, such as wool or cotton"
+    },
+    "construction": {
+      "type": "string",
+      "description": "Ply of the yarn, such as 2-ply or single"
+    },
+    "wpi": {
+      "type": "string",
+      "description": "Wraps per inch"
+    },
+    "grams": {
+      "type": "number",
+      "description": "Grams on hand of this yarn colour"
+    },
+    "yards": {
+      "type": "number",
+      "description": "Yards on hand of this yarn colour"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Dye lot, where it came from, anything worth remembering"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

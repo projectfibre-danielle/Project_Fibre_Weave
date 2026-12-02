@@ -1,0 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Quicksand:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 330 30% 98%;
+    --foreground: 280 20% 20%;
+    --card: 330 40% 99%;
+    --card-foreground: 280 20% 20%;
+    --popover: 330 40% 99%;
+    --popover-foreground: 280 20% 20%;
+    --primary: 330 60% 65%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 270 40% 92%;
+    --secondary-foreground: 270 30% 30%;
+    --muted: 330 20% 95%;
+    --muted-foreground: 280 10% 45%;
+    --accent: 165 40% 88%;
+    --accent-foreground: 165 40% 25%;
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 330 25% 90%;
+    --input: 330 25% 90%;
+    --ring: 330 60% 65%;
+    --chart-1: 330 60% 65%;
+    --chart-2: 270 50% 70%;
+    --chart-3: 165 45% 55%;
+    --chart-4: 45 80% 70%;
+    --chart-5: 200 60% 65%;
+    /* Filled threading cell — a deep plum mark on the pale day background */
+    --thread-fill: 280 20% 20%;
+    /* Repeat brackets print in the deep brand plum so they stay legible on paper */
+    --bracket-ink: 268 33% 18%;
+    --radius: 1rem;
+    --font-heading: 'Quicksand', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Quicksand', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sidebar-background: 330 30% 97%;
+    --sidebar-foreground: 280 20% 25%;
+    --sidebar-primary: 330 60% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 270 40% 92%;
+    --sidebar-accent-foreground: 270 30% 30%;
+    --sidebar-border: 330 25% 90%;
+    --sidebar-ring: 330 60% 65%;
+  }
+
+  /* Night mode keeps the brand pair: #2d1f3d (deep plum) and #e8b4c8 (soft rose) */
+  .dark {
+    --background: 268 33% 11%;
+    --foreground: 337 45% 93%;
+    --card: 268 30% 15%;
+    --card-foreground: 337 45% 93%;
+    --popover: 268 30% 15%;
+    --popover-foreground: 337 45% 93%;
+    --primary: 337 53% 81%;
+    --primary-foreground: 268 33% 18%;
+    --secondary: 268 24% 24%;
+    --secondary-foreground: 337 40% 92%;
+    --muted: 268 20% 20%;
+    --muted-foreground: 337 18% 70%;
+    --accent: 337 32% 26%;
+    --accent-foreground: 337 45% 92%;
+    --destructive: 0 55% 46%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 268 20% 26%;
+    --input: 268 20% 26%;
+    --ring: 337 53% 81%;
+    --chart-1: 337 53% 81%;
+    --chart-2: 268 40% 65%;
+    --chart-3: 165 40% 60%;
+    --chart-4: 45 75% 70%;
+    --chart-5: 200 55% 68%;
+    /* Night mode lifts the threading marks to a soft rose so they stay easy on the eyes */
+    --thread-fill: 337 50% 84%;
+    /* Exports always print on white, so the bracket ink stays deep in night mode too */
+    --bracket-ink: 268 33% 18%;
+    --sidebar-background: 268 33% 13%;
+    --sidebar-foreground: 337 40% 92%;
+    --sidebar-primary: 337 53% 81%;
+    --sidebar-primary-foreground: 268 33% 18%;
+    --sidebar-accent: 268 24% 22%;
+    --sidebar-accent-foreground: 337 40% 90%;
+    --sidebar-border: 268 20% 24%;
+    --sidebar-ring: 337 53% 81%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+}

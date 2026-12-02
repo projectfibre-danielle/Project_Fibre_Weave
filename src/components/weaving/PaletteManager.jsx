@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Palette, Trash2, Check, Pencil, Save, Sparkles } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { PRESET_COLORS } from '@/lib/colorPresets';
+import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
+
+function SwatchStrip({ colors, size = 'w-5 h-5' }) {
+  return (
+    <div className="flex gap-0.5 flex-wrap">
+      {colors.map((c, i) => (
+        <div key={i} className={`${size} rounded-full border border-background shadow-sm`} style={{ backgroundColor: c }} />
+      ))}
+    </div>
+  );
+}
+
+export default function PaletteManager({ currentPalette, onSelectPalette }) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const queryClient = useQueryClient();
+
+  const { data: palettes = [] } = useQuery({
+    queryKey: ['palettes'],
+    queryFn: () => base44.entities.ColorPalette.list(),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (data) =>
+      editing?.id
+        ? base44.entities.ColorPalette.update(editing.id, data)
+        : base44.entities.ColorPalette.create(data),
+    onSuccess: (saved, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['palettes'] });
+      onSelectPalette(variables.colors, variables.name);
+      setEditing(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.ColorPalette.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['palettes'] }),
+  });
+
+  const handleSave = (data) => saveMutation.mutate(data);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditing(null); }}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5 rounded-full border-primary/30 text-primary hover:bg-primary/10">
+          <Palette className="w-3.5 h-3.5" />
+          Palettes
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-heading text-primary flex items-center gap-2">
+            <Palette className="w-5 h-5" /> Color Palettes ✨
+          </DialogTitle>
+        </DialogHeader>
+
+        {editing ? (
+          <PaletteEditor
+            initial={editing}
+            saving={saveMutation.isPending}
+            onSave={handleSave}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <div className="space-y-4">
+            {/* Built-in original colors */}
+            <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-heading font-semibold text-muted-foreground">Default colors</p>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 rounded-full gap-1 px-2 text-xs border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={() => { onSelectPalette(PRESET_COLORS, 'Default colors'); setOpen(false); }}
+                  >
+                    <Check className="w-3 h-3" /> Use
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full gap-1 px-2 text-xs"
+                    onClick={() => setEditing({ name: '', colors: [...PRESET_COLORS] })}
+                  >
+                    <Pencil className="w-3 h-3" /> Edit
+                  </Button>
+                </div>
+              </div>
+              <SwatchStrip colors={PRESET_COLORS} />
+            </div>
+
+            {/* Colors used in this draft */}
+            {currentPalette?.length > 0 && (
+              <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-heading font-semibold text-muted-foreground">Colors in this draft</p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full gap-1 px-2 text-xs"
+                    onClick={() => setEditing({ name: '', colors: currentPalette })}
+                  >
+                    <Save className="w-3 h-3" /> Save as palette
+                  </Button>
+                </div>
+                <SwatchStrip colors={currentPalette} />
+              </div>
+            )}
+
+            {/* Saved palettes */}
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              {palettes.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">No saved palettes yet 🎨</p>
+              )}
+              {palettes.map((p) => (
+                <div key={p.id} className="flex items-center gap-2 p-2 rounded-xl bg-muted/50 hover:bg-muted transition-colors">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium truncate mb-1">{p.name}</p>
+                    <SwatchStrip colors={p.colors || []} />
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 shrink-0"
+                    title="Use palette"
+                    onClick={() => { onSelectPalette(p.colors || [], p.name); setOpen(false); }}
+                  >
+                    <Check className="w-3.5 h-3.5 text-primary" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 shrink-0"
+                    title="Edit palette"
+                    onClick={() => setEditing({ id: p.id, name: p.name || '', colors: p.colors || [] })}
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 shrink-0"
+                    title="Delete palette"
+                    onClick={() => deleteMutation.mutate(p.id)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-muted-foreground italic flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-primary" />
+              The palette you use becomes the swatches in both Warp and Weft pickers.
+            </p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

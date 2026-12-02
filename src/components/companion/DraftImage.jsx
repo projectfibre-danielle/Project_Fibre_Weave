@@ -1,0 +1,129 @@
+import React from 'react';
+import StaticGrid from '@/components/companion/StaticGrid';
+import RepeatBrackets from '@/components/weaving/RepeatBrackets';
+import DrawdownGrid from '@/components/weaving/DrawdownGrid';
+
+const CELL = 18;
+
+function ColorStrip({ colors = [], direction = 'horizontal' }) {
+  const horizontal = direction === 'horizontal';
+  return (
+    <div
+      className="overflow-hidden rounded-md border border-border"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: horizontal ? `repeat(${colors.length}, ${CELL}px)` : `${CELL}px`,
+        gridTemplateRows: horizontal ? `${CELL}px` : `repeat(${colors.length}, ${CELL}px)`,
+      }}
+    >
+      {colors.map((color, index) => (
+        <div key={index} style={{ width: CELL, height: CELL, background: color }} />
+      ))}
+    </div>
+  );
+}
+
+function Caption({ children }) {
+  return (
+    <span className="mb-1 text-[10px] font-heading font-bold uppercase tracking-wider text-primary">
+      {children}
+    </span>
+  );
+}
+
+// The draft as a picture: threading and tie-up for warping, drawdown and treadling for weaving.
+export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) {
+  if (!draft) return null;
+  const shafts = draft.shafts || 4;
+  const treadles = draft.treadles || 6;
+  const warpEnds = draft.warp_ends || 0;
+  const weftPicks = draft.weft_picks || 0;
+  const warpBrackets = threadingBrackets || draft.threading_brackets || [];
+
+  if (mode === 'warp') {
+    const threading = Array.from({ length: shafts }, () => Array(warpEnds).fill(false));
+    for (let end = 0; end < warpEnds; end++) {
+      for (let shaft = 0; shaft < shafts; shaft++) {
+        // Threading is read right to left, so warp end 1 is the rightmost column.
+        threading[shafts - 1 - shaft][warpEnds - 1 - end] = draft.threading?.[end]?.[shaft] || false;
+      }
+    }
+    const tieUp = Array.from({ length: shafts }, () => Array(treadles).fill(false));
+    const tieUpStates = Array.from({ length: shafts }, () => Array(treadles).fill(0));
+    for (let treadle = 0; treadle < treadles; treadle++) {
+      for (let shaft = 0; shaft < shafts; shaft++) {
+        tieUp[shafts - 1 - shaft][treadle] = draft.tie_up?.[treadle]?.[shaft] || false;
+        tieUpStates[shafts - 1 - shaft][treadle] = draft.countermarch_tie_up?.[treadle]?.[shaft] || 0;
+      }
+    }
+
+    return (
+      <div className="flex items-start gap-3 overflow-x-auto pb-1">
+        <div className="flex flex-col items-center">
+          <Caption>Threading</Caption>
+          <RepeatBrackets
+            brackets={warpBrackets}
+            count={warpEnds}
+            direction="horizontal"
+            mirror
+            flip
+          />
+          <ColorStrip colors={[...(draft.warp_colors || [])].reverse()} />
+          <StaticGrid rows={shafts} cols={warpEnds} data={threading} />
+        </div>
+        <div className="flex flex-col items-center">
+          <Caption>Tie-up</Caption>
+          <StaticGrid
+            rows={shafts}
+            cols={treadles}
+            data={draft.countermarch ? tieUpStates : tieUp}
+            triState={!!draft.countermarch}
+            getColor={() => 'hsl(330, 60%, 65%)'}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-3 overflow-x-auto pb-1">
+      <div className="flex flex-col items-center">
+        <Caption>Drawdown</Caption>
+        <DrawdownGrid
+          threading={draft.threading || []}
+          tieUp={draft.tie_up || []}
+          tieUpStates={draft.countermarch_tie_up || []}
+          treadling={draft.treadling || []}
+          warpColors={draft.warp_colors || []}
+          weftColors={draft.weft_colors || []}
+          warpEnds={warpEnds}
+          weftPicks={weftPicks}
+          sinkingShaft={!!draft.sinking_shaft}
+          countermarch={!!draft.countermarch}
+          mirror
+        />
+      </div>
+      <div className="flex flex-col items-center">
+        <Caption>Treadling</Caption>
+        <StaticGrid
+          rows={weftPicks}
+          cols={treadles}
+          data={draft.treadling || []}
+          getColor={() => 'hsl(270, 40%, 50%)'}
+        />
+      </div>
+      <div className="flex flex-col items-center">
+        <Caption>Weft</Caption>
+        <ColorStrip colors={draft.weft_colors || []} direction="vertical" />
+      </div>
+      {/* The treadling repeats sit to the right of the weft colors */}
+      <div className="mt-5">
+        <RepeatBrackets
+          brackets={draft.treadling_brackets || []}
+          count={weftPicks}
+          direction="vertical"
+        />
+      </div>
+    </div>
+  );
+}

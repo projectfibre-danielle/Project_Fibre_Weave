@@ -1,0 +1,1102 @@
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import html2canvas from 'html2canvas';
+import { base44 } from '@/api/base44Client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import useUndoRedo from '@/lib/useUndoRedo';
+import useCopyPaste from '@/lib/useCopyPaste';
+import DraftToolbar from '@/components/weaving/DraftToolbar';
+import DraftLayout from '@/components/weaving/DraftLayout';
+import pasteDraftPattern from '@/lib/pasteDraftPattern';
+import { draftFromText } from '@/lib/draftFile';
+import ColorPicker from '@/components/weaving/ColorPicker';
+import PaletteManager from '@/components/weaving/PaletteManager';
+import { ombreColors, marledColors, solidHex } from '@/lib/yarnEffects';
+import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
+import ProjectNotesExport from '@/components/weaving/ProjectNotesExport';
+import ExportLoomBadges from '@/components/weaving/ExportLoomBadges';
+import SavedDrafts from '@/components/weaving/SavedDrafts';
+import { Button } from '@/components/ui/button';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat } from 'lucide-react';
+import RepeatDialog from '@/components/weaving/RepeatDialog';
+import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
+import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import NewDraftModal from '@/components/weaving/NewDraftModal';
+import DrawMenu from '@/components/weaving/DrawMenu';
+import DraftFileMenu from '@/components/weaving/DraftFileMenu';
+import DraftHistory from '@/components/weaving/DraftHistory';
+import HelpDialog from '@/components/weaving/HelpDialog';
+import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
+
+const DEFAULT_WARP_COLOR = '#2d1f3d';
+const DEFAULT_WEFT_COLOR = '#e8b4c8';
+
+const EMPTY_PROJECT_NOTES = {
+  epi: '',
+  ppi: '',
+  reed_dpi: '',
+  planned_width: '',
+  planned_length: '',
+  loom_waste: '',
+  take_up: '',
+  threading_repeats: '',
+  threading_repeat_mode: 'auto',
+  treadling_repeats: '',
+  treadling_repeat_mode: 'auto',
+  units: 'in',
+  take_up_mode: 'percent',
+  yarn_details: [],
+};
+
+function projectNotesFromDraft(d) {
+  return {
+    epi: d.epi || '',
+    ppi: d.ppi || '',
+    reed_dpi: d.reed_dpi || '',
+    planned_width: d.planned_width || '',
+    planned_length: d.planned_length || '',
+    loom_waste: d.loom_waste || '',
+    take_up: d.take_up || '',
+    threading_repeats: d.threading_repeats || '',
+    threading_repeat_mode: d.threading_repeat_mode || 'auto',
+    treadling_repeats: d.treadling_repeats || '',
+    treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
+    units: d.units || 'in',
+    take_up_mode: d.take_up_mode || 'percent',
+    yarn_details: d.yarn_details || [],
+  };
+}
+const ZOOM_LEVELS = [0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 1.75, 2];
+
+function createEmptyGrid(rows, cols) {
+  return Array.from({ length: rows }, () => Array(cols).fill(false));
+}
+
+function createColorArray(count, color) {
+  return Array(count).fill(color);
+}
+
+// The threading is drawn right to left, so selecting and pasting work on a mirrored copy.
+function mirrorThreading(grid, ends) {
+  return grid.map((row) => Array.from({ length: ends }, (_, i) => !!row[ends - 1 - i]));
+}
+
+// A countermarch cell holds 0 (blank), 1 (lifted) or 2 (sunk).
+function createEmptyNumberGrid(rows, cols) {
+  return Array.from({ length: rows }, () => Array(cols).fill(0));
+}
+
+// Point draw sequence across n positions: e.g. n=4 → 0,1,2,3,2,1 (period 6)
+function pointSequence(total) {
+  if (total <= 1) return [0];
+  const seq = [];
+  for (let i = 0; i < total; i++) seq.push(i);
+  for (let i = total - 2; i >= 1; i--) seq.push(i);
+  return seq;
+}
+
+function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 24) {
+  return {
+    shafts,
+    treadles,
+    warpEnds,
+    weftPicks,
+    threading: createEmptyGrid(warpEnds, shafts),
+    tieUp: createEmptyGrid(treadles, shafts),
+    tieUpStates: createEmptyNumberGrid(treadles, shafts),
+    treadling: createEmptyGrid(weftPicks, treadles),
+    warpColors: createColorArray(warpEnds, DEFAULT_WARP_COLOR),
+    weftColors: createColorArray(weftPicks, DEFAULT_WEFT_COLOR),
+    threadingBrackets: [],
+    treadlingBrackets: [],
+  };
+}
+
+export default function DraftEditor() {
+  const { state: draft, pushState, undo, redo, canUndo, canRedo, setState: setDraft } = useUndoRedo(buildInitialState());
+  const [title, setTitle] = useState('Untitled Draft');
+  const [notes, setNotes] = useState('');
+  const [projectNotes, setProjectNotes] = useState(EMPTY_PROJECT_NOTES);
+  const [sinkingShaft, setSinkingShaft] = useState(false);
+  const [countermarch, setCountermarch] = useState(false);
+  const [multipleTreadles, setMultipleTreadles] = useState(false);
+  const [activeWarpColor, setActiveWarpColor] = useState(DEFAULT_WARP_COLOR);
+  const [activeWeftColor, setActiveWeftColor] = useState(DEFAULT_WEFT_COLOR);
+  // A picked palette replaces the swatches shown inside the colour pickers
+  const [activePalette, setActivePalette] = useState(null);
+  const [eraserMode, setEraserMode] = useState(false);
+  const [yarnBrush, setYarnBrush] = useState(null); // { target, mode, colorA, colorB }
+  const [barMode, setBarMode] = useState('paint'); // 'paint' = drag to fill, 'picker' = tap an end for its own color
+  const [zoom, setZoom] = useState(1);
+  const cp = useCopyPaste();
+  const [draftId, setDraftId] = useState(null);
+  const [newDraftOpen, setNewDraftOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const draftRef = useRef(null);
+  const exportRef = useRef(null);
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // A draft opened from the library holds the editor on a loading screen until it is drawn
+  const [loadingDraft, setLoadingDraft] = useState(
+    location.state?.draft ? location.state.draft.title || 'Untitled Draft' : null
+  );
+
+  // Pinch-to-zoom
+  const lastPinchDist = useRef(null);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onTouchMove = (e) => {
+      if (e.touches.length !== 2) return;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      if (lastPinchDist.current !== null) {
+        const delta = dist - lastPinchDist.current;
+        if (Math.abs(delta) > 2) {
+          setZoom(prev => {
+            const idx = ZOOM_LEVELS.indexOf(prev);
+            if (delta > 0 && idx < ZOOM_LEVELS.length - 1) return ZOOM_LEVELS[idx + 1];
+            if (delta < 0 && idx > 0) return ZOOM_LEVELS[idx - 1];
+            return prev;
+          });
+        }
+      }
+      lastPinchDist.current = dist;
+    };
+    const onTouchEnd = () => { lastPinchDist.current = null; };
+    el.addEventListener('touchmove', onTouchMove, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+    };
+    // The grid container only exists once the loading screen is gone
+  }, [loadingDraft]);
+
+  const zoomIn = () => setZoom(prev => {
+    const idx = ZOOM_LEVELS.indexOf(prev);
+    return idx < ZOOM_LEVELS.length - 1 ? ZOOM_LEVELS[idx + 1] : prev;
+  });
+  const zoomOut = () => setZoom(prev => {
+    const idx = ZOOM_LEVELS.indexOf(prev);
+    return idx > 0 ? ZOOM_LEVELS[idx - 1] : prev;
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (data) => {
+      const saved = draftId
+        ? await base44.entities.WeavingDraft.update(draftId, data)
+        : await base44.entities.WeavingDraft.create(data);
+      // Snapshot every save into the draft's revision history
+      await base44.entities.DraftRevision.create({
+        draft_id: saved.id,
+        title: data.title,
+        shafts: data.shafts,
+        treadles: data.treadles,
+        warp_ends: data.warp_ends,
+        weft_picks: data.weft_picks,
+        threading: data.threading,
+        tie_up: data.tie_up,
+        countermarch_tie_up: data.countermarch_tie_up,
+        treadling: data.treadling,
+        warp_colors: data.warp_colors,
+        weft_colors: data.weft_colors,
+        notes: data.notes,
+        threading_brackets: data.threading_brackets,
+        treadling_brackets: data.treadling_brackets,
+        ...projectNotesFromDraft(data),
+        sinking_shaft: data.sinking_shaft,
+        countermarch: data.countermarch,
+        multiple_treadles: data.multiple_treadles,
+      });
+      return saved;
+    },
+    onSuccess: (result) => {
+      if (!draftId && result?.id) setDraftId(result.id);
+      queryClient.invalidateQueries({ queryKey: ['drafts'] });
+      queryClient.invalidateQueries({ queryKey: ['draft-revisions', result?.id || draftId] });
+      toast.success('Draft saved! ✨');
+    },
+    onError: (err) => {
+      toast.error('Save failed: ' + (err?.message || 'Unknown error'));
+    },
+  });
+
+  const handleSave = useCallback(() => {
+    saveMutation.mutate({
+      title,
+      shafts: draft.shafts,
+      treadles: draft.treadles,
+      warp_ends: draft.warpEnds,
+      weft_picks: draft.weftPicks,
+      threading: draft.threading,
+      tie_up: draft.tieUp,
+      countermarch_tie_up: draft.tieUpStates,
+      treadling: draft.treadling,
+      warp_colors: draft.warpColors,
+      weft_colors: draft.weftColors,
+      color_palette: [...new Set([...draft.warpColors, ...draft.weftColors])],
+      notes,
+      ...projectNotes,
+      threading_brackets: draft.threadingBrackets || [],
+      treadling_brackets: draft.treadlingBrackets || [],
+      sinking_shaft: sinkingShaft,
+      countermarch,
+      multiple_treadles: multipleTreadles,
+    });
+  }, [title, draft, notes, projectNotes, draftId, sinkingShaft, countermarch, multipleTreadles]);
+
+  // Export: render a hidden full-size version at scale 1 and capture it
+  const handleDownload = async () => {
+    if (!exportRef.current) return;
+    // Temporarily make it visible off-screen for full capture
+    exportRef.current.style.visibility = 'visible';
+    exportRef.current.style.position = 'fixed';
+    exportRef.current.style.left = '-99999px';
+    exportRef.current.style.top = '0';
+    await new Promise(r => setTimeout(r, 100));
+    const canvas = await html2canvas(exportRef.current, { backgroundColor: '#fff', scale: 2, useCORS: true });
+    exportRef.current.style.visibility = 'hidden';
+    exportRef.current.style.position = 'absolute';
+    const link = document.createElement('a');
+    link.download = `${title || 'draft'}.png`;
+    link.href = canvas.toDataURL();
+    link.click();
+    toast.success('Downloaded! 📥');
+  };
+
+  const handleSettingsChange = ({ shafts, treadles, warpEnds, weftPicks }) => {
+    const newState = buildInitialState(shafts, treadles, warpEnds, weftPicks);
+    const commonEnds = Math.min(warpEnds, draft.warpEnds);
+    const commonPicks = Math.min(weftPicks, draft.weftPicks);
+    const commonShafts = Math.min(shafts, draft.shafts);
+    const commonTreadles = Math.min(treadles, draft.treadles);
+
+    const warpOffset = warpEnds - draft.warpEnds;
+    for (let newE = 0; newE < warpEnds; newE++) {
+      const oldE = newE - warpOffset;
+      if (oldE < 0 || oldE >= draft.warpEnds) continue;
+      for (let s = 0; s < commonShafts; s++) {
+        newState.threading[newE][s] = draft.threading[oldE]?.[s] || false;
+      }
+      newState.warpColors[newE] = draft.warpColors[oldE] || DEFAULT_WARP_COLOR;
+    }
+
+    for (let t = 0; t < commonTreadles; t++) {
+      for (let s = 0; s < commonShafts; s++) {
+        newState.tieUp[t][s] = draft.tieUp[t]?.[s] || false;
+        newState.tieUpStates[t][s] = draft.tieUpStates?.[t]?.[s] || (draft.tieUp[t]?.[s] ? 1 : 0);
+      }
+    }
+
+    for (let p = 0; p < commonPicks; p++) {
+      for (let t = 0; t < commonTreadles; t++) {
+        newState.treadling[p][t] = draft.treadling[p]?.[t] || false;
+      }
+      newState.weftColors[p] = draft.weftColors[p] || DEFAULT_WEFT_COLOR;
+    }
+
+    // Brackets only stay while the range they mark still exists.
+    newState.threadingBrackets = (draft.threadingBrackets || []).filter((b) => b.end < warpEnds);
+    newState.treadlingBrackets = (draft.treadlingBrackets || []).filter((b) => b.end < weftPicks);
+
+    pushState(newState);
+  };
+
+  const handleThreadingToggle = useCallback((end, shaft, value) => {
+    const next = { ...draft, threading: draft.threading.map((row, e) => {
+      if (e !== end) return row;
+      const newRow = Array(draft.shafts).fill(false);
+      if (!eraserMode && value) newRow[shaft] = true;
+      return newRow;
+    })};
+    pushState(next);
+  }, [draft, pushState, eraserMode]);
+
+  // In countermarch mode the value is 0/1/2; otherwise it stays a boolean.
+  const handleTieUpToggle = useCallback((treadle, shaft, value) => {
+    const lifted = value === true || value === 1;
+    const state = typeof value === 'number' ? value : lifted ? 1 : 0;
+    const next = {
+      ...draft,
+      tieUp: draft.tieUp.map((row, t) => {
+        if (t !== treadle) return row;
+        const newRow = [...row];
+        newRow[shaft] = lifted;
+        return newRow;
+      }),
+      tieUpStates: (draft.tieUpStates || createEmptyNumberGrid(draft.treadles, draft.shafts)).map((row, t) => {
+        if (t !== treadle) return row;
+        const newRow = [...row];
+        newRow[shaft] = state;
+        return newRow;
+      }),
+    };
+    pushState(next);
+  }, [draft, pushState]);
+
+  const handleTreadlingToggle = useCallback((pick, treadle, value) => {
+    const next = { ...draft, treadling: draft.treadling.map((row, p) => {
+      if (p !== pick) return row;
+      // Several peddles may lift the same pick only when the loom is set up for it.
+      if (multipleTreadles) {
+        const multiRow = [...row];
+        multiRow[treadle] = eraserMode ? false : value;
+        return multiRow;
+      }
+      const newRow = Array(draft.treadles).fill(false);
+      if (!eraserMode && value) newRow[treadle] = true;
+      return newRow;
+    })};
+    pushState(next);
+  }, [draft, pushState, eraserMode, multipleTreadles]);
+
+  const handleWarpColorChange = (index, color) => {
+    const next = { ...draft, warpColors: draft.warpColors.map((c, i) => i === index ? color : c) };
+    pushState(next);
+  };
+
+  const handleWeftColorChange = (index, color) => {
+    const next = { ...draft, weftColors: draft.weftColors.map((c, i) => i === index ? color : c) };
+    pushState(next);
+  };
+
+  const handleFillAll = (target) => {
+    const key = target === 'warp' ? 'warpColors' : 'weftColors';
+    const count = target === 'warp' ? draft.warpEnds : draft.weftPicks;
+    const color = target === 'warp' ? activeWarpColor : activeWeftColor;
+    pushState({ ...draft, [key]: Array(count).fill(color) });
+  };
+
+  // Paint the active solid color — or the armed ombré / marled yarn — on the dragged span
+  const handlePaintRange = (target, from, to) => {
+    const key = target === 'warp' ? 'warpColors' : 'weftColors';
+    const count = to - from + 1;
+    const usesYarn = yarnBrush && yarnBrush.target === target;
+    const generated = usesYarn
+      ? (yarnBrush.mode === 'ombre'
+        ? ombreColors(yarnBrush.colorA, yarnBrush.colorB, count)
+        : marledColors(yarnBrush.colorA, yarnBrush.colorB, count))
+      : Array(count).fill(target === 'warp' ? activeWarpColor : activeWeftColor);
+    // The warp is drawn right to left, so its gradient is laid out in the same direction.
+    const ordered = target === 'warp' ? [...generated].reverse() : generated;
+    const next = draft[key].map((c, i) => (i >= from && i <= to ? ordered[i - from] : c));
+    pushState({ ...draft, [key]: next });
+  };
+
+  // Copy: called after selection is made — copying arms pasting itself
+  const handleCopyThreading = () => {
+    // Copied from the mirrored view so the pattern keeps its place on screen.
+    cp.copySelection(mirrorThreading(draft.threading, draft.warpEnds), 'threading');
+    toast.success('Copied — tap the starting warp end to paste left');
+  };
+  const handleCopyTreadling = () => {
+    cp.copySelection(draft.treadling, 'treadling');
+    toast.success('Copied — tap the starting weft pick to paste down');
+  };
+  const handleCopyTieUp = () => {
+    cp.copySelection(draft.tieUp, 'tieup');
+    toast.success('Copied — tap the starting treadle to paste right');
+  };
+
+  // The tapped end/pick/treadle starts the sequence; copied assignments stay unchanged.
+  const handleThreadingPaste = useCallback((row, col) => {
+    if (!cp.clipboard) return;
+    const ends = draft.warpEnds;
+    const result = pasteDraftPattern({
+      grid: mirrorThreading(draft.threading, ends),
+      clipboard: cp.clipboard, row, col, horizontal: true, direction: -1,
+    });
+    if (result.error) { toast.error(result.error); return; }
+    pushState({ ...draft, threading: mirrorThreading(result.grid, ends) });
+    toast.success('Pasted', { duration: 800 });
+  }, [cp.clipboard, draft, pushState]);
+
+  const handleTreadlingPaste = useCallback((row, col) => {
+    if (!cp.clipboard) return;
+    // With the multiple-peddle toggle off, a paste keeps one treadle per pick.
+    const clipboard = !multipleTreadles && cp.clipboard.source === 'treadling'
+      ? {
+        ...cp.clipboard,
+        assignments: cp.clipboard.assignments.map((a) => (Array.isArray(a) ? a.slice(0, 1) : a)),
+      }
+      : cp.clipboard;
+    const result = pasteDraftPattern({ grid: draft.treadling, clipboard, row, col });
+    if (result.error) { toast.error(result.error); return; }
+    pushState({ ...draft, treadling: result.grid });
+    toast.success('Pasted', { duration: 800 });
+  }, [cp.clipboard, draft, pushState, multipleTreadles]);
+
+  // Tie-up reads left to right, so its treadles continue to the right of the tap.
+  const handleTieUpPaste = useCallback((row, col) => {
+    if (!cp.clipboard) return;
+    const result = pasteDraftPattern({ grid: draft.tieUp, clipboard: cp.clipboard, row, col, horizontal: true });
+    if (result.error) { toast.error(result.error); return; }
+    pushState({ ...draft, tieUp: result.grid });
+    toast.success('Pasted', { duration: 800 });
+  }, [cp.clipboard, draft, pushState]);
+
+  // The pickers follow the draft that was just loaded, so the color shown is the yarn in use.
+  const syncActiveColors = (state) => {
+    if (state.warpColors?.length) setActiveWarpColor(state.warpColors[0]);
+    if (state.weftColors?.length) setActiveWeftColor(state.weftColors[0]);
+  };
+
+  const handleLoadDraft = (d) => {
+    setTitle(d.title || 'Untitled Draft');
+    setNotes(d.notes || '');
+    setProjectNotes(projectNotesFromDraft(d));
+    setSinkingShaft(!!d.sinking_shaft);
+    setCountermarch(!!d.countermarch);
+    setMultipleTreadles(!!d.multiple_treadles && !d.countermarch);
+    setDraftId(d.id);
+    const loaded = {
+      shafts: d.shafts || 4,
+      treadles: d.treadles || 6,
+      warpEnds: d.warp_ends || 24,
+      weftPicks: d.weft_picks || 24,
+      threading: d.threading || createEmptyGrid(d.warp_ends || 24, d.shafts || 4),
+      tieUp: d.tie_up || createEmptyGrid(d.treadles || 6, d.shafts || 4),
+      tieUpStates: d.countermarch_tie_up || createEmptyNumberGrid(d.treadles || 6, d.shafts || 4),
+      treadling: d.treadling || createEmptyGrid(d.weft_picks || 24, d.treadles || 6),
+      warpColors: d.warp_colors || createColorArray(d.warp_ends || 24, DEFAULT_WARP_COLOR),
+      weftColors: d.weft_colors || createColorArray(d.weft_picks || 24, DEFAULT_WEFT_COLOR),
+      threadingBrackets: d.threading_brackets || [],
+      treadlingBrackets: d.treadling_brackets || [],
+    };
+    pushState(loaded);
+    syncActiveColors(loaded);
+  };
+
+  const handleCreateDraft = ({ shafts, treadles, warpEnds, weftPicks, sinkingShaft, countermarch, multipleTreadles }) => {
+    setDraftId(null);
+    setTitle('Untitled Draft');
+    setNotes('');
+    setProjectNotes(EMPTY_PROJECT_NOTES);
+    setSinkingShaft(!!sinkingShaft);
+    setCountermarch(!!countermarch);
+    setMultipleTreadles(!!multipleTreadles && !countermarch);
+    setActiveWarpColor(DEFAULT_WARP_COLOR);
+    setActiveWeftColor(DEFAULT_WEFT_COLOR);
+    setDraft(buildInitialState(shafts, treadles, warpEnds, weftPicks));
+  };
+
+  // A .wif file opened from the New Draft dialog skips the loom questions
+  const handleOpenDraftFile = async (file) => {
+    try {
+      const parsed = draftFromText(await file.text(), file.name);
+      handleImport(parsed);
+      toast.success('Draft file opened! ✨');
+    } catch {
+      toast.error('Could not read that file.');
+    }
+  };
+
+  const handleImport = ({ title: t, notes: n, state, multipleTreadles: multi }) => {
+    setDraftId(null);
+    setTitle(t);
+    setNotes(n);
+    setProjectNotes(EMPTY_PROJECT_NOTES);
+    setCountermarch(false);
+    // An imported file that presses several peddles per pick switches the mode on.
+    if (multi) setMultipleTreadles(true);
+    pushState({ ...state, threadingBrackets: [], treadlingBrackets: [] });
+    syncActiveColors(state);
+  };
+
+  const handleRestoreRevision = (rev) => {
+    setTitle(rev.title || 'Untitled Draft');
+    setNotes(rev.notes || '');
+    setProjectNotes(projectNotesFromDraft(rev));
+    setSinkingShaft(!!rev.sinking_shaft);
+    setCountermarch(!!rev.countermarch);
+    setMultipleTreadles(!!rev.multiple_treadles && !rev.countermarch);
+    const restored = {
+      shafts: rev.shafts || 4,
+      treadles: rev.treadles || 4,
+      warpEnds: rev.warp_ends || 24,
+      weftPicks: rev.weft_picks || 24,
+      threading: rev.threading || createEmptyGrid(rev.warp_ends || 24, rev.shafts || 4),
+      tieUp: rev.tie_up || createEmptyGrid(rev.treadles || 4, rev.shafts || 4),
+      tieUpStates: rev.countermarch_tie_up || createEmptyNumberGrid(rev.treadles || 4, rev.shafts || 4),
+      treadling: rev.treadling || createEmptyGrid(rev.weft_picks || 24, rev.treadles || 4),
+      warpColors: rev.warp_colors || createColorArray(rev.warp_ends || 24, DEFAULT_WARP_COLOR),
+      weftColors: rev.weft_colors || createColorArray(rev.weft_picks || 24, DEFAULT_WEFT_COLOR),
+      threadingBrackets: rev.threading_brackets || [],
+      treadlingBrackets: rev.treadling_brackets || [],
+    };
+    pushState(restored);
+    syncActiveColors(restored);
+    toast.success('Revision restored ✨');
+  };
+
+  // A draft or a loom setting opened from the library arrives with the navigation.
+  useEffect(() => {
+    const incomingDraft = location.state?.draft;
+    const incomingLoom = location.state?.loomSetting;
+    if (!incomingDraft && !incomingLoom) return;
+    if (incomingDraft) handleLoadDraft(incomingDraft);
+    setLoadingDraft(null);
+    if (incomingLoom) {
+      handleSettingsChange({
+        shafts: incomingLoom.shafts || 4,
+        treadles: incomingLoom.treadles || 6,
+        warpEnds: draft.warpEnds,
+        weftPicks: draft.weftPicks,
+      });
+      setSinkingShaft(!!incomingLoom.sinking_shaft);
+      setCountermarch(!!incomingLoom.countermarch);
+      setMultipleTreadles(!!incomingLoom.multiple_treadles && !incomingLoom.countermarch);
+      toast.success(`Loom setting "${incomingLoom.name}" applied ✨`);
+    }
+    navigate('/editor', { replace: true });
+  }, [location.state]);
+
+  // "Start weaving" from the landing page asks about the loom first, the same as New Draft.
+  useEffect(() => {
+    if (!location.state?.newDraft) return;
+    setNewDraftOpen(true);
+    navigate('/editor', { replace: true });
+  }, [location.state]);
+
+  const applyThreadingStraight = () => {
+    const threading = draft.threading.map((_, e) => {
+      const row = Array(draft.shafts).fill(false);
+      // Shaft 1 is the bottom row of the grid, so the draw climbs from there
+      row[e % draft.shafts] = true;
+      return row;
+    });
+    pushState({ ...draft, threading });
+  };
+
+  const applyThreadingPoint = () => {
+    const seq = pointSequence(draft.shafts);
+    const threading = draft.threading.map((_, e) => {
+      const row = Array(draft.shafts).fill(false);
+      // Read left to right, starting at shaft 1 on the bottom row.
+      row[seq[e % seq.length]] = true;
+      return row;
+    });
+    pushState({ ...draft, threading });
+  };
+
+  const applyTreadlingStraight = () => {
+    const treadling = draft.treadling.map((_, p) => {
+      const row = Array(draft.treadles).fill(false);
+      row[p % draft.treadles] = true;
+      return row;
+    });
+    pushState({ ...draft, treadling });
+  };
+
+  const applyTreadlingPoint = () => {
+    const seq = pointSequence(draft.treadles);
+    const treadling = draft.treadling.map((_, p) => {
+      const row = Array(draft.treadles).fill(false);
+      row[seq[p % seq.length]] = true;
+      return row;
+    });
+    pushState({ ...draft, treadling });
+  };
+
+  // A selected run of ends or picks can be marked as a repeat, shown as [#x] on the draft.
+  const repeatRange = (() => {
+    if (!cp.selection) return null;
+    const { r1, r2, c1, c2 } = cp.selection;
+    if (cp.source === 'threading') {
+      // Columns are shown right to left, so the selection maps back onto end numbers.
+      return {
+        axis: 'threading',
+        start: draft.warpEnds - 1 - Math.max(c1, c2),
+        end: draft.warpEnds - 1 - Math.min(c1, c2),
+        label: 'Warp ends',
+      };
+    }
+    if (cp.source === 'treadling') {
+      return { axis: 'treadling', start: Math.min(r1, r2), end: Math.max(r1, r2), label: 'Weft picks' };
+    }
+    return null;
+  })();
+
+  const handleApplyRepeat = (count) => {
+    if (!repeatRange || !Number.isFinite(count) || count < 2) {
+      toast.error('Enter a repeat count of 2 or more');
+      return;
+    }
+    const key = repeatRange.axis === 'threading' ? 'threadingBrackets' : 'treadlingBrackets';
+    const kept = (draft[key] || []).filter((b) => b.end < repeatRange.start || b.start > repeatRange.end);
+    pushState({
+      ...draft,
+      [key]: [...kept, { start: repeatRange.start, end: repeatRange.end, count }].sort((a, b) => a.start - b.start),
+    });
+    setRepeatOpen(false);
+    cp.exitPaste();
+  };
+
+  const handleRemoveBracket = (axis, index) => {
+    const key = axis === 'threading' ? 'threadingBrackets' : 'treadlingBrackets';
+    pushState({ ...draft, [key]: (draft[key] || []).filter((_, i) => i !== index) });
+  };
+
+  const handleSelectPalette = (colors, name) => {
+    if (!colors?.length) return;
+    setActiveWarpColor(colors[0]);
+    if (colors.length > 1) setActiveWeftColor(colors[1]);
+    setActivePalette({ name: name || 'Palette', colors });
+  };
+
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); handleSave(); }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [undo, redo, handleSave]);
+
+  // Threading display: transposed (rows=shafts, cols=warpEnds), flipped vertically
+  const threadingDisplay = createEmptyGrid(draft.shafts, draft.warpEnds);
+  for (let e = 0; e < draft.warpEnds; e++) {
+    for (let s = 0; s < draft.shafts; s++) {
+      threadingDisplay[draft.shafts - 1 - s][e] = draft.threading[e]?.[s] || false;
+    }
+  }
+
+  const tieUpDisplay = (() => {
+    const display = createEmptyGrid(draft.shafts, draft.treadles);
+    for (let t = 0; t < draft.treadles; t++) {
+      for (let s = 0; s < draft.shafts; s++) {
+        display[draft.shafts - 1 - s][t] = draft.tieUp[t]?.[s] || false;
+      }
+    }
+    return display;
+  })();
+
+  const countermarchDisplay = (() => {
+    const display = createEmptyNumberGrid(draft.shafts, draft.treadles);
+    for (let t = 0; t < draft.treadles; t++) {
+      for (let s = 0; s < draft.shafts; s++) {
+        display[draft.shafts - 1 - s][t] = draft.tieUpStates?.[t]?.[s] || 0;
+      }
+    }
+    return display;
+  })();
+
+  // Turning countermarch on keeps whatever tie-up already exists as lifted shafts.
+  const handleToggleCountermarch = () => {
+    if (!countermarch) {
+      // A countermarch loom uses one treadle peddle per pick, so the multi-peddle option goes off.
+      setMultipleTreadles(false);
+      const states = draft.tieUpStates || createEmptyNumberGrid(draft.treadles, draft.shafts);
+      const blank = states.every((row) => row.every((v) => !v));
+      if (blank) {
+        pushState({ ...draft, tieUpStates: draft.tieUp.map((row) => row.map((v) => (v ? 1 : 0))) });
+      }
+    }
+    setCountermarch((v) => !v);
+  };
+
+  // Keep the layout component stable so selection updates do not unmount the
+  // grids and discard their captured pointer halfway through a drag.
+  // The length the warp has to be, then how many treadling repeats fill it.
+  const lengthInfo = lengthNeeded({
+    plannedLength: projectNotes.planned_length,
+    loomWaste: projectNotes.loom_waste,
+    takeUp: projectNotes.take_up,
+    takeUpMode: projectNotes.take_up_mode,
+    units: projectNotes.units,
+  });
+  const treadlingParts = treadlingRepeatPlan({
+    ppi: projectNotes.ppi,
+    lengthInches: lengthInfo?.wovenWithTakeUpInches,
+    weftPicks: draft.weftPicks,
+    customCount: projectNotes.treadling_repeats,
+    mode: projectNotes.treadling_repeat_mode,
+  });
+
+  // The threading repeats come from EPI and planned width, or from the weaver's own count.
+  const threadingPlan = threadingRepeatPlan({
+    epi: projectNotes.epi,
+    plannedWidth: projectNotes.planned_width,
+    units: projectNotes.units,
+    threadCount: draft.warpEnds,
+    customCount: projectNotes.threading_repeats,
+    mode: projectNotes.threading_repeat_mode,
+  });
+  const threadingBrackets = threadingPlan?.brackets.length
+    ? threadingPlan.brackets
+    : (draft.threadingBrackets || []);
+
+  const layoutProps = {
+    draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom, barMode,
+    threadingBrackets,
+    treadlingBrackets: draft.treadlingBrackets || [],
+    treadlingRepeatParts: treadlingParts,
+    // Calculated threading repeats come from EPI and width, so they are not tapped away.
+    onRemoveBracket: threadingPlan?.brackets.length
+      ? (axis, index) => { if (axis !== 'threading') handleRemoveBracket(axis, index); }
+      : handleRemoveBracket,
+    sinkingShaft,
+    onToggleSinkingShaft: () => setSinkingShaft((v) => !v),
+    countermarch,
+    onToggleCountermarch: handleToggleCountermarch,
+    onThreadingToggle: handleThreadingToggle,
+    onTieUpToggle: handleTieUpToggle,
+    onTreadlingToggle: handleTreadlingToggle,
+    onThreadingPaste: handleThreadingPaste,
+    onTieUpPaste: handleTieUpPaste,
+    onTreadlingPaste: handleTreadlingPaste,
+    onWarpColorChange: handleWarpColorChange,
+    onWeftColorChange: handleWeftColorChange,
+    onPaintRange: handlePaintRange,
+  };
+
+  const isSelectMode = cp.mode === 'selecting' || cp.mode === 'selected';
+  const isPasteMode = cp.mode === 'pasting';
+  const drawingActive = cp.mode === null && !eraserMode;
+  const copied = {
+    threading: { unit: 'warp ends', start: 'warp end', where: 'pastes left' },
+    treadling: { unit: 'weft picks', start: 'weft pick', where: 'pastes down' },
+    tieup: { unit: 'treadles', start: 'treadle', where: 'pastes right' },
+  }[cp.clipboard?.source];
+  const copyAction = {
+    threading: handleCopyThreading,
+    treadling: handleCopyTreadling,
+    tieup: handleCopyTieUp,
+  }[cp.source];
+
+  // While a saved draft is being laid out, the blank starting draft is never shown
+  if (loadingDraft !== null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+          <p className="font-heading text-sm font-semibold text-foreground">Opening {loadingDraft}</p>
+          <p className="font-body text-xs text-muted-foreground">Laying out your threading, tie-up and treadling…</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background p-3 md:p-6">
+      <NewDraftModal
+        open={newDraftOpen}
+        onOpenChange={setNewDraftOpen}
+        onCreate={handleCreateDraft}
+        onOpenFile={handleOpenDraftFile}
+      />
+
+      <RepeatDialog
+        open={repeatOpen}
+        onOpenChange={setRepeatOpen}
+        range={repeatRange}
+        onApply={handleApplyRepeat}
+      />
+
+      {/* Hidden export element — always rendered off-screen */}
+      <div
+        ref={exportRef}
+        style={{
+          visibility: 'hidden',
+          position: 'absolute',
+          left: '-99999px',
+          top: 0,
+          background: '#fff',
+          padding: '24px',
+        }}
+      >
+        <div style={{ marginBottom: 14, color: '#2d1f3d' }}>
+          <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25 }}>
+            {title || 'Untitled Draft'}
+          </div>
+          <ExportLoomBadges
+            countermarch={countermarch}
+            sinkingShaft={sinkingShaft}
+            multipleTreadles={multipleTreadles}
+          />
+          <div style={{ marginTop: 6, height: 2, width: 48, background: '#e8b4c8', borderRadius: 2 }} />
+        </div>
+        <DraftLayout {...layoutProps} forExport />
+        <ProjectNotesExport
+          projectNotes={projectNotes}
+          notes={notes}
+          weftPicks={draft.weftPicks}
+          warpEnds={draft.warpEnds}
+          warpColors={draft.warpColors}
+          weftColors={draft.weftColors}
+        />
+        <div
+          style={{
+            marginTop: 22,
+            paddingTop: 10,
+            borderTop: '1px solid #e8d5e0',
+            textAlign: 'center',
+            fontSize: 11,
+            letterSpacing: 1,
+            color: '#8a7080',
+          }}
+        >
+          Project Fibre: Weave; by a weaver for weavers
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto space-y-4">
+        {/* Toolbar */}
+        <DraftToolbar
+          title={title}
+          onTitleChange={setTitle}
+          shafts={draft.shafts}
+          treadles={draft.treadles}
+          warpEnds={draft.warpEnds}
+          weftPicks={draft.weftPicks}
+          onSettingsChange={handleSettingsChange}
+          sinkingShaft={sinkingShaft}
+          countermarch={countermarch}
+          multipleTreadles={multipleTreadles}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onSave={handleSave}
+          onDownload={handleDownload}
+          isSaving={saveMutation.isPending}
+          draftId={draftId}
+        />
+
+        {/* Color + tool controls */}
+        <div className="flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
+          <ColorPicker
+            color={activeWarpColor}
+            onChange={setActiveWarpColor}
+            label="Warp"
+            unit="ends"
+            onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
+            onFillAll={() => handleFillAll('warp')}
+            swatches={activePalette?.colors}
+            swatchName={activePalette?.name}
+            onClearSwatches={() => setActivePalette(null)}
+          />
+          <ColorPicker
+            color={activeWeftColor}
+            onChange={setActiveWeftColor}
+            label="Weft"
+            unit="picks"
+            onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
+            onFillAll={() => handleFillAll('weft')}
+            swatches={activePalette?.colors}
+            swatchName={activePalette?.name}
+            onClearSwatches={() => setActivePalette(null)}
+          />
+          {yarnBrush && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
+              Drag across {yarnBrush.target === 'warp' ? 'warp ends' : 'weft picks'} to place {yarnBrush.mode === 'ombre' ? 'ombré' : 'marled'}
+              <button onClick={() => setYarnBrush(null)} className="ml-1 text-destructive hover:underline">
+                <X className="w-3 h-3 inline" />
+              </button>
+            </span>
+          )}
+          {/* Color bar mode: paint directly, or tap an end for its own picker */}
+          <div className="flex items-center rounded-full border border-border p-0.5">
+            {['paint', 'picker'].map((m) => (
+              <button
+                key={m}
+                onClick={() => setBarMode(m)}
+                className={`rounded-full px-2.5 py-1 text-xs font-heading font-semibold capitalize transition-colors ${
+                  barMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="h-5 w-px bg-border" />
+
+          <MultiTreadleToggle
+            checked={multipleTreadles}
+            onChange={() => setMultipleTreadles((v) => !v)}
+            disabled={countermarch}
+          />
+          <div className="h-5 w-px bg-border" />
+
+          {/* Draw/Erase — first press always returns to drawing from Select or Paste */}
+          <Button
+            variant={drawingActive ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => {
+              if (cp.mode !== null) { cp.exitPaste(); setEraserMode(false); return; }
+              setEraserMode(e => !e);
+            }}
+            className={`rounded-full gap-1.5 ${eraserMode || drawingActive ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border-primary/30 text-primary hover:bg-primary/10'}`}
+          >
+            {eraserMode ? <Eraser className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+            {eraserMode ? 'Erasing' : 'Draw'}
+          </Button>
+
+          <div className="h-5 w-px bg-border" />
+
+          {/* Copy/Paste controls */}
+          {cp.mode === null && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setEraserMode(false); cp.startSelect(null); }}
+              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+            >
+              <MousePointer2 className="w-3.5 h-3.5" /> Select (copy/paste/repeat)
+            </Button>
+          )}
+
+          {cp.clipboard && cp.mode !== 'pasting' && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setEraserMode(false); cp.startPaste(); }}
+              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" /> Paste
+            </Button>
+          )}
+
+          {isSelectMode && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
+              <MousePointer2 className="w-3.5 h-3.5 text-primary" />
+              Drag across warp ends, weft picks or treadles to select…
+              {cp.mode === 'selected' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full gap-1 h-6 px-2 text-xs border-primary/40 text-primary"
+                  onClick={() => copyAction?.()}
+                >
+                  <Copy className="w-3 h-3" /> Copy
+                </Button>
+              )}
+              {cp.mode === 'selected' && repeatRange && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full gap-1 h-6 px-2 text-xs border-primary/40 text-primary"
+                  onClick={() => setRepeatOpen(true)}
+                >
+                  <Repeat className="w-3 h-3" /> Repeat
+                </Button>
+              )}
+              <button onClick={cp.cancel} className="ml-1 text-destructive hover:underline">
+                <X className="w-3 h-3 inline" />
+              </button>
+            </span>
+          )}
+
+          {isPasteMode && cp.clipboard && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
+              <ClipboardPaste className="w-3.5 h-3.5 text-primary" />
+              {cp.clipboard.assignments.length} {copied?.unit} copied — tap the starting {copied?.start} ({copied?.where})
+              <button onClick={cp.exitPaste} className="ml-1 text-destructive hover:underline">
+                <X className="w-3 h-3 inline" />
+              </button>
+            </span>
+          )}
+
+          <div className="h-5 w-px bg-border" />
+
+          {/* Zoom controls */}
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" onClick={zoomOut} disabled={zoom === ZOOM_LEVELS[0]} className="h-7 w-7">
+              <ZoomOut className="w-3.5 h-3.5" />
+            </Button>
+            <span className="text-xs font-heading font-semibold text-muted-foreground w-10 text-center">
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button variant="ghost" size="icon" onClick={zoomIn} disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
+              <ZoomIn className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+
+          <div className="h-5 w-px bg-border" />
+          <DrawMenu
+            onStraightThreading={applyThreadingStraight}
+            onPointThreading={applyThreadingPoint}
+            onStraightTreadling={applyTreadlingStraight}
+            onPointTreadling={applyTreadlingPoint}
+          />
+          <div className="h-5 w-px bg-border" />
+          <PaletteManager
+            currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors].map((c) => solidHex(c, DEFAULT_WARP_COLOR)))]}
+            onSelectPalette={handleSelectPalette}
+          />
+          <SavedDrafts onLoad={handleLoadDraft} />
+          <DraftFileMenu draft={draft} title={title} notes={notes} onImport={handleImport} />
+          <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
+          <div className="h-5 w-px bg-border" />
+          <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+            <Link to="/library">
+              <BookOpen className="w-3.5 h-3.5" /> Library
+            </Link>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setNewDraftOpen(true)}
+            className="rounded-full gap-1.5 bg-primary hover:bg-primary/90"
+          >
+            <Plus className="w-3.5 h-3.5" /> New
+          </Button>
+          <HelpDialog />
+        </div>
+
+        {/* Draft area — scrollable + zoomable */}
+        <div
+          ref={scrollRef}
+          className="bg-card rounded-2xl border border-border shadow-sm overflow-auto"
+          style={{ touchAction: 'pan-x pan-y' }}
+        >
+          <div
+            ref={draftRef}
+            style={{
+              transform: `scale(${zoom})`,
+              transformOrigin: 'top left',
+              padding: '24px',
+              width: 'max-content',
+              minHeight: '100px',
+            }}
+          >
+            <DraftLayout {...layoutProps} />
+          </div>
+          {/* Spacer so scroll container recognises the scaled size */}
+          <div style={{ height: 0, width: 0 }} aria-hidden />
+        </div>
+
+        {/* Notes */}
+        <ProjectNotesPanel
+          projectNotes={projectNotes}
+          onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
+          onYarnChange={(color, key, value) => setProjectNotes((prev) => {
+            const list = [...(prev.yarn_details || [])];
+            const index = list.findIndex((item) => item.color === color);
+            if (index < 0) list.push({ color, [key]: value });
+            else list[index] = { ...list[index], [key]: value };
+            return { ...prev, yarn_details: list };
+          })}
+          warpColors={draft.warpColors}
+          weftColors={draft.weftColors}
+          warpEnds={draft.warpEnds}
+          weftPicks={draft.weftPicks}
+          notes={notes}
+          onNotesChange={setNotes}
+        />
+
+        {/* Footer */}
+        <div className="text-center text-xs text-muted-foreground py-2 font-heading">
+          🧶 Project Fibre: Weave • Draw/Erase to edit • Select → drag → Copy → Paste • Pinch or use ± to zoom
+        </div>
+      </div>
+    </div>
+  );
+}

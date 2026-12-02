@@ -1,0 +1,118 @@
+// Plans the weaving and warping companions read from a saved draft.
+// Everything here is derived, so a companion never edits the draft.
+
+const HEX = /#[0-9a-fA-F]{3,8}/;
+
+// Marled yarns are stored as a CSS gradient, so pull out a usable swatch colour.
+export function swatch(value, fallback = '#2d1f3d') {
+  const match = String(value || '').match(/#[0-9a-fA-F]{3,8}/);
+  return match ? match[0] : fallback;
+}
+
+// Shaft a warp end is threaded on, 1-based. 0 means the end is not threaded.
+export function shaftOf(threadingRow) {
+  if (!Array.isArray(threadingRow)) return 0;
+  const index = threadingRow.findIndex(Boolean);
+  return index < 0 ? 0 : index + 1;
+}
+
+export function threadingOrder(threading = [], ends = 0) {
+  const count = Math.max(ends, threading?.length || 0);
+  return Array.from({ length: count }, (_, e) => shaftOf(threading?.[e]));
+}
+
+// Treadles pressed on each pick, 1-based.
+export function pickSequence(treadling = [], weftPicks = 0) {
+  const picks = Math.max(weftPicks, treadling?.length || 0);
+  return Array.from({ length: picks }, (_, p) => {
+    const row = treadling[p] || [];
+    const treadles = [];
+    row.forEach((value, t) => {
+      if (value) treadles.push(t + 1);
+    });
+    return treadles;
+  });
+}
+
+// The shafts a treadle lifts and sinks on this loom.
+export function shaftsForTreadle({ tieUp, tieUpStates, treadle, shafts, countermarch, sinkingShaft }) {
+  const t = treadle - 1;
+  const lifted = [];
+  const sunk = [];
+  for (let s = 0; s < (shafts || 0); s++) {
+    if (countermarch) {
+      const state = tieUpStates?.[t]?.[s] || 0;
+      if (state === 1) lifted.push(s + 1);
+      else if (state === 2) sunk.push(s + 1);
+    } else {
+      const tied = !!tieUp?.[t]?.[s];
+      if (sinkingShaft ? !tied : tied) lifted.push(s + 1);
+      else sunk.push(s + 1);
+    }
+  }
+  return { lifted, sunk };
+}
+
+// Consecutive ends of the same color, in warp order.
+export function colorRuns(colors = []) {
+  const runs = [];
+  colors.forEach((color) => {
+    const last = runs[runs.length - 1];
+    if (last && last.color === color) last.count += 1;
+    else runs.push({ color, count: 1 });
+  });
+  return runs;
+}
+
+// The smallest block that repeats from start to end.
+export function detectRepeat(sequence = []) {
+  const total = sequence.length;
+  if (!total) return { unit: [], period: 0, count: 0 };
+  for (let period = 1; period <= total; period++) {
+    if (total % period !== 0) continue;
+    let matches = true;
+    for (let i = period; i < total; i++) {
+      if (sequence[i] !== sequence[i % period]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return { unit: sequence.slice(0, period), period, count: total / period };
+  }
+  return { unit: sequence, period: total, count: 1 };
+}
+
+// Ends per dent for one inch of warp, spread as evenly as the reed allows.
+export function sleyingPlan(epi, reedSize) {
+  const ends = parseFloat(epi);
+  const reed = Math.round(parseFloat(reedSize));
+  if (!Number.isFinite(ends) || ends <= 0 || !Number.isFinite(reed) || reed <= 0) return null;
+  const base = Math.floor(ends / reed);
+  if (base < 1) return { tooFine: true, perDent: ends / reed };
+  const extra = Math.round(ends - base * reed);
+  const dents = [];
+  let carried = 0;
+  for (let i = 0; i < reed; i++) {
+    carried += extra;
+    if (carried >= reed) {
+      dents.push(base + 1);
+      carried -= reed;
+    } else {
+      dents.push(base);
+    }
+  }
+  const repeat = detectRepeat(dents);
+  return { even: true, dents, repeat, perDent: ends / reed, base };
+}
+
+export function hexOf(value, fallback = '#2d1f3d') {
+  const match = String(value || '').match(/#[0-9a-fA-F]{3,8}/);
+  return match ? match[0] : fallback;
+}
+
+// The yarn name the draft's Project Notes save for a colour, blank when none was given.
+export function yarnNameFor(yarnDetails = [], color) {
+  const hex = hexOf(color).toLowerCase();
+  const detail = (yarnDetails || []).find((item) => hexOf(item.color).toLowerCase() === hex);
+  return (detail?.name || '').trim();
+}

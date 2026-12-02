@@ -1,0 +1,62 @@
+import React from 'react';
+import { shaftsForTreadle } from '@/lib/companionPlans';
+
+export default function TieUpPlan({
+  shafts,
+  treadles,
+  tieUp,
+  tieUpStates,
+  countermarch,
+  sinkingShaft,
+  activeTreadles = [],
+}) {
+  const rows = Array.from({ length: treadles || 0 }, (_, index) =>
+    shaftsForTreadle({
+      tieUp,
+      tieUpStates,
+      treadle: index + 1,
+      shafts,
+      countermarch,
+      sinkingShaft,
+    })
+  );
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="mb-3">
+        <h2 className="font-heading text-lg font-bold text-foreground">Tie-up plan</h2>
+        <p className="text-xs text-muted-foreground">
+          {countermarch
+            ? 'Countermarch loom: every shaft is tied, lifted or sunk.'
+            : sinkingShaft
+              ? 'Sinking shaft loom: the shafts left untied are the ones that lift.'
+              : 'The shafts each treadle lifts.'}
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {rows.map((row, index) => {
+          const treadle = index + 1;
+          const active = activeTreadles.includes(treadle);
+          return (
+            <div
+              key={treadle}
+              className={`rounded-xl border p-3 ${
+                active ? 'border-primary/50 bg-primary/10' : 'border-border bg-muted/30'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-heading text-sm font-semibold text-foreground">Treadle {treadle}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {row.lifted.length ? `Lifts shafts ${row.lifted.join(', ')}` : 'Lifts no shafts'}
+                </span>
+              </div>
+              {countermarch && row.sunk.length > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">Sinks shafts {row.sunk.join(', ')}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

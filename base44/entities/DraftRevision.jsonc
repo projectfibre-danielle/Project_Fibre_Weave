@@ -1,0 +1,256 @@
+{
+  "name": "DraftRevision",
+  "type": "object",
+  "properties": {
+    "draft_id": {
+      "type": "string",
+      "description": "The WeavingDraft this revision belongs to"
+    },
+    "title": {
+      "type": "string",
+      "description": "Draft title at the time of this revision"
+    },
+    "shafts": {
+      "type": "number"
+    },
+    "treadles": {
+      "type": "number"
+    },
+    "warp_ends": {
+      "type": "number"
+    },
+    "weft_picks": {
+      "type": "number"
+    },
+    "threading": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tie_up": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "boolean"
+        }
+      }
+    },
+    "countermarch_tie_up": {
+      "type": "array",
+      "description": "Countermarch tie-up - 2D array [treadle][shaft], 0 = blank, 1 = lifted, 2 = sunk",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "treadling": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "boolean"
+        }
+      }
+    },
+    "warp_colors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weft_colors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "threading_brackets": {
+      "type": "array",
+      "description": "Repeat brackets marked on the threading",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "treadling_brackets": {
+      "type": "array",
+      "description": "Repeat brackets marked on the treadling",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "sinking_shaft": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sinking shaft loom setting at the time of this revision"
+    },
+    "countermarch": {
+      "type": "boolean",
+      "default": false,
+      "description": "Countermarch loom setting at the time of this revision"
+    },
+    "multiple_treadles": {
+      "type": "boolean",
+      "default": false,
+      "description": "Multiple treadle peddles setting at the time of this revision"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "epi": {
+      "type": "string"
+    },
+    "ppi": {
+      "type": "string"
+    },
+    "reed_dpi": {
+      "type": "string"
+    },
+    "planned_width": {
+      "type": "string"
+    },
+    "planned_length": {
+      "type": "string"
+    },
+    "loom_waste": {
+      "type": "string"
+    },
+    "take_up": {
+      "type": "string"
+    },
+    "take_up_mode": {
+      "type": "string",
+      "enum": [
+        "percent",
+        "in",
+        "cm"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ],
+      "default": "percent",
+      "description": "Whether the estimated take up is a percentage or a fixed length"
+    },
+    "units": {
+      "type": "string",
+      "enum": [
+        "in",
+        "cm"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "in",
+      "description": "Measurement unit for the project's widths and lengths"
+    },
+    "yarns_needed": {
+      "type": "string"
+    },
+    "yarn_details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "wpi": {
+            "type": "string"
+          },
+          "fiber": {
+            "type": "string"
+          },
+          "construction": {
+            "type": "string"
+          },
+          "stash_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "threading_repeats": {
+      "type": "string"
+    },
+    "threading_repeat_mode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "custom"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "auto",
+      "description": "Whether the threading repeats were calculated or set by hand"
+    },
+    "treadling_repeats": {
+      "type": "string"
+    },
+    "treadling_repeat_mode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "custom"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "auto",
+      "description": "Whether the treadling repeats were calculated or set by hand"
+    }
+  },
+  "required": [
+    "draft_id"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

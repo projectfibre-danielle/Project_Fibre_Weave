@@ -1,0 +1,52 @@
+{
+  "name": "LoomSetting",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the saved loom setting"
+    },
+    "shafts": {
+      "type": "number",
+      "default": 4,
+      "description": "Number of shafts on the loom"
+    },
+    "treadles": {
+      "type": "number",
+      "default": 6,
+      "description": "Number of treadles on the loom"
+    },
+    "sinking_shaft": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sinking shaft loom"
+    },
+    "countermarch": {
+      "type": "boolean",
+      "default": false,
+      "description": "Countermarch loom - every shaft is tied to every treadle"
+    },
+    "multiple_treadles": {
+      "type": "boolean",
+      "default": false,
+      "description": "Several treadle peddles may be used on one weft pick"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

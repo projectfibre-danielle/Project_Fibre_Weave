@@ -1,0 +1,115 @@
+import React, { useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Plus, Trash2, ArrowUpRight, Loader2, Layers } from 'lucide-react';
+import LoomSettingForm from '@/components/library/LoomSettingForm';
+
+export default function LoomSettingsSection({ onUse }) {
+  const [formOpen, setFormOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: settings = [], isLoading } = useQuery({
+    queryKey: ['loom-settings'],
+    queryFn: () => base44.entities.LoomSetting.list('-updated_date'),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.LoomSetting.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['loom-settings'] });
+      setFormOpen(false);
+      toast.success('Loom setting saved ✨');
+    },
+    onError: (err) => toast.error('Could not save the loom setting: ' + (err?.message || 'Unknown error')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.LoomSetting.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['loom-settings'] }),
+  });
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-heading text-lg font-bold text-foreground">Loom settings</h2>
+          <p className="text-xs text-muted-foreground">Save a loom once, then use it on any draft.</p>
+        </div>
+        <Button size="sm" className="rounded-full gap-1.5" onClick={() => setFormOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> New loom setting
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading your looms...
+        </div>
+      ) : settings.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border py-8 text-center">
+          <Layers className="mx-auto mb-2 h-5 w-5 text-primary/50" />
+          <p className="font-heading text-sm font-semibold">No loom settings yet</p>
+          <p className="text-xs text-muted-foreground">Save your loom's shafts, treadles and peddle options here.</p>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {settings.map((s) => (
+            <div key={s.id} className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="min-w-0">
+                <p className="truncate font-heading text-sm font-semibold">{s.name || 'My loom'}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {s.shafts || 4} shafts · {s.treadles || 6} treadles
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                    s.sinking_shaft ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  Sinking Shaft Loom
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                    s.countermarch ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  Countermarch Loom
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                    s.multiple_treadles ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  Tabletop/multiple peddles
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" className="h-7 flex-1 rounded-full gap-1 text-xs" onClick={() => onUse(s)}>
+                  <ArrowUpRight className="h-3 w-3" /> Use in editor
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title="Delete loom setting"
+                  onClick={() => deleteMutation.mutate(s.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <LoomSettingForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        onSave={(data) => createMutation.mutate(data)}
+        saving={createMutation.isPending}
+      />
+    </section>
+  );
+}

@@ -1,0 +1,100 @@
+import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { shaftsForTreadle } from '@/lib/companionPlans';
+
+export default function PickPanel({
+  pickNumber,
+  totalPicks,
+  treadles,
+  shafts,
+  tieUp,
+  tieUpStates,
+  countermarch,
+  sinkingShaft,
+  lastPick,
+  color,
+  yarnName = '',
+}) {
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Now weaving
+          </p>
+          <p className="font-heading text-4xl font-bold leading-none text-foreground">
+            Pick {pickNumber}
+            <span className="ml-2 text-lg font-semibold text-muted-foreground">of {totalPicks}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
+          <span
+            className="h-7 w-7 rounded-md border border-border"
+            style={{ background: color || '#e8b4c8' }}
+          />
+          <div>
+            <p className="font-heading text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Weft
+            </p>
+            <p className="font-heading text-sm font-semibold text-foreground">{yarnName}</p>
+          </div>
+        </div>
+        {lastPick && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-heading font-semibold text-accent-foreground">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Last pick
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4">
+        {treadles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No treadle is set for this pick in the draft.</p>
+        ) : (
+          <div className="space-y-2">
+            {treadles.map((treadle) => {
+              const { lifted, sunk } = shaftsForTreadle({
+                tieUp,
+                tieUpStates,
+                treadle,
+                shafts,
+                countermarch,
+                sinkingShaft,
+              });
+              return (
+                <div key={treadle} className="rounded-xl border border-border bg-muted/30 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg bg-primary px-3 py-1 font-heading text-sm font-bold text-primary-foreground">
+                      Treadle {treadle}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {lifted.length
+                        ? `Lifts shaft${lifted.length === 1 ? '' : 's'} ${lifted.join(', ')}`
+                        : 'Lifts no shafts'}
+                    </span>
+                  </div>
+                  {lifted.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {lifted.map((shaft) => (
+                        <span
+                          key={shaft}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/40 bg-primary/15 font-heading text-xs font-semibold text-foreground"
+                        >
+                          {shaft}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {countermarch && sunk.length > 0 && (
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      Sinks shaft{sunk.length === 1 ? '' : 's'} {sunk.join(', ')}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
