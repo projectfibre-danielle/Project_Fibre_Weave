@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { FolderOpen, Trash2, FileText } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 export default function SavedDrafts({ onLoad }) {
@@ -11,11 +11,11 @@ export default function SavedDrafts({ onLoad }) {
 
   const { data: drafts = [] } = useQuery({
     queryKey: ['drafts'],
-    queryFn: () => base44.entities.WeavingDraft.list('-updated_date'),
+    queryFn: () => weavingDraftsApi.list(),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.WeavingDraft.delete(id),
+    mutationFn: (id) => weavingDraftsApi.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['drafts'] }),
   });
 

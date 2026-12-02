@@ -1,40 +1,25 @@
-**Welcome to your Base44 project** 
+# Project Fibre: Weave
 
-**About**
+A weaving draft making application made by a weaver for weavers — threading, tie-up, treadling, drawdown, yarn stash, warping/weaving companions, PNG export, and `.wif` import/export.
 
-View and Edit  your app on [Base44.com](http://Base44.com) 
+## Local Development
 
-This project contains everything you need to run your app locally.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` if you want to customize `VITE_BASE_PATH` or prepare Supabase environment variables.
+3. Start the dev server on port 3000:
+   ```bash
+   npm run dev
+   ```
+4. Build for production:
+   ```bash
+   npm run build
+   ```
 
-**Edit the code in your local development environment**
+## Architecture Notes
 
-Any change pushed to the repo will also be reflected in the Base44 Builder.
-
-**Prerequisites:** 
-
-1. Clone the repository using the project's Git URL 
-2. Navigate to the project directory
-3. Install dependencies: `npm install`
-4. Create an `.env.local` file and set the right environment variables
-
-```
-VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=your_backend_url
-
-e.g.
-VITE_BASE44_APP_ID=cbef744a8545c389ef439ea6
-VITE_BASE44_APP_BASE_URL=https://my-to-do-list-81bfaad7.base44.app
-```
-
-Run the app: `npm run dev`
-
-**Publish your changes**
-
-Open [Base44.com](http://Base44.com) and click on Publish.
-
-**Docs & Support**
-
-Documentation: [https://docs.base44.com/Integrations/Using-GitHub](https://docs.base44.com/Integrations/Using-GitHub)
-
-Support: [https://app.base44.com/support](https://app.base44.com/support)
-
+- **Frontend**: React 18, Vite, Tailwind CSS, Radix UI / shadcn-style UI components, React Router, TanStack Query.
+- **Draft & File Tools**: Interactive threading/tie-up/treadling/drawdown grids, copy/paste/repeat brackets, ombré & marled yarn effects, `html2canvas` PNG export, and `.wif` (Weaving Interchange Format 1.1) import/export.
+- **Persistence**: Currently backed by a `localStorage` compatibility layer in `src/api/base44Client.js` matching the 7-table schema (`WeavingDraft`, `DraftRevision`, `LoomSetting`, `YarnStash`, `CompanionSession`, `ColorPalette`, `User`) ahead of Supabase integration.

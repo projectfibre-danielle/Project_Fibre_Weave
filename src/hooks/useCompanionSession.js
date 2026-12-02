@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { companionSessionsApi } from '@/lib/supabaseDb';
 
 // Keeps a companion's place in the draft so a weaver can pick up where they left off.
 export default function useCompanionSession({ draftId, kind, draftTitle }) {
@@ -9,7 +9,7 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
 
   const { data: sessions = [], isLoading } = useQuery({
     queryKey,
-    queryFn: () => base44.entities.CompanionSession.filter({ draft_id: draftId, kind }),
+    queryFn: () => companionSessionsApi.listForDraft(draftId, kind),
     enabled: !!draftId,
   });
 
@@ -36,8 +36,8 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
         ...patch,
       };
       const saved = recordId
-        ? await base44.entities.CompanionSession.update(recordId, payload)
-        : await base44.entities.CompanionSession.create(payload);
+        ? await companionSessionsApi.update(recordId, payload)
+        : await companionSessionsApi.create(payload);
       if (saved?.id) setRecordId(saved.id);
       if (patch.reed_size !== undefined) setReedSize(patch.reed_size);
       queryClient.invalidateQueries({ queryKey: ['companion-session', draftId, kind] });

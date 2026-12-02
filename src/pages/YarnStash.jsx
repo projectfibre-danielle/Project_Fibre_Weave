@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { base44 } from '@/api/base44Client';
+import { yarnStashApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2, Plus, Warehouse } from 'lucide-react';
 import StashCard from '@/components/stash/StashCard';
@@ -16,13 +16,13 @@ export default function YarnStash() {
 
   const { data: stash = [], isLoading } = useQuery({
     queryKey: ['yarn-stash'],
-    queryFn: () => base44.entities.YarnStash.list('-updated_date'),
+    queryFn: () => yarnStashApi.list(),
   });
 
   const saveMutation = useMutation({
     mutationFn: (data) => (editing
-      ? base44.entities.YarnStash.update(editing.id, data)
-      : base44.entities.YarnStash.create(data)),
+      ? yarnStashApi.update(editing.id, data)
+      : yarnStashApi.create(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yarn-stash'] });
       setDialogOpen(false);
@@ -33,7 +33,7 @@ export default function YarnStash() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.YarnStash.delete(id),
+    mutationFn: (id) => yarnStashApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yarn-stash'] });
       toast.success('Yarn removed');

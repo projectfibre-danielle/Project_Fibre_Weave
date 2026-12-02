@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
@@ -20,7 +20,7 @@ export default function WeavingCompanion() {
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
-    queryFn: () => base44.entities.WeavingDraft.get(draftId),
+    queryFn: () => weavingDraftsApi.get(draftId),
     enabled: !!draftId,
   });
 

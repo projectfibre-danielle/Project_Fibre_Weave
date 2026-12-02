@@ -8,20 +8,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { History } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { draftRevisionsApi } from '@/lib/supabaseDb';
 import { useQuery } from '@tanstack/react-query';
 import moment from 'moment';
 
 export default function DraftHistory({ draftId, onRestore }) {
   const { data: revisions = [] } = useQuery({
     queryKey: ['draft-revisions', draftId],
-    queryFn: async () => {
-      const page = await base44.entities.DraftRevision.filter(
-        { draft_id: draftId },
-        { sort: '-created_date', limit: 30 }
-      );
-      return page.items;
-    },
+    queryFn: () => draftRevisionsApi.listForDraft(draftId, 30),
     enabled: !!draftId,
   });
 

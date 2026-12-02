@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { base44 } from '@/api/base44Client';
+import { loomSettingsApi } from '@/lib/supabaseDb';
 import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
 
   const { data: looms = [] } = useQuery({
     queryKey: ['loom-settings'],
-    queryFn: () => base44.entities.LoomSetting.list('-updated_date'),
+    queryFn: () => loomSettingsApi.list(),
     enabled: open,
   });
 
