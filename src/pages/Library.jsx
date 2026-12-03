@@ -13,17 +13,25 @@ import ProfileMenu from '@/components/account/ProfileMenu';
 export default function Library() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isPro } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, authChecked, isPro } = useAuth();
+  const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
-  const { data: drafts = [], isLoading } = useQuery({
-    queryKey: ['drafts'],
+  const {
+    data: drafts = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['drafts', user?.id],
     queryFn: () => weavingDraftsApi.list(),
+    enabled: canLoadUserData,
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => weavingDraftsApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drafts'] });
+      queryClient.invalidateQueries({ queryKey: ['drafts', user?.id] });
       toast.success('Draft deleted');
     },
     onError: (err) => toast.error('Could not delete draft: ' + (err?.message || 'Unknown error')),
@@ -84,9 +92,21 @@ export default function Library() {
             </Button>
           </div>
 
-          {isLoading ? (
+          {isLoading || !canLoadUserData ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading your drafts...
+            </div>
+          ) : isError ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
+              <p className="font-heading text-sm font-semibold text-destructive">
+                Could not load your saved drafts
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {error?.message || 'Check your Supabase connection and permissions.'}
+              </p>
+              <Button type="button" variant="outline" size="sm" onClick={() => refetch()} className="mt-3 rounded-full">
+                Try again
+              </Button>
             </div>
           ) : drafts.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-8 text-center">

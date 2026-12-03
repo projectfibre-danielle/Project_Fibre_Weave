@@ -85,9 +85,11 @@ export async function updateProfileName(userId, fullName) {
 export const weavingDraftsApi = {
   async list() {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('weaving_drafts')
       .select('*')
+      .eq('user_id', userId)
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
@@ -216,9 +218,11 @@ export const draftRevisionsApi = {
 export const loomSettingsApi = {
   async list() {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('loom_settings')
       .select('*')
+      .eq('user_id', userId)
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
@@ -256,9 +260,11 @@ export const loomSettingsApi = {
 export const yarnStashApi = {
   async list() {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('yarn_stash')
       .select('*')
+      .eq('user_id', userId)
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
@@ -312,9 +318,11 @@ export const yarnStashApi = {
 export const colorPalettesApi = {
   async list() {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('color_palettes')
       .select('*')
+      .eq('user_id', userId)
       .order('updated_date', { ascending: false });
 
     if (error) throw error;

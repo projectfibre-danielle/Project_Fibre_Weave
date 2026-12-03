@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { loomSettingsApi } from '@/lib/supabaseDb';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ArrowUpRight, Loader2, Layers } from 'lucide-react';
 import LoomSettingForm from '@/components/library/LoomSettingForm';
@@ -9,16 +10,25 @@ import LoomSettingForm from '@/components/library/LoomSettingForm';
 export default function LoomSettingsSection({ onUse }) {
   const [formOpen, setFormOpen] = useState(false);
   const queryClient = useQueryClient();
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
+  const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
-  const { data: settings = [], isLoading } = useQuery({
-    queryKey: ['loom-settings'],
+  const {
+    data: settings = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['loom-settings', user?.id],
     queryFn: () => loomSettingsApi.list(),
+    enabled: canLoadUserData,
   });
 
   const createMutation = useMutation({
     mutationFn: (data) => loomSettingsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['loom-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['loom-settings', user?.id] });
       setFormOpen(false);
       toast.success('Loom setting saved ✨');
     },
@@ -27,7 +37,7 @@ export default function LoomSettingsSection({ onUse }) {
 
   const deleteMutation = useMutation({
     mutationFn: (id) => loomSettingsApi.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['loom-settings'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['loom-settings', user?.id] }),
   });
 
   return (
@@ -42,9 +52,21 @@ export default function LoomSettingsSection({ onUse }) {
         </Button>
       </div>
 
-      {isLoading ? (
+      {isLoading || !canLoadUserData ? (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading your looms...
+        </div>
+      ) : isError ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
+          <p className="font-heading text-sm font-semibold text-destructive">
+            Could not load your loom settings
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {error?.message || 'Check your Supabase connection and permissions.'}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => refetch()} className="mt-3 rounded-full">
+            Try again
+          </Button>
         </div>
       ) : settings.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-8 text-center">
