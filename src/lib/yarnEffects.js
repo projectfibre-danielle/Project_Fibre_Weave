@@ -62,3 +62,11 @@ export function solidHex(value, fallback = '#000000') {
   const match = String(value || '').match(/#[0-9a-fA-F]{3,8}/);
   return match ? match[0] : fallback;
 }
+
+// Normalize solid hex, ombré, or marled CSS values for case-insensitive color matching
+export function normalizeYarnColor(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}

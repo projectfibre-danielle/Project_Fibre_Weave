@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { yarnStashApi } from '@/lib/supabaseDb';
@@ -14,6 +14,7 @@ import HelpDialog from '@/components/weaving/HelpDialog';
 import { formatLength, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnUsage } from '@/lib/projectMath';
 import { formatRepeats, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
+import { normalizeYarnColor } from '@/lib/yarnEffects';
 
 const UNIT_OPTIONS = [
   { value: 'in', label: 'in' },
@@ -36,7 +37,7 @@ const INPUTS = [
   { key: 'ppi', label: 'PPI (picks/in)', placeholder: () => '12' },
   { key: 'reed_dpi', label: 'Reed DPI (dents/in)', placeholder: () => '10' },
   { key: 'planned_width', label: 'Planned Weaving Width', placeholder: (u) => `20 ${u}` },
-  { key: 'planned_length', label: 'Needed Woven Length', placeholder: (u) => `20 ${u}` },
+  { key: 'planned_length', label: 'Needed Finished Length', placeholder: (u) => `20 ${u}` },
   { key: 'loom_waste', label: 'Estimated Loom Waste', placeholder: (u) => `22 ${u}` },
 ];
 
@@ -56,6 +57,8 @@ export default function ProjectNotesPanel({
   projectNotes = {},
   onChange,
   onYarnChange,
+  usingStashPalette = false,
+  onAutoLinkStash,
   warpColors = [],
   weftColors = [],
   warpEnds = 0,
@@ -113,6 +116,15 @@ export default function ProjectNotesPanel({
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: repeats,
   });
+
+  const yarnColorsSignature = yarnRows.map((row) => normalizeYarnColor(row.color)).join('|');
+  const stashSignature = stash.map((item) => `${item.id}:${normalizeYarnColor(item.color_hex)}`).join('|');
+
+  useEffect(() => {
+    if (!usingStashPalette || !stash.length || !yarnRows.length || !onAutoLinkStash) return;
+    onAutoLinkStash(yarnRows, stash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usingStashPalette, yarnColorsSignature, stashSignature, onAutoLinkStash]);
 
   const takeUpPlaceholder = takeUpMode === 'percent' ? '10' : takeUpMode === 'cm' ? '5' : '2';
 
@@ -194,7 +206,7 @@ export default function ProjectNotesPanel({
         <Calculated
           label="Length Needed"
           value={length ? formatLength(length.value, units) : ''}
-          hint="Needed woven length + loom waste + take up"
+          hint="Needed finished length + loom waste + take up"
         />
 
         <div className="space-y-1">
@@ -268,6 +280,7 @@ export default function ProjectNotesPanel({
           rows={yarnRows}
           details={projectNotes.yarn_details || []}
           stash={stash}
+          usingStashPalette={usingStashPalette}
           onChange={onYarnChange}
         />
         <p className="text-[11px] leading-tight text-muted-foreground">

@@ -91,7 +91,7 @@ const SECTIONS = [
         title: 'Sett, dimensions, waste & take-up',
         tips: [
           'Choose inches (in) or centimeters (cm) at the top right of Project Notes. EPI, PPI, and Reed DPI always stay per inch.',
-          'Enter Planned Weaving Width, Needed Woven Length, Estimated Loom Waste, and Estimated Take Up (either % or a length in in/cm) to calculate Length Needed and Total Ends.',
+          'Enter Planned Weaving Width, Needed Finished Length, Estimated Loom Waste, and Estimated Take Up (either % or a length in in/cm) to calculate Length Needed and Total Ends.',
           'Once EPI and Reed DPI are entered, the Reed Sley Plan tells you exactly how many ends to sley per dent (including alternating repeats like 1-2 ends per dent).',
         ],
       },
@@ -100,7 +100,7 @@ const SECTIONS = [
         tips: [
           'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and EPI/PPI) or switch to Custom to enter your own repeat count.',
           'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage. Add WPI, Fiber, and Ply to calculate yarn count and estimated grams.',
-          'Link any row in Yarns Used to an item in your Yarn Stash to see how much is on your shelf and spot shortages before warping.',
+          'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
           'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',
         ],
       },
