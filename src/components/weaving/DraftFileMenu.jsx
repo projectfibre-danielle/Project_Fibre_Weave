@@ -10,31 +10,36 @@ export default function DraftFileMenu({ draft, title, notes, onImport }) {
   const inputRef = useRef(null);
 
   const handleExport = async () => {
-    const wif = draftToWif(draft, title, notes);
-    const filename = `${(title || 'draft').replace(/[^\w-]+/g, '_')}.wif`;
-    const blob = new Blob([wif], { type: 'text/plain' });
-    const file = new File([blob], filename, { type: 'text/plain' });
+    try {
+      const wif = draftToWif(draft, title, notes);
+      const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
+      const filename = `${safeName}.wif`;
+      const blob = new Blob([wif], { type: 'text/plain;charset=utf-8' });
+      const file = new File([blob], filename, { type: 'text/plain' });
 
-    // iPads have no download folder — hand the file to the share sheet instead
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: filename });
-        toast.success('Draft file saved! 📄');
-        return;
-      } catch {
-        // cancelled or unavailable — fall back to a normal download
+      // iPads have no download folder — hand the file to the share sheet instead
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          toast.success('WIF file saved');
+          return;
+        } catch {
+          // cancelled or unavailable — fall back to a normal download
+        }
       }
-    }
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast.success('Draft file saved! 📄');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('WIF file saved');
+    } catch {
+      toast.error('Could not export .wif file.');
+    }
   };
 
   const handleFile = async (e) => {

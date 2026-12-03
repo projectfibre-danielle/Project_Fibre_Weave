@@ -1,22 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
+import { isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { safeReturnTo } from '@/lib/authReturnTo';
 
 export default function Login() {
   const navigate = useNavigate();
-  const { checkUserAuth } = useAuth();
+  const { isAuthenticated, checkUserAuth } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(safeReturnTo(), { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,7 +51,7 @@ export default function Login() {
       const { error: oauthError } = await sb.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: appUrl('/'),
+          redirectTo: window.location.origin,
         },
       });
       if (oauthError) throw oauthError;
@@ -60,18 +65,18 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-2">
-            <Sparkles className="w-8 h-8 text-primary" />
-          </div>
-          <CardTitle className="font-heading text-2xl">Welcome Back ✨</CardTitle>
-          <CardDescription>Sign in to Project Fibre: Weave</CardDescription>
+      <Card className="w-full max-w-sm rounded-3xl shadow-sm border-border">
+        <CardHeader className="text-center space-y-1.5">
+          <p className="font-heading text-xs font-semibold uppercase tracking-widest text-primary">
+            Project Fiber Weave
+          </p>
+          <CardTitle className="font-heading text-2xl font-bold">Welcome back</CardTitle>
+          <CardDescription>Sign in to open your drafts and loom presets</CardDescription>
         </CardHeader>
         <CardContent>
           {!isSupabaseConfigured && (
             <p className="mb-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
-              Supabase environment variables are not set yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to sign in.
+              Sign-in is temporarily unavailable because authentication is not configured for this preview.
             </p>
           )}
 
@@ -139,10 +144,10 @@ export default function Login() {
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full rounded-xl" disabled={isBusy || !isSupabaseConfigured}>
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm space-y-1">
+          <div className="mt-4 text-center text-sm space-y-1.5">
             <Link to="/forgot-password" className="text-primary hover:underline block">Forgot password?</Link>
             <Link to="/register" className="text-muted-foreground hover:underline block">Don&apos;t have an account? Register</Link>
           </div>

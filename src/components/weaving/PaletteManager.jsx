@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Palette, Trash2, Check, Pencil, Save, Sparkles } from 'lucide-react';
 import { colorPalettesApi } from '@/lib/supabaseDb';
+import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PRESET_COLORS } from '@/lib/colorPresets';
 import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
@@ -21,10 +22,13 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const queryClient = useQueryClient();
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
+  const canLoad = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
   const { data: palettes = [] } = useQuery({
-    queryKey: ['palettes'],
+    queryKey: ['palettes', user?.id],
     queryFn: () => colorPalettesApi.list(),
+    enabled: canLoad,
   });
 
   const saveMutation = useMutation({
@@ -33,7 +37,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
         ? colorPalettesApi.update(editing.id, data)
         : colorPalettesApi.create(data),
     onSuccess: (saved, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['palettes'] });
+      queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
       onSelectPalette(variables.colors, variables.name);
       setEditing(null);
     },
@@ -41,7 +45,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
 
   const deleteMutation = useMutation({
     mutationFn: (id) => colorPalettesApi.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['palettes'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] }),
   });
 
   const handleSave = (data) => saveMutation.mutate(data);
@@ -49,7 +53,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditing(null); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5 rounded-full border-primary/30 text-primary hover:bg-primary/10">
+        <Button variant="outline" size="sm" className="gap-1.5 whitespace-nowrap shrink-0 rounded-full border-primary/30 text-primary hover:bg-primary/10">
           <Palette className="w-3.5 h-3.5" />
           Palettes
         </Button>
@@ -57,7 +61,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="font-heading text-primary flex items-center gap-2">
-            <Palette className="w-5 h-5" /> Color Palettes ✨
+            <Palette className="w-5 h-5" /> Color Palettes
           </DialogTitle>
         </DialogHeader>
 

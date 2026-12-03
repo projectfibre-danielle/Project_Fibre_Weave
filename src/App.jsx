@@ -27,7 +27,7 @@ const AuthenticatedApp = () => {
       <div className="fixed inset-0 flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-          <p className="text-sm text-muted-foreground font-heading">Loading Project Fibre: Weave...</p>
+          <p className="text-sm text-muted-foreground font-heading font-medium tracking-wide">Loading Project Fiber Weave...</p>
         </div>
       </div>
     );

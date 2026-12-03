@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { yarnStashApi } from '@/lib/supabaseDb';
+import { useAuth } from '@/lib/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -65,9 +66,13 @@ export default function ProjectNotesPanel({
   const repeatMode = projectNotes.threading_repeat_mode || 'auto';
   const treadlingMode = projectNotes.treadling_repeat_mode || 'auto';
 
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
+  const canLoad = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
+
   const { data: stash = [] } = useQuery({
-    queryKey: ['yarn-stash'],
+    queryKey: ['yarn-stash', user?.id],
     queryFn: () => yarnStashApi.list(),
+    enabled: canLoad,
   });
 
   const length = lengthNeeded({

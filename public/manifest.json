@@ -1,14 +1,14 @@
 {
-  "name": "Project Fibre: Weave",
-  "short_name": "Project Fibre",
+  "name": "Project Fiber Weave",
+  "short_name": "Project Fiber Weave",
   "description": "A weaving draft making application made by a weaver for weavers.",
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#fcf7fa",
   "theme_color": "#d977a5",
   "icons": [
     {
-      "src": "./favicon.svg",
+      "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }
