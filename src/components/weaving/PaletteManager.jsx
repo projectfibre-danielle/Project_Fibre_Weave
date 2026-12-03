@@ -27,7 +27,28 @@ function SwatchStrip({ colors, size = 'w-5 h-5' }) {
   );
 }
 
-export default function PaletteManager({ currentPalette, onSelectPalette }) {
+function UseToggleButton({ active, disabled = false, onClick, label = 'palette' }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={active}
+      aria-label={active ? `${label} in use` : `Use ${label}`}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 font-body text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+        active
+          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+          : 'border-[#2d1f3d] bg-[#2d1f3d] text-[#f8e6ee] hover:bg-[#3d2b54]'
+      }`}
+    >
+      {active && <Check className="h-3 w-3 shrink-0" />}
+      <span>{active ? 'In use' : 'Use'}</span>
+    </button>
+  );
+}
+
+export default function PaletteManager({ currentPalette, activePaletteKey = '__default__', onSelectPalette }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const lastSyncedRef = useRef('');
@@ -76,17 +97,23 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
         : colorPalettesApi.create(data),
     onSuccess: (saved, variables) => {
       queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
-      onSelectPalette(variables.colors, variables.name);
+      onSelectPalette(variables.colors, variables.name, saved?.id || null);
       setEditing(null);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => colorPalettesApi.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] }),
+    onSuccess: (_res, deletedId) => {
+      queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
+      if (activePaletteKey === deletedId) {
+        onSelectPalette(PRESET_COLORS, 'Default colors', '__default__');
+      }
+    },
   });
 
   const handleSave = (data) => saveMutation.mutate(data);
+  const isDefaultActive = !activePaletteKey || activePaletteKey === '__default__' || activePaletteKey === 'Default colors';
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditing(null); }}>
@@ -117,15 +144,12 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
             <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-body font-semibold text-muted-foreground">Default colors</p>
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 rounded-full gap-1 px-2 text-xs border-primary/30 text-primary hover:bg-primary/10"
-                    onClick={() => { onSelectPalette(PRESET_COLORS, 'Default colors'); setOpen(false); }}
-                  >
-                    <Check className="w-3 h-3" /> Use
-                  </Button>
+                <div className="flex items-center gap-1">
+                  <UseToggleButton
+                    active={isDefaultActive}
+                    label="Default colors"
+                    onClick={() => onSelectPalette(PRESET_COLORS, 'Default colors', '__default__')}
+                  />
                   <Button
                     size="sm"
                     variant="ghost"
@@ -165,6 +189,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
               {palettes.map((p) => {
                 const isStash = String(p.name || '').trim().toLowerCase() === 'stash';
                 const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
+                const isActive = activePaletteKey === p.id || activePaletteKey === p.name;
                 return (
                   <div key={p.id} className="flex items-center gap-2 p-2 rounded-xl bg-muted/50 hover:bg-muted transition-colors">
                     <div className="flex-1 min-w-0">
@@ -178,16 +203,12 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
                       </div>
                       <SwatchStrip colors={p.colors || []} />
                     </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 shrink-0"
-                      title="Use palette"
+                    <UseToggleButton
+                      active={isActive}
                       disabled={!hasColors}
-                      onClick={() => { onSelectPalette(p.colors || [], p.name); setOpen(false); }}
-                    >
-                      <Check className="w-3.5 h-3.5 text-primary" />
-                    </Button>
+                      label={p.name || 'palette'}
+                      onClick={() => onSelectPalette(p.colors || [], p.name, p.id)}
+                    />
                     {!isStash && (
                       <>
                         <Button

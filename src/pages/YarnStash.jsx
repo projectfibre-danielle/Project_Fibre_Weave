@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { syncStashPalette, yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Plus, Warehouse } from 'lucide-react';
+import { ArrowLeft, Loader2, Plus } from 'lucide-react';
+import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
 import ProfileMenu from '@/components/account/ProfileMenu';
@@ -123,7 +124,7 @@ export default function YarnStash() {
             </div>
           ) : stash.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-8 text-center">
-              <Warehouse className="mx-auto mb-2 h-5 w-5 text-primary/50" />
+              <YarnBallIcon className="mx-auto mb-2 h-5 w-5 text-primary/50" />
               <p className="font-heading text-base">Nothing in your stash yet</p>
               <p className="font-body text-xs text-muted-foreground">
                 Add a solid, ombré, or marled yarn color with its grams and yards to fill your shelf and build your &ldquo;stash&rdquo; color palette.

@@ -12,8 +12,8 @@ import {
   Save,
   StickyNote,
   Upload,
-  Warehouse,
 } from 'lucide-react';
+import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import { marledColor, ombreColor } from '@/lib/yarnEffects';
 import HelpDraftPreview from './HelpDraftPreview';
 
@@ -180,7 +180,7 @@ function LibraryStashPreview() {
             <Upload className="h-2.5 w-2.5" /> upload from .wif
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 font-medium text-primary">
-            <Warehouse className="h-2.5 w-2.5" /> Yarn stash
+            <YarnBallIcon className="h-2.5 w-2.5" /> Yarn stash
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
             <Plus className="h-2.5 w-2.5" /> New draft
