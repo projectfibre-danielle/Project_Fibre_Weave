@@ -78,7 +78,7 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
             cols={treadles}
             data={draft.countermarch ? tieUpStates : tieUp}
             triState={!!draft.countermarch}
-            getColor={() => 'hsl(330, 60%, 65%)'}
+            getColor={() => 'hsl(var(--tieup-fill))'}
           />
         </div>
       </div>
@@ -109,7 +109,7 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
           rows={weftPicks}
           cols={treadles}
           data={draft.treadling || []}
-          getColor={() => 'hsl(270, 40%, 50%)'}
+          getColor={() => 'hsl(var(--treadling-fill))'}
         />
       </div>
       <div className="flex flex-col items-center">

@@ -6,7 +6,7 @@ import React from 'react';
 export default function MiniGrid({
   data,
   onColor,
-  offColor = 'hsl(330 40% 99%)',
+  offColor = 'transparent',
   cell = 10,
   selection = null,
 }) {

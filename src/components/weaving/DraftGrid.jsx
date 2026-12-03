@@ -2,7 +2,7 @@ import React, { useCallback, useRef } from 'react';
 
 const CELL = 18;
 // A countermarch cell holds 0 (blank), 1 (lifted) or 2 (sunk).
-const SUNK_COLOR = 'hsl(270, 35%, 45%)';
+const SUNK_COLOR = 'hsl(var(--tieup-sunk-fill))';
 
 export default function DraftGrid({
   rows, cols, data, onToggle, getColor, label, className = '',
@@ -126,7 +126,7 @@ export default function DraftGrid({
                 ? SUNK_COLOR
                 : getColor
                   ? getColor(r, c)
-                  : 'hsl(280, 20%, 20%)';
+                  : 'hsl(var(--thread-fill))';
             const inSel = isInSelection(r, c);
 
             let cursor = 'pointer';
@@ -144,8 +144,8 @@ export default function DraftGrid({
                 style={{
                   width: CELL,
                   height: CELL,
-                  backgroundColor: inSel ? 'rgba(219,112,147,0.45)' : bg,
-                  outline: inSel ? '1px solid hsl(330,60%,65%)' : undefined,
+                  backgroundColor: inSel ? 'hsl(var(--primary) / 0.35)' : bg,
+                  outline: inSel ? '1px solid hsl(var(--primary))' : undefined,
                   cursor,
                   boxSizing: 'border-box',
                   display: 'flex',
@@ -159,7 +159,7 @@ export default function DraftGrid({
                       fontSize: 10,
                       fontWeight: 700,
                       lineHeight: 1,
-                      color: '#fff',
+                      color: value === 1 ? 'hsl(var(--tieup-text))' : '#fff',
                       pointerEvents: 'none',
                     }}
                   >

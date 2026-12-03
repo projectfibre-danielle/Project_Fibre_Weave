@@ -178,7 +178,7 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
               <MiniLoomToggle label="Countermarch Loom" />
             </div>
             <Region faded={faded(false)}>
-              <MiniGrid data={TIE_UP_VIEW} onColor="hsl(330, 60%, 65%)" cell={CELL} />
+              <MiniGrid data={TIE_UP_VIEW} onColor="hsl(var(--tieup-fill))" cell={CELL} />
               <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mt-0.5 text-center">
                 Tie-up
               </span>
@@ -200,7 +200,7 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
           <Region label="Treadling" labelPos="bottom" active={isCopy} faded={faded(isCopy)}>
             <MiniGrid
               data={TREADLING}
-              onColor="hsl(270, 40%, 50%)"
+              onColor="hsl(var(--treadling-fill))"
               cell={CELL}
               selection={isCopy ? { r0: 4, c0: 0, r1: 11, c1: TREADLES - 1 } : null}
             />

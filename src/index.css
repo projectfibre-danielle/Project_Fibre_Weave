@@ -31,8 +31,12 @@
     --chart-3: 165 45% 55%;
     --chart-4: 45 80% 70%;
     --chart-5: 200 60% 65%;
-    /* Filled threading cell — a deep plum mark on the pale day background */
+    /* Filled draft grid cells */
     --thread-fill: 280 20% 20%;
+    --tieup-fill: 330 60% 65%;
+    --tieup-sunk-fill: 270 35% 45%;
+    --treadling-fill: 270 40% 50%;
+    --tieup-text: 0 0% 100%;
     /* Repeat brackets print in the deep brand plum so they stay legible on paper */
     --bracket-ink: 268 33% 18%;
     --radius: 1rem;
@@ -77,6 +81,10 @@
     --chart-4: 45 75% 70%;
     --chart-5: 200 55% 68%;
     --thread-fill: 337 50% 84%;
+    --tieup-fill: 330 60% 65%;
+    --tieup-sunk-fill: 270 35% 52%;
+    --treadling-fill: 270 40% 58%;
+    --tieup-text: 0 0% 100%;
     --bracket-ink: 268 33% 18%;
     --sidebar-background: 268 33% 13%;
     --sidebar-foreground: 337 40% 92%;
@@ -110,6 +118,10 @@
     --input: 0 0% 80%;
     --ring: 0 0% 10%;
     --thread-fill: 0 0% 6%;
+    --tieup-fill: 0 0% 10%;
+    --tieup-sunk-fill: 0 0% 42%;
+    --treadling-fill: 0 0% 6%;
+    --tieup-text: 0 0% 100%;
     --bracket-ink: 0 0% 6%;
     --font-heading: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;
@@ -145,6 +157,10 @@
     --input: 135 45% 22%;
     --ring: 135 95% 50%;
     --thread-fill: 135 95% 52%;
+    --tieup-fill: 135 95% 48%;
+    --tieup-sunk-fill: 135 55% 26%;
+    --treadling-fill: 135 95% 48%;
+    --tieup-text: 0 0% 3%;
     --bracket-ink: 0 0% 6%;
     --font-heading: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;

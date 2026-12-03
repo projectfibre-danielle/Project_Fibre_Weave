@@ -77,7 +77,7 @@ export default function DraftLayout({
               data={countermarch ? countermarchDisplay : tieUpDisplay} label="Tie-up"
               triState={countermarch}
               onToggle={(r, c, value) => onTieUpToggle(c, draft.shafts - 1 - r, value)}
-              getColor={() => 'hsl(330, 60%, 65%)'} {...gridProps}
+              getColor={() => 'hsl(var(--tieup-fill))'} {...gridProps}
               {...tieUpGridPattern} />
             {countermarch && !forExport && (
               <div className="max-w-[150px] text-[10px] leading-snug text-muted-foreground">
@@ -93,7 +93,7 @@ export default function DraftLayout({
       <div className="flex gap-1 items-start">
         <DrawdownGrid {...draft} mirror sinkingShaft={sinkingShaft} countermarch={countermarch} tieUpStates={draft.tieUpStates} />
         <DraftGrid rows={draft.weftPicks} cols={draft.treadles} data={draft.treadling} label="Treadling"
-          onToggle={onTreadlingToggle} getColor={() => 'hsl(270, 40%, 50%)'}
+          onToggle={onTreadlingToggle} getColor={() => 'hsl(var(--treadling-fill))'}
           {...patternProps('treadling', onTreadlingPaste)} />
         {/* The weft colors share the treadling's top line, so pick one matches row one */}
         <div>
