@@ -19,12 +19,12 @@ export default function PickPanel({
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Now weaving
           </p>
-          <p className="font-heading text-4xl font-bold leading-none text-foreground">
+          <p className="font-heading text-4xl leading-none text-foreground tabular-nums">
             Pick {pickNumber}
-            <span className="ml-2 text-lg font-semibold text-muted-foreground">of {totalPicks}</span>
+            <span className="ml-2 font-body text-lg font-semibold text-muted-foreground">of {totalPicks}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
@@ -33,14 +33,14 @@ export default function PickPanel({
             style={{ background: color || '#e8b4c8' }}
           />
           <div>
-            <p className="font-heading text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Weft
             </p>
-            <p className="font-heading text-sm font-semibold text-foreground">{yarnName}</p>
+            <p className="font-body text-sm font-semibold text-foreground">{yarnName}</p>
           </div>
         </div>
         {lastPick && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-heading font-semibold text-accent-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-body font-semibold text-accent-foreground">
             <CheckCircle2 className="h-3.5 w-3.5" /> Last pick
           </span>
         )}
@@ -63,7 +63,7 @@ export default function PickPanel({
               return (
                 <div key={treadle} className="rounded-xl border border-border bg-muted/30 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-primary px-3 py-1 font-heading text-sm font-bold text-primary-foreground">
+                    <span className="rounded-lg bg-primary px-3 py-1 font-body text-sm font-semibold text-primary-foreground">
                       Treadle {treadle}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -77,7 +77,7 @@ export default function PickPanel({
                       {lifted.map((shaft) => (
                         <span
                           key={shaft}
-                          className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/40 bg-primary/15 font-heading text-xs font-semibold text-foreground"
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-primary/40 bg-primary/15 font-body text-xs font-semibold tabular-nums text-foreground"
                         >
                           {shaft}
                         </span>

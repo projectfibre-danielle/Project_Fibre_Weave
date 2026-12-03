@@ -111,7 +111,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
 
             {looms.length > 0 && (
               <div className="space-y-1.5">
-                <Label className="font-heading text-sm">Saved loom</Label>
+                <Label className="font-body text-xs font-medium">Saved loom</Label>
                 <Select value={loomId} onValueChange={handleLoomPick}>
                   <SelectTrigger className="rounded-xl">
                     <SelectValue placeholder="Set up by hand" />
@@ -130,14 +130,14 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="new-shafts" className="font-heading text-sm">Shafts</Label>
+                <Label htmlFor="new-shafts" className="font-body text-xs font-medium">Shafts</Label>
                 <Input id="new-shafts" type="number" min={1} max={16} value={fields.shafts}
-                  onChange={set('shafts')} className="rounded-xl" />
+                  onChange={set('shafts')} className="rounded-xl tabular-nums" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="new-treadles" className="font-heading text-sm">Treadles</Label>
+                <Label htmlFor="new-treadles" className="font-body text-xs font-medium">Treadles</Label>
                 <Input id="new-treadles" type="number" min={1} max={16} value={fields.treadles}
-                  onChange={set('treadles')} className="rounded-xl" />
+                  onChange={set('treadles')} className="rounded-xl tabular-nums" />
               </div>
             </div>
 
@@ -174,7 +174,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
               How big should your draft be? You can change any of this later.
             </p>
 
-            <p className="rounded-xl bg-accent px-3 py-2 text-[11px] font-heading font-semibold text-accent-foreground">
+            <p className="rounded-xl bg-accent px-3 py-2 text-[11px] font-body font-medium tabular-nums text-accent-foreground">
               {clamp(fields.shafts, 1, 16)} shafts · {clamp(fields.treadles, 1, 16)} treadles
               {fields.sinkingShaft ? ' · Sinking Shaft Loom' : ''}
               {fields.countermarch ? ' · Countermarch Loom' : ''}
@@ -183,14 +183,14 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="new-warp" className="font-heading text-sm">Warp ends</Label>
+                <Label htmlFor="new-warp" className="font-body text-xs font-medium">Warp ends</Label>
                 <Input id="new-warp" type="number" min={1} max={200} value={fields.warpEnds}
-                  onChange={set('warpEnds')} className="rounded-xl" />
+                  onChange={set('warpEnds')} className="rounded-xl tabular-nums" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="new-weft" className="font-heading text-sm">Weft picks</Label>
+                <Label htmlFor="new-weft" className="font-body text-xs font-medium">Weft picks</Label>
                 <Input id="new-weft" type="number" min={1} max={200} value={fields.weftPicks}
-                  onChange={set('weftPicks')} className="rounded-xl" />
+                  onChange={set('weftPicks')} className="rounded-xl tabular-nums" />
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { StickyNote, Warehouse } from 'lucide-react';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
+import HelpDialog from '@/components/weaving/HelpDialog';
 import { formatLength, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnUsage } from '@/lib/projectMath';
 import { formatRepeats, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
@@ -30,9 +31,9 @@ const REPEAT_MODES = [
 ];
 
 const INPUTS = [
-  { key: 'epi', label: 'EPI', placeholder: () => '12' },
-  { key: 'ppi', label: 'PPI', placeholder: () => '12' },
-  { key: 'reed_dpi', label: 'Reed DPI', placeholder: () => '10' },
+  { key: 'epi', label: 'EPI (ends/in)', placeholder: () => '12' },
+  { key: 'ppi', label: 'PPI (picks/in)', placeholder: () => '12' },
+  { key: 'reed_dpi', label: 'Reed DPI (dents/in)', placeholder: () => '10' },
   { key: 'planned_width', label: 'Planned Weaving Width', placeholder: (u) => `20 ${u}` },
   { key: 'planned_length', label: 'Needed Woven Length', placeholder: (u) => `20 ${u}` },
   { key: 'loom_waste', label: 'Estimated Loom Waste', placeholder: (u) => `22 ${u}` },
@@ -41,11 +42,11 @@ const INPUTS = [
 function Calculated({ label, value, hint }) {
   return (
     <div className="space-y-1">
-      <span className="text-xs font-medium">{label}</span>
-      <div className="flex h-9 items-center rounded-xl border border-border bg-muted/40 px-3 text-sm text-foreground">
+      <span className="text-xs font-medium text-foreground">{label}</span>
+      <div className="flex h-9 items-center rounded-xl border border-border bg-muted/40 px-3 text-sm font-medium tabular-nums text-foreground">
         {value || '—'}
       </div>
-      {hint ? <p className="text-[10px] leading-tight text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[11px] leading-tight text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -115,37 +116,41 @@ export default function ProjectNotesPanel({
   const takeUpPlaceholder = takeUpMode === 'percent' ? '10' : takeUpMode === 'cm' ? '5' : '2';
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <StickyNote className="h-4 w-4 text-primary" />
-          <span className="text-sm font-heading font-bold text-foreground">Project Notes</span>
+          <h2 className="text-lg font-heading text-foreground">Project Notes</h2>
         </div>
-        <UnitToggle
-          value={units}
-          onChange={(value) => onChange('units', value)}
-          options={UNIT_OPTIONS}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpDialog defaultTab="notes" label="Notes help" />
+          <UnitToggle
+            value={units}
+            onChange={(value) => onChange('units', value)}
+            options={UNIT_OPTIONS}
+          />
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {INPUTS.map((field) => (
           <div key={field.key} className="space-y-1">
-            <Label htmlFor={`pn-${field.key}`} className="text-xs">
+            <Label htmlFor={`pn-${field.key}`} className="text-xs font-medium">
               {field.label}
             </Label>
             <Input
               id={`pn-${field.key}`}
               value={projectNotes[field.key] || ''}
               onChange={(event) => onChange(field.key, event.target.value)}
+              inputMode="decimal"
               placeholder={field.placeholder(unitLabel(units))}
-              className="h-9 rounded-xl text-sm"
+              className="h-9 rounded-xl text-sm tabular-nums"
             />
           </div>
         ))}
 
         <div className="space-y-1">
-          <Label htmlFor="pn-take_up" className="text-xs">Estimated Take Up</Label>
+          <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
           <div className="flex items-center gap-1.5">
             <Input
               id="pn-take_up"
@@ -153,7 +158,7 @@ export default function ProjectNotesPanel({
               onChange={(event) => onChange('take_up', event.target.value)}
               inputMode="decimal"
               placeholder={takeUpPlaceholder}
-              className="h-9 rounded-xl text-sm"
+              className="h-9 rounded-xl text-sm tabular-nums"
             />
             <UnitToggle
               value={takeUpMode}
@@ -164,15 +169,15 @@ export default function ProjectNotesPanel({
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="pn-threading_repeats" className="text-xs">Threading repeats</Label>
+          <Label htmlFor="pn-threading_repeats" className="text-xs font-medium">Threading repeats</Label>
           <div className="flex items-center gap-1.5">
             <Input
               id="pn-threading_repeats"
               value={repeatMode === 'custom' ? (projectNotes.threading_repeats || '') : (threading?.label || '')}
               onChange={(event) => onChange('threading_repeats', event.target.value)}
               readOnly={repeatMode !== 'custom'}
-              placeholder={repeatMode === 'custom' ? '6' : 'add EPI and width'}
-              className={`h-9 rounded-xl text-sm ${repeatMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
+              placeholder={repeatMode === 'custom' ? '6' : 'Add EPI and width'}
+              className={`h-9 rounded-xl text-sm tabular-nums ${repeatMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
             />
             <UnitToggle
               value={repeatMode}
@@ -180,26 +185,27 @@ export default function ProjectNotesPanel({
               options={REPEAT_MODES}
             />
           </div>
-          <p className="text-[10px] leading-tight text-muted-foreground">
-            Auto counts the whole threading from EPI and planned width; Custom uses the count you enter.
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            Auto calculates full repeats from EPI and planned width; Custom uses your count.
           </p>
         </div>
 
         <Calculated
           label="Length Needed"
           value={length ? formatLength(length.value, units) : ''}
-          hint="Needed woven length + loom waste + take up on both"
+          hint="Needed woven length + loom waste + take up"
         />
+
         <div className="space-y-1">
-          <Label htmlFor="pn-treadling_repeats" className="text-xs">Treadling repeats</Label>
+          <Label htmlFor="pn-treadling_repeats" className="text-xs font-medium">Treadling repeats</Label>
           <div className="flex items-center gap-1.5">
             <Input
               id="pn-treadling_repeats"
               value={treadlingMode === 'custom' ? (projectNotes.treadling_repeats || '') : (treadling ? formatRepeats(treadling.total) : '')}
               onChange={(event) => onChange('treadling_repeats', event.target.value)}
               readOnly={treadlingMode !== 'custom'}
-              placeholder={treadlingMode === 'custom' ? '6' : 'add PPI and length'}
-              className={`h-9 rounded-xl text-sm ${treadlingMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
+              placeholder={treadlingMode === 'custom' ? '6' : 'Add PPI and length'}
+              className={`h-9 rounded-xl text-sm tabular-nums ${treadlingMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
             />
             <UnitToggle
               value={treadlingMode}
@@ -207,31 +213,32 @@ export default function ProjectNotesPanel({
               options={REPEAT_MODES}
             />
           </div>
-          <p className="text-[10px] leading-tight text-muted-foreground">
-            Auto counts the repeats from PPI and the woven length plus take up; Custom uses the count you enter.
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            Auto calculates repeats from PPI and woven length plus take up; Custom uses your count.
           </p>
         </div>
+
         <Calculated
-          label="Warp ends needed"
+          label="Total Ends"
           value={threading?.endsNeeded ? `${threading.endsNeeded} ends` : ''}
           hint={repeatMode === 'custom'
-            ? 'Your repeat count × the ends in the threading'
-            : 'EPI × planned weaving width, across the whole threading'}
+            ? 'Your custom repeat count × warp ends in the draft'
+            : 'EPI × planned weaving width across the threading'}
         />
       </div>
 
       <div className="space-y-1">
-        <span className="text-xs font-medium">Reed Sley Plan</span>
+        <span className="text-xs font-medium text-foreground">Reed Sley Plan</span>
         <div className="rounded-xl border border-border bg-muted/30 p-3 text-sm">
           {!projectNotes.epi || !projectNotes.reed_dpi || !sley ? (
-            <p className="text-muted-foreground">Enter EPI and Reed DPI to see the sley order.</p>
+            <p className="text-muted-foreground">Enter EPI and Reed DPI above to see your reed sleying order.</p>
           ) : sley.tooFine ? (
             <p className="text-muted-foreground">
-              This reed is too fine for {projectNotes.epi} ends per inch: you would need less than one end per dent.
+              This reed is too fine for {projectNotes.epi} ends per inch (less than one end per dent).
             </p>
           ) : (
-            <div className="space-y-0.5">
-              <p className="font-heading font-bold text-foreground">
+            <div className="space-y-0.5 tabular-nums">
+              <p className="font-heading text-base text-foreground">
                 {sley.repeat.period === 1
                   ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
                   : `Sley ${sley.repeat.unit.join('-')} ends per dent`}
@@ -248,12 +255,12 @@ export default function ProjectNotesPanel({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium">Yarns Used</span>
+          <span className="text-xs font-medium text-foreground">Yarns Used</span>
           <Link
             to="/stash"
-            className="flex items-center gap-1 font-heading text-[11px] font-semibold text-primary hover:underline"
+            className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline"
           >
-            <Warehouse className="h-3 w-3" /> Yarn stash
+            <Warehouse className="h-3.5 w-3.5" /> Open Yarn Stash
           </Link>
         </div>
         <YarnTable
@@ -262,24 +269,23 @@ export default function ProjectNotesPanel({
           stash={stash}
           onChange={onYarnChange}
         />
-        <p className="text-[10px] leading-tight text-muted-foreground">
-          EPI, PPI and Reed DPI are per inch. Yardage is an estimate from them plus the width, length and
-          repeats; grams come from the yarn count worked out from WPI, fiber and ply, so treat them as a guide.
+        <p className="text-[11px] leading-tight text-muted-foreground">
+          EPI, PPI, and Reed DPI stay per inch even when dimensions are set to cm. Yardage uses your width, length, and repeats; grams are estimated from WPI, fiber, and ply.
         </p>
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="pn-more" className="text-xs">
+        <Label htmlFor="pn-more" className="text-xs font-medium">
           More notes
         </Label>
         <Textarea
           id="pn-more"
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}
-          placeholder="Yarn details, finishing, ideas... 📝"
-          className="min-h-[80px] resize-none rounded-xl border-border/50 text-sm focus:border-primary/50"
+          placeholder="Yarn notes, sett adjustments, wet-finishing steps, or loom reminders..."
+          className="min-h-[88px] resize-y rounded-xl border-border/60 text-sm focus:border-primary/50"
         />
       </div>
-    </div>
+    </section>
   );
 }

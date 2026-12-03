@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PRESET_COLORS } from '@/lib/colorPresets';
 import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 function SwatchStrip({ colors, size = 'w-5 h-5' }) {
   return (
@@ -59,10 +60,11 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
-        <DialogHeader>
+        <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
           <DialogTitle className="font-heading text-primary flex items-center gap-2">
             <Palette className="w-5 h-5" /> Color Palettes
           </DialogTitle>
+          <HelpDialog defaultTab="colors" label="Color help" />
         </DialogHeader>
 
         {editing ? (
@@ -77,7 +79,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
             {/* Built-in original colors */}
             <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-heading font-semibold text-muted-foreground">Default colors</p>
+                <p className="text-xs font-body font-semibold text-muted-foreground">Default colors</p>
                 <div className="flex gap-1">
                   <Button
                     size="sm"
@@ -104,7 +106,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
             {currentPalette?.length > 0 && (
               <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-heading font-semibold text-muted-foreground">Colors in this draft</p>
+                  <p className="text-xs font-body font-semibold text-muted-foreground">Colors in this draft</p>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -121,7 +123,7 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
             {/* Saved palettes */}
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
               {palettes.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">No saved palettes yet 🎨</p>
+                <p className="text-sm text-muted-foreground text-center py-4">No saved palettes yet</p>
               )}
               {palettes.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 p-2 rounded-xl bg-muted/50 hover:bg-muted transition-colors">

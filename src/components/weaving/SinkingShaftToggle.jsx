@@ -8,7 +8,7 @@ export default function SinkingShaftToggle({ checked, onChange, readOnly = false
       disabled={readOnly}
       onClick={onChange}
       title="Sinking shaft loom — the drawdown lifts the shafts that are not tied"
-      className={`flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-heading font-semibold transition-colors ${
+      className={`flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-body font-medium transition-colors ${
         checked
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border text-muted-foreground hover:border-primary/40'

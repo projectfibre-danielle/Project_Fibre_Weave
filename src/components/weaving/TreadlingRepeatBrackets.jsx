@@ -10,7 +10,7 @@ function Span({ label, rows, forExport }) {
     <div className="flex items-start" style={{ height: rows * CELL }}>
       {/* The long side of the bracket faces the weft, with the count on its far side */}
       <span className={`h-full w-1.5 rounded-l-sm border-b-2 border-r-2 border-t-2 ${edge}`} />
-      <span className={`ml-0.5 w-4 shrink-0 font-heading text-[9px] font-bold leading-none ${ink}`}>{label}</span>
+      <span className={`ml-0.5 w-4 shrink-0 font-body text-[9px] font-semibold leading-none ${ink}`}>{label}</span>
     </div>
   );
 }

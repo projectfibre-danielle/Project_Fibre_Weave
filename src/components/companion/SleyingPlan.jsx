@@ -14,15 +14,15 @@ export default function SleyingPlan({ epi, reed, onReedChange, onReedCommit }) {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-heading text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Ends per inch
           </span>
-          <span className="flex h-9 min-w-[5rem] items-center rounded-md border border-input px-3 text-sm text-foreground">
+          <span className="flex h-9 min-w-[5rem] items-center rounded-md border border-input px-3 text-sm tabular-nums text-foreground">
             {epi || '—'}
           </span>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="font-heading text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Reed dents per inch
           </span>
           <Input

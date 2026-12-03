@@ -577,12 +577,17 @@ export default function DraftEditor() {
     toast.success('Revision restored ✨');
   };
 
-  // A draft or a loom setting opened from the library arrives with the navigation.
+  // A draft, imported .wif file, or loom setting opened from the library arrives with navigation.
   useEffect(() => {
     const incomingDraft = location.state?.draft;
     const incomingLoom = location.state?.loomSetting;
-    if (!incomingDraft && !incomingLoom) return;
+    const incomingImport = location.state?.importedDraft;
+    if (!incomingDraft && !incomingLoom && !incomingImport) return;
     if (incomingDraft) handleLoadDraft(incomingDraft);
+    if (incomingImport) {
+      handleImport(incomingImport);
+      toast.success('Draft opened from .wif');
+    }
     setLoadingDraft(null);
     if (incomingLoom) {
       handleSettingsChange({
@@ -594,7 +599,7 @@ export default function DraftEditor() {
       setSinkingShaft(!!incomingLoom.sinking_shaft);
       setCountermarch(!!incomingLoom.countermarch);
       setMultipleTreadles(!!incomingLoom.multiple_treadles && !incomingLoom.countermarch);
-      toast.success(`Loom setting "${incomingLoom.name}" applied ✨`);
+      toast.success(`Loom setting "${incomingLoom.name}" applied`);
     }
     navigate('/editor', { replace: true });
   }, [location.state]);
@@ -970,7 +975,7 @@ export default function DraftEditor() {
               <button
                 key={m}
                 onClick={() => setBarMode(m)}
-                className={`rounded-full px-2.5 py-1 text-xs font-heading font-semibold capitalize transition-colors ${
+                className={`rounded-full px-2.5 py-1 text-xs font-body font-medium capitalize transition-colors ${
                   barMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
                 }`}
               >
@@ -1154,7 +1159,7 @@ export default function DraftEditor() {
         />
 
         {/* Footer */}
-        <div className="text-center text-xs text-muted-foreground py-2 font-heading">
+        <div className="text-center text-xs text-muted-foreground py-2 font-body">
           Project Fiber Weave · Draw or erase to edit · Select to copy, paste, or mark repeats · Pinch or use ± to zoom
         </div>
       </div>

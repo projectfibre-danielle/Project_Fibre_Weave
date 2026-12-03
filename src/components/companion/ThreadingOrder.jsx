@@ -26,7 +26,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
       </div>
 
       {repeat.count > 1 && (
-        <p className="mb-3 rounded-lg bg-accent px-3 py-2 text-xs font-heading font-semibold text-accent-foreground">
+        <p className="mb-3 rounded-lg bg-accent px-3 py-2 text-xs font-body font-semibold text-accent-foreground">
           Threading repeats every {repeat.period} ends · {repeat.count} times
         </p>
       )}
@@ -41,7 +41,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpenBracket(open ? null : index)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-heading font-semibold transition-colors ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-body font-semibold transition-colors ${
                   open
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-accent text-accent-foreground hover:bg-accent/70'
@@ -52,7 +52,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
             );
           })}
           {threadingRepeats ? (
-            <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-heading font-semibold text-secondary-foreground">
+            <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
               Threading repeats · {String(threadingRepeats).replace(/x$/i, '')}x
             </span>
           ) : null}
@@ -60,7 +60,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
       )}
 
       {shown && (
-        <p className="mb-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-heading font-semibold text-foreground">
+        <p className="mb-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-body font-semibold text-foreground">
           Ends {shown.start + 1}–{shown.end + 1} repeat {shown.count === 1 ? 'once' : `${shown.count} times`} ·
           {' '}{shownSpan} ends each time · {shownSpan * shown.count} ends in all
         </p>
@@ -83,7 +83,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
               <div
                 key={index}
                 title={`End ${endIndex + 1}${shaft ? ` · shaft ${shaft}` : ' · not threaded'}`}
-                className={`flex h-8 items-center justify-center rounded-md border font-heading text-xs font-semibold ${state} ${
+                className={`flex h-8 items-center justify-center rounded-md border font-body text-xs font-semibold tabular-nums ${state} ${
                   marked && !active ? 'ring-2 ring-primary/60' : ''
                 }`}
               >

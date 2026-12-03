@@ -29,10 +29,10 @@ export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets 
               className="h-4 w-4 rounded border border-border"
               style={{ background: run.color }}
             />
-            <span className="font-heading text-sm font-semibold text-foreground">
+            <span className="font-body text-sm font-semibold text-foreground">
               {yarnNameFor(yarnDetails, run.color)}
             </span>
-            <span className="text-xs text-muted-foreground">× {run.count}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">× {run.count}</span>
           </div>
         ))}
       </div>
@@ -42,7 +42,7 @@ export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets 
           {brackets.map((bracket, index) => (
             <span
               key={index}
-              className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-heading font-semibold text-accent-foreground"
+              className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold tabular-nums text-accent-foreground"
             >
               Picks {bracket.start + 1}–{bracket.end + 1} · {`${bracket.count}x`}
             </span>
@@ -51,7 +51,7 @@ export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets 
       )}
 
       {repeats ? (
-        <p className="mt-3 rounded-lg bg-accent px-3 py-2 text-xs font-heading font-semibold text-accent-foreground">
+        <p className="mt-3 rounded-lg bg-accent px-3 py-2 text-xs font-body font-semibold text-accent-foreground">
           Weave the treadling {`${repeats}x`} to reach the length needed.
         </p>
       ) : (

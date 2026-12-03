@@ -35,7 +35,7 @@ export default function PickSequence({ picks, current, onJump }) {
               type="button"
               onClick={() => onJump(index)}
               title={`Pick ${index + 1}`}
-              className={`flex h-10 w-10 flex-col items-center justify-center rounded-lg border font-heading font-semibold transition-colors ${state}`}
+              className={`flex h-10 w-10 flex-col items-center justify-center rounded-lg border font-body font-semibold tabular-nums transition-colors ${state}`}
             >
               <span className="text-[9px] font-normal opacity-70">{index + 1}</span>
               <span className="text-xs">{treadles.length ? treadles.join('+') : '·'}</span>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, BookOpen, Layers, Play } from 'lucide-react';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 const OTHER = {
   weaving: { kind: 'warping', label: 'Warping companion', Icon: Layers },
@@ -15,7 +16,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="min-w-0">
-        <h1 className="font-heading text-2xl font-bold text-foreground">
+        <h1 className="font-heading text-2xl text-foreground">
           {kind === 'weaving' ? 'Weaving companion' : 'Warping companion'}
         </h1>
         <p className="truncate text-xs text-muted-foreground">{draftTitle || 'Untitled Draft'}</p>
@@ -25,7 +26,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
           asChild
           variant="outline"
           size="sm"
-          className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+          className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10"
         >
           <Link to="/library">
             <ArrowLeft className="h-3.5 w-3.5" /> Library
@@ -35,17 +36,18 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
           asChild
           variant="outline"
           size="sm"
-          className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+          className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10"
         >
           <Link to="/editor" state={draft ? { draft } : undefined}>
             <BookOpen className="h-3.5 w-3.5" /> Draft
           </Link>
         </Button>
-        <Button asChild size="sm" className="rounded-full gap-1.5">
+        <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">
           <Link to={`/companion/${other.kind}/${draftId}`}>
             <OtherIcon className="h-3.5 w-3.5" /> {other.label}
           </Link>
         </Button>
+        <HelpDialog defaultTab="companions" />
       </div>
     </header>
   );

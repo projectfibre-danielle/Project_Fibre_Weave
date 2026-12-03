@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProfileMenu from '@/components/account/ProfileMenu';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 function LoomBadge({ on, children }) {
   return (
     <span
-      className={`rounded-md px-2 py-0.5 text-[11px] font-heading font-semibold ${
+      className={`rounded-md px-2 py-0.5 text-[11px] font-body font-medium ${
         on ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
       }`}
     >
@@ -85,8 +86,9 @@ export default function DraftToolbar({
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-xs">
-            <DialogHeader>
+            <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
               <DialogTitle className="font-heading text-primary">Loom Settings</DialogTitle>
+              <HelpDialog defaultTab="drafting" iconOnly label="Loom settings help" />
             </DialogHeader>
             <div className="flex flex-wrap gap-1.5">
               <LoomBadge on={sinkingShaft}>Sinking Shaft</LoomBadge>
@@ -153,6 +155,7 @@ export default function DraftToolbar({
         <Button size="sm" onClick={onDownload} className="rounded-full gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary/90">
           <Download className="w-3.5 h-3.5" /> Export
         </Button>
+        <HelpDialog defaultTab="exports" iconOnly label="Save & export help" />
         <ProfileMenu />
       </div>
     </div>

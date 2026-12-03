@@ -29,7 +29,7 @@ function ToggleRow({ label, hint, checked, onChange, disabled = false }) {
         {checked && <Check className="h-3 w-3" />}
       </span>
       <span className="min-w-0">
-        <span className="block font-heading text-xs font-semibold text-foreground">{label}</span>
+        <span className="block font-body text-xs font-semibold text-foreground">{label}</span>
         <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
       </span>
     </button>
