@@ -53,7 +53,7 @@ export default function Library() {
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
             <h1 className="font-heading text-2xl font-bold text-foreground">Your weaving library</h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               Saved drafts, companions, loom settings, and yarn stash.
               {!isPro && ` · ${drafts.length} of ${FREE_DRAFT_LIMIT} free drafts used`}
             </p>

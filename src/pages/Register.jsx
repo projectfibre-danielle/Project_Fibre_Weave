@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,21 +98,23 @@ export default function Register() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-2"><Sparkles className="w-8 h-8 text-primary" /></div>
-          <CardTitle className="font-heading text-2xl">
-            {step === 'register' ? 'Create Account ✨' : 'Confirm Email 💌'}
+        <CardHeader className="text-center space-y-1.5">
+          <p className="font-heading text-xs font-semibold uppercase tracking-widest text-primary">
+            Project Fiber Weave
+          </p>
+          <CardTitle className="font-heading text-2xl font-bold">
+            {step === 'register' ? 'Create your account' : 'Confirm your email'}
           </CardTitle>
           <CardDescription>
             {step === 'register'
-              ? 'Join Project Fibre: Weave'
+              ? 'Save drafts, palettes, and loom presets'
               : `Check ${email} for a confirmation link or enter your verification code`}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {!isSupabaseConfigured && (
             <p className="mb-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
-              Supabase environment variables are not set yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to register.
+              Registration is temporarily unavailable because authentication is not configured for this preview.
             </p>
           )}
           {step === 'register' ? (

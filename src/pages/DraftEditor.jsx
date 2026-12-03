@@ -264,20 +264,52 @@ export default function DraftEditor() {
   // Export: render a hidden full-size version at scale 1 and capture it
   const handleDownload = async () => {
     if (!exportRef.current) return;
-    // Temporarily make it visible off-screen for full capture
-    exportRef.current.style.visibility = 'visible';
-    exportRef.current.style.position = 'fixed';
-    exportRef.current.style.left = '-99999px';
-    exportRef.current.style.top = '0';
-    await new Promise(r => setTimeout(r, 100));
-    const canvas = await html2canvas(exportRef.current, { backgroundColor: '#fff', scale: 2, useCORS: true });
-    exportRef.current.style.visibility = 'hidden';
-    exportRef.current.style.position = 'absolute';
-    const link = document.createElement('a');
-    link.download = `${title || 'draft'}.png`;
-    link.href = canvas.toDataURL();
-    link.click();
-    toast.success('Downloaded! 📥');
+    try {
+      // Temporarily make it visible off-screen for full capture
+      exportRef.current.style.visibility = 'visible';
+      exportRef.current.style.position = 'fixed';
+      exportRef.current.style.left = '-99999px';
+      exportRef.current.style.top = '0';
+      await new Promise(r => setTimeout(r, 100));
+      const canvas = await html2canvas(exportRef.current, { backgroundColor: '#fff', scale: 2, useCORS: true });
+      const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
+      const filename = `${safeName}.png`;
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: filename });
+            toast.success('PNG exported');
+            return;
+          } catch {
+            // cancelled or unavailable — fall back to direct download
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      toast.success('PNG exported');
+    } catch {
+      toast.error('Could not export PNG.');
+    } finally {
+      exportRef.current.style.visibility = 'hidden';
+      exportRef.current.style.position = 'absolute';
+    }
   };
 
   const handleSettingsChange = ({ shafts, treadles, warpEnds, weftPicks }) => {
@@ -853,7 +885,7 @@ export default function DraftEditor() {
             color: '#8a7080',
           }}
         >
-          Project Fibre: Weave; by a weaver for weavers
+          Project Fiber Weave — by a weaver, for weavers
         </div>
       </div>
 
@@ -1041,7 +1073,7 @@ export default function DraftEditor() {
             <Button variant="ghost" size="icon" onClick={zoomOut} disabled={zoom === ZOOM_LEVELS[0]} className="h-7 w-7">
               <ZoomOut className="w-3.5 h-3.5" />
             </Button>
-            <span className="text-xs font-heading font-semibold text-muted-foreground w-10 text-center">
+            <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground w-11 text-center">
               {Math.round(zoom * 100)}%
             </span>
             <Button variant="ghost" size="icon" onClick={zoomIn} disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
@@ -1123,7 +1155,7 @@ export default function DraftEditor() {
 
         {/* Footer */}
         <div className="text-center text-xs text-muted-foreground py-2 font-heading">
-          🧶 Project Fibre: Weave • Draw/Erase to edit • Select → drag → Copy → Paste • Pinch or use ± to zoom
+          Project Fiber Weave · Draw or erase to edit · Select to copy, paste, or mark repeats · Pinch or use ± to zoom
         </div>
       </div>
     </div>

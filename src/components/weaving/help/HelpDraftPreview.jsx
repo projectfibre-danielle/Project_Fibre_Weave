@@ -83,18 +83,18 @@ export default function HelpDraftPreview({ highlight = 'none' }) {
           {isYarn ? 'Ombré warp · marled weft' : '2/2 twill · 4 shafts'}
         </span>
         {isBars && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-heading font-semibold text-primary">
-            paint the two colour bars
+          <span className="text-[10px] font-heading font-semibold text-primary">
+            Paint the warp &amp; weft bars
           </span>
         )}
         {isYarn && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-heading font-semibold text-primary">
-            two colours per yarn
+          <span className="text-[10px] font-heading font-semibold text-primary">
+            Two colors per yarn
           </span>
         )}
         {isCopy && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-heading font-semibold text-primary">
-            select · copy · paste
+          <span className="text-[10px] font-heading font-semibold text-primary">
+            Select · Copy · Paste
           </span>
         )}
       </div>

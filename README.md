@@ -1,4 +1,4 @@
-# Project Fibre: Weave
+# Project Fiber Weave
 
 A weaving draft making application made by a weaver for weavers — threading, tie-up, treadling, drawdown, yarn stash, warping/weaving companions, PNG export, and `.wif` import/export.
 
