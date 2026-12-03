@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Palette, Trash2, Check, Pencil, Save, Sparkles } from 'lucide-react';
-import { colorPalettesApi } from '@/lib/supabaseDb';
+import { colorPalettesApi, syncStashPalette, yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PRESET_COLORS } from '@/lib/colorPresets';
@@ -10,10 +10,18 @@ import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
 import HelpDialog from '@/components/weaving/HelpDialog';
 
 function SwatchStrip({ colors, size = 'w-5 h-5' }) {
+  if (!colors?.length) {
+    return (
+      <p className="font-body text-[11px] italic text-muted-foreground">
+        No colors yet — add yarns in Yarn Stash to fill this palette.
+      </p>
+    );
+  }
+
   return (
     <div className="flex gap-0.5 flex-wrap">
       {colors.map((c, i) => (
-        <div key={i} className={`${size} rounded-full border border-background shadow-sm`} style={{ backgroundColor: c }} />
+        <div key={i} className={`${size} rounded-full border border-border/60 shadow-sm`} style={{ background: c }} />
       ))}
     </div>
   );
@@ -22,6 +30,7 @@ function SwatchStrip({ colors, size = 'w-5 h-5' }) {
 export default function PaletteManager({ currentPalette, onSelectPalette }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const lastSyncedRef = useRef('');
   const queryClient = useQueryClient();
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
   const canLoad = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
@@ -31,6 +40,34 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
     queryFn: () => colorPalettesApi.list(),
     enabled: canLoad,
   });
+
+  const { data: stash = [], isLoading: stashLoading } = useQuery({
+    queryKey: ['yarn-stash', user?.id],
+    queryFn: () => yarnStashApi.list(),
+    enabled: canLoad,
+  });
+
+  useEffect(() => {
+    if (!canLoad || stashLoading) return;
+    const signature = `${user.id}:${stash.map((item) => item.color_hex || '').join('|')}`;
+    if (lastSyncedRef.current === signature) return;
+    lastSyncedRef.current = signature;
+
+    let cancelled = false;
+    syncStashPalette(stash)
+      .then(({ changed }) => {
+        if (!cancelled && changed) {
+          queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
+        }
+      })
+      .catch(() => {
+        lastSyncedRef.current = '';
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canLoad, stashLoading, stash, user?.id, queryClient]);
 
   const saveMutation = useMutation({
     mutationFn: (data) =>
@@ -120,51 +157,67 @@ export default function PaletteManager({ currentPalette, onSelectPalette }) {
               </div>
             )}
 
-            {/* Saved palettes */}
+            {/* Saved palettes (includes automatic "stash" palette synced from Yarn Stash) */}
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
               {palettes.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">No saved palettes yet</p>
+                <p className="text-sm font-body text-muted-foreground text-center py-4">No saved palettes yet</p>
               )}
-              {palettes.map((p) => (
-                <div key={p.id} className="flex items-center gap-2 p-2 rounded-xl bg-muted/50 hover:bg-muted transition-colors">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium truncate mb-1">{p.name}</p>
-                    <SwatchStrip colors={p.colors || []} />
+              {palettes.map((p) => {
+                const isStash = String(p.name || '').trim().toLowerCase() === 'stash';
+                const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
+                return (
+                  <div key={p.id} className="flex items-center gap-2 p-2 rounded-xl bg-muted/50 hover:bg-muted transition-colors">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <p className="text-xs font-body font-medium truncate">{p.name}</p>
+                        {isStash && (
+                          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-body font-medium text-primary shrink-0">
+                            Yarn stash
+                          </span>
+                        )}
+                      </div>
+                      <SwatchStrip colors={p.colors || []} />
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 shrink-0"
+                      title="Use palette"
+                      disabled={!hasColors}
+                      onClick={() => { onSelectPalette(p.colors || [], p.name); setOpen(false); }}
+                    >
+                      <Check className="w-3.5 h-3.5 text-primary" />
+                    </Button>
+                    {!isStash && (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 shrink-0"
+                          title="Edit palette"
+                          onClick={() => setEditing({ id: p.id, name: p.name || '', colors: p.colors || [] })}
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 shrink-0"
+                          title="Delete palette"
+                          onClick={() => deleteMutation.mutate(p.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                        </Button>
+                      </>
+                    )}
                   </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 shrink-0"
-                    title="Use palette"
-                    onClick={() => { onSelectPalette(p.colors || [], p.name); setOpen(false); }}
-                  >
-                    <Check className="w-3.5 h-3.5 text-primary" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 shrink-0"
-                    title="Edit palette"
-                    onClick={() => setEditing({ id: p.id, name: p.name || '', colors: p.colors || [] })}
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 shrink-0"
-                    title="Delete palette"
-                    onClick={() => deleteMutation.mutate(p.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            <p className="text-[11px] text-muted-foreground italic flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-primary" />
-              The palette you use becomes the swatches in both Warp and Weft pickers.
+            <p className="text-[11px] font-body text-muted-foreground italic flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-primary shrink-0" />
+              Your &ldquo;stash&rdquo; palette updates automatically from Yarn Stash, including ombré and marled yarns.
             </p>
           </div>
         )}

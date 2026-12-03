@@ -15,9 +15,9 @@ export default function Landing() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 py-5">
         <Link
           to="/"
-          className="font-heading text-base font-bold tracking-tight text-foreground whitespace-nowrap shrink-0 hover:text-primary transition-colors"
+          className="font-heading text-base tracking-tight text-foreground whitespace-nowrap shrink-0 hover:text-primary transition-colors"
         >
-          Project Fiber Weave
+          Project Fibre: Weave
         </Link>
         <div className="flex items-center gap-3 shrink-0">
           {isAuthenticated ? (
@@ -56,7 +56,7 @@ export default function Landing() {
       <main className="mx-auto w-full max-w-6xl px-5 pb-16">
         <section className="pb-10 pt-8 text-center md:pt-14">
           <h1 className="mx-auto max-w-3xl font-heading text-4xl tracking-tight text-foreground md:text-6xl">
-            Project Fiber Weave
+            Project Fibre: Weave
           </h1>
           <p className="mx-auto mt-5 max-w-2xl font-body text-base leading-relaxed text-muted-foreground md:text-lg">
             A weaving draft workspace made by a weaver, for weavers.
@@ -103,7 +103,7 @@ export default function Landing() {
       </main>
 
       <footer className="border-t border-border py-6 text-center font-body text-xs text-muted-foreground">
-        Project Fiber Weave — by a weaver, for weavers
+        Project Fibre: Weave — by a weaver, for weavers
       </footer>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CONSTRUCTIONS, FIBERS } from '@/lib/projectMath';
+import { marledColor, marledColors, ombreColor, ombreColors, parseYarnEffect } from '@/lib/yarnEffects';
 
 const EMPTY = {
   name: '',
@@ -19,22 +20,52 @@ const EMPTY = {
   notes: '',
 };
 
+const COLOR_MODES = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'ombre', label: 'Ombré' },
+  { id: 'marled', label: 'Marled' },
+];
+
 export default function StashFormDialog({ open, onOpenChange, initial, onSave, isSaving }) {
   const [form, setForm] = useState(EMPTY);
+  const [colorMode, setColorMode] = useState('solid');
+  const [colorA, setColorA] = useState('#e8b4c8');
+  const [colorB, setColorB] = useState('#2d1f3d');
 
   useEffect(() => {
     if (!open) return;
-    setForm(initial
-      ? {
+    if (initial) {
+      const parsed = parseYarnEffect(initial.color_hex);
+      setForm({
         ...EMPTY,
         ...initial,
         grams: initial.grams ?? '',
         yards: initial.yards ?? '',
-      }
-      : EMPTY);
+      });
+      setColorMode(parsed.mode);
+      setColorA(parsed.colorA);
+      setColorB(parsed.colorB);
+    } else {
+      setForm(EMPTY);
+      setColorMode('solid');
+      setColorA('#e8b4c8');
+      setColorB('#2d1f3d');
+    }
   }, [open, initial]);
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const resolvedColorHex = useMemo(() => {
+    if (colorMode === 'ombre') return ombreColor(colorA, colorB);
+    if (colorMode === 'marled') return marledColor(colorA, colorB);
+    return colorA;
+  }, [colorMode, colorA, colorB]);
+
+  const sampleSwatches = useMemo(() => {
+    if (colorMode === 'ombre') return ombreColors(colorA, colorB, 16);
+    if (colorMode === 'marled') return marledColors(colorA, colorB, 16);
+    return [];
+  }, [colorMode, colorA, colorB]);
 
   const submit = () => {
     const grams = parseFloat(form.grams);
@@ -42,7 +73,7 @@ export default function StashFormDialog({ open, onOpenChange, initial, onSave, i
     onSave({
       name: form.name.trim() || 'Untitled yarn',
       color_name: form.color_name.trim(),
-      color_hex: form.color_hex,
+      color_hex: resolvedColorHex,
       fiber: form.fiber,
       construction: form.construction,
       wpi: form.wpi,
@@ -60,7 +91,7 @@ export default function StashFormDialog({ open, onOpenChange, initial, onSave, i
             {initial ? 'Edit stash yarn' : 'Add to your stash'}
           </DialogTitle>
           <DialogDescription>
-            A color of a yarn, with how much of it you have on hand.
+            Choose a solid, ombré, or marled yarn color and record how much you have on hand.
           </DialogDescription>
         </DialogHeader>
 
@@ -76,24 +107,115 @@ export default function StashFormDialog({ open, onOpenChange, initial, onSave, i
             />
           </div>
 
-          <div className="flex items-end gap-2">
-            <div className="flex-1 space-y-1">
+          <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="stash-color-name" className="text-xs">Yarn color</Label>
-              <Input
-                id="stash-color-name"
-                value={form.color_name}
-                onChange={(event) => set('color_name', event.target.value)}
-                placeholder="Rosewood"
-                className="h-9 rounded-xl text-sm"
-              />
+              <div className="flex items-center gap-1 rounded-full border border-border bg-background p-0.5" role="group" aria-label="Yarn color type">
+                {COLOR_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setColorMode(m.id)}
+                    className={`rounded-full px-2.5 py-0.5 font-body text-[11px] font-medium transition-colors ${
+                      colorMode === m.id
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <input
-              type="color"
-              aria-label="Yarn color swatch"
-              value={form.color_hex || '#e8b4c8'}
-              onChange={(event) => set('color_hex', event.target.value)}
-              className="h-9 w-12 shrink-0 rounded-lg border border-border bg-transparent p-0.5"
+
+            <Input
+              id="stash-color-name"
+              value={form.color_name}
+              onChange={(event) => set('color_name', event.target.value)}
+              placeholder={
+                colorMode === 'ombre'
+                  ? 'Rose to plum ombré'
+                  : colorMode === 'marled'
+                    ? 'Rosewood & plum marled'
+                    : 'Rosewood'
+              }
+              className="h-9 rounded-xl bg-background text-sm"
             />
+
+            {colorMode === 'solid' ? (
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Yarn solid color"
+                  value={colorA}
+                  onChange={(event) => setColorA(event.target.value)}
+                  className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
+                />
+                <Input
+                  type="text"
+                  aria-label="Yarn color hex"
+                  value={colorA}
+                  onChange={(event) => setColorA(event.target.value)}
+                  placeholder="#e8b4c8"
+                  className="h-9 rounded-xl bg-background font-mono text-xs"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="stash-color-a" className="text-[11px] text-muted-foreground">
+                      {colorMode === 'ombre' ? 'From color' : 'Color A'}
+                    </Label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="stash-color-a"
+                        type="color"
+                        value={colorA}
+                        onChange={(event) => setColorA(event.target.value)}
+                        className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
+                      />
+                      <Input
+                        type="text"
+                        value={colorA}
+                        onChange={(event) => setColorA(event.target.value)}
+                        className="h-8 rounded-lg bg-background font-mono text-[11px]"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="stash-color-b" className="text-[11px] text-muted-foreground">
+                      {colorMode === 'ombre' ? 'To color' : 'Color B'}
+                    </Label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="stash-color-b"
+                        type="color"
+                        value={colorB}
+                        onChange={(event) => setColorB(event.target.value)}
+                        className="h-8 w-10 shrink-0 cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
+                      />
+                      <Input
+                        type="text"
+                        value={colorB}
+                        onChange={(event) => setColorB(event.target.value)}
+                        className="h-8 rounded-lg bg-background font-mono text-[11px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <span className="block font-body text-[11px] text-muted-foreground">
+                    {colorMode === 'ombre' ? 'Ombré preview' : 'Marled preview'}
+                  </span>
+                  <div className="flex h-5 overflow-hidden rounded-md border border-border">
+                    {sampleSwatches.map((swatch, idx) => (
+                      <div key={idx} className="flex-1" style={{ background: swatch }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-2">

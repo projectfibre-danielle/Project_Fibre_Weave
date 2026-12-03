@@ -1,6 +1,6 @@
 {
-  "name": "Project Fiber Weave",
-  "short_name": "Project Fiber Weave",
+  "name": "Project Fibre: Weave",
+  "short_name": "Project Fibre: Weave",
   "description": "A weaving draft making application made by a weaver for weavers.",
   "start_url": "/",
   "display": "standalone",

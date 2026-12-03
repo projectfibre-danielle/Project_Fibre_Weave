@@ -67,8 +67,8 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-sm border-border">
         <CardHeader className="text-center space-y-1.5">
-          <p className="font-heading text-xs font-semibold uppercase tracking-widest text-primary">
-            Project Fiber Weave
+          <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
+            Project Fibre: Weave
           </p>
           <CardTitle className="font-heading text-2xl font-bold">Welcome back</CardTitle>
           <CardDescription>Sign in to open your drafts and loom presets</CardDescription>

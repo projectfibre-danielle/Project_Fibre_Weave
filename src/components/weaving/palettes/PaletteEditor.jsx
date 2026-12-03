@@ -3,19 +3,19 @@ import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { GripVertical, Plus, Trash2, Check, X } from 'lucide-react';
-import { solidHex } from '@/lib/yarnEffects';
+import { marledColor, ombreColor, parseYarnEffect } from '@/lib/yarnEffects';
 
 export default function PaletteEditor({ initial, onSave, onCancel, saving }) {
   const [name, setName] = useState(initial.name || '');
   const [colors, setColors] = useState(
-    initial.colors?.length ? initial.colors.map((c) => solidHex(c, '#2d1f3d')) : ['#2d1f3d']
+    initial.colors?.length ? [...initial.colors] : ['#2d1f3d']
   );
 
   const setColor = (index, value) =>
     setColors((prev) => prev.map((c, i) => (i === index ? value : c)));
   const removeColor = (index) => setColors((prev) => prev.filter((_, i) => i !== index));
   const addColor = () =>
-    setColors((prev) => [...prev, prev[prev.length - 1] || '#2d1f3d']);
+    setColors((prev) => [...prev, '#2d1f3d']);
   const reorder = (from, to) =>
     setColors((prev) => {
       if (to < 0 || to >= prev.length) return prev;
@@ -31,7 +31,7 @@ export default function PaletteEditor({ initial, onSave, onCancel, saving }) {
         placeholder="Palette name..."
         value={name}
         onChange={(e) => setName(e.target.value)}
-        className="rounded-full text-sm"
+        className="rounded-full text-sm font-body"
       />
 
       <div className="max-h-56 overflow-y-auto pr-1 space-y-1">
@@ -41,42 +41,86 @@ export default function PaletteEditor({ initial, onSave, onCancel, saving }) {
           <Droppable droppableId="palette-colors">
             {(droppable) => (
               <div ref={droppable.innerRef} {...droppable.droppableProps}>
-                {colors.map((color, index) => (
-                  <Draggable key={`${index}-${color}`} draggableId={`${index}-${color}`} index={index}>
-                    {(draggable, snapshot) => (
-                      <div
-                        ref={draggable.innerRef}
-                        {...draggable.draggableProps}
-                        className={`flex items-center gap-2 p-1.5 rounded-xl bg-muted/50 ${
-                          snapshot.isDragging ? 'shadow-md ring-1 ring-primary/40' : ''
-                        }`}
-                      >
-                        <span
-                          {...draggable.dragHandleProps}
-                          className="text-muted-foreground cursor-grab active:cursor-grabbing p-0.5 touch-none"
+                {colors.map((color, index) => {
+                  const effect = parseYarnEffect(color);
+                  const isEffect = effect.mode !== 'solid';
+                  return (
+                    <Draggable key={`${index}-${color}`} draggableId={`${index}-${color}`} index={index}>
+                      {(draggable, snapshot) => (
+                        <div
+                          ref={draggable.innerRef}
+                          {...draggable.draggableProps}
+                          className={`flex items-center gap-2 p-1.5 rounded-xl bg-muted/50 ${
+                            snapshot.isDragging ? 'shadow-md ring-1 ring-primary/40' : ''
+                          }`}
                         >
-                          <GripVertical className="w-4 h-4" />
-                        </span>
-                        <Input
-                          type="color"
-                          value={color}
-                          onChange={(e) => setColor(index, e.target.value)}
-                          className="w-8 h-8 p-0 border-none cursor-pointer rounded-full shrink-0"
-                        />
-                        <span className="text-xs font-mono flex-1 truncate">{color}</span>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 shrink-0"
-                          onClick={() => removeColor(index)}
-                          disabled={colors.length === 1}
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                        </Button>
-                      </div>
-                    )}
-                  </Draggable>
-                ))}
+                          <span
+                            {...draggable.dragHandleProps}
+                            className="text-muted-foreground cursor-grab active:cursor-grabbing p-0.5 touch-none"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </span>
+
+                          {isEffect ? (
+                            <>
+                              <span
+                                className="w-8 h-8 rounded-full border border-border shrink-0"
+                                style={{ background: color }}
+                              />
+                              <div className="flex items-center gap-1 flex-1 min-w-0">
+                                <span className="text-[11px] font-body font-medium capitalize text-muted-foreground">
+                                  {effect.mode}
+                                </span>
+                                <Input
+                                  type="color"
+                                  value={effect.colorA}
+                                  onChange={(e) => setColor(
+                                    index,
+                                    effect.mode === 'ombre'
+                                      ? ombreColor(e.target.value, effect.colorB)
+                                      : marledColor(e.target.value, effect.colorB)
+                                  )}
+                                  className="w-6 h-6 p-0 border-none cursor-pointer rounded-md shrink-0"
+                                />
+                                <Input
+                                  type="color"
+                                  value={effect.colorB}
+                                  onChange={(e) => setColor(
+                                    index,
+                                    effect.mode === 'ombre'
+                                      ? ombreColor(effect.colorA, e.target.value)
+                                      : marledColor(effect.colorA, e.target.value)
+                                  )}
+                                  className="w-6 h-6 p-0 border-none cursor-pointer rounded-md shrink-0"
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <Input
+                                type="color"
+                                value={effect.colorA}
+                                onChange={(e) => setColor(index, e.target.value)}
+                                className="w-8 h-8 p-0 border-none cursor-pointer rounded-full shrink-0"
+                              />
+                              <span className="text-xs font-mono flex-1 truncate">{color}</span>
+                            </>
+                          )}
+
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 shrink-0"
+                            onClick={() => removeColor(index)}
+                            disabled={colors.length === 1}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                          </Button>
+                        </div>
+                      )}
+                    </Draggable>
+                  );
+                })}
                 {droppable.placeholder}
               </div>
             )}

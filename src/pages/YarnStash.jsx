@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { yarnStashApi } from '@/lib/supabaseDb';
+import { syncStashPalette, yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2, Plus, Warehouse } from 'lucide-react';
@@ -15,6 +15,7 @@ export default function YarnStash() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const lastSyncedRef = useRef('');
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
   const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
@@ -23,6 +24,29 @@ export default function YarnStash() {
     queryFn: () => yarnStashApi.list(),
     enabled: canLoadUserData,
   });
+
+  // Keep each user's automatic "stash" color palette synced with the colors in their yarn stash.
+  useEffect(() => {
+    if (!canLoadUserData || isLoading) return;
+    const signature = `${user.id}:${stash.map((item) => item.color_hex || '').join('|')}`;
+    if (lastSyncedRef.current === signature) return;
+    lastSyncedRef.current = signature;
+
+    let cancelled = false;
+    syncStashPalette(stash)
+      .then(({ changed }) => {
+        if (!cancelled && changed) {
+          queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
+        }
+      })
+      .catch(() => {
+        lastSyncedRef.current = '';
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canLoadUserData, isLoading, stash, user?.id, queryClient]);
 
   const saveMutation = useMutation({
     mutationFn: (data) => (editing
@@ -62,8 +86,8 @@ export default function YarnStash() {
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
             <h1 className="font-heading text-2xl text-foreground">Your yarn stash</h1>
-            <p className="text-xs text-muted-foreground">
-              Each color of each yarn you have, with how much is left.
+            <p className="font-body text-xs text-muted-foreground">
+              Include your stash to see if you have enough yardage for a project and to make your own custom color palette
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -84,8 +108,8 @@ export default function YarnStash() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg text-foreground">On your shelf</h2>
-              <p className="text-xs text-muted-foreground">
-                Pick one of these in Yarns Used and the draft checks it has enough.
+              <p className="font-body text-xs text-muted-foreground">
+                Every yarn color you add updates your &ldquo;stash&rdquo; palette in the Editor and checks yardage in Yarns Used.
               </p>
             </div>
             <Button size="sm" onClick={openNew} className="rounded-full gap-1.5 whitespace-nowrap">
@@ -100,9 +124,9 @@ export default function YarnStash() {
           ) : stash.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-8 text-center">
               <Warehouse className="mx-auto mb-2 h-5 w-5 text-primary/50" />
-              <p className="font-heading text-sm font-semibold">Nothing in your stash yet</p>
-              <p className="text-xs text-muted-foreground">
-                Add a yarn color with its grams and yards to start tracking what you have.
+              <p className="font-heading text-base">Nothing in your stash yet</p>
+              <p className="font-body text-xs text-muted-foreground">
+                Add a solid, ombré, or marled yarn color with its grams and yards to fill your shelf and build your &ldquo;stash&rdquo; color palette.
               </p>
             </div>
           ) : (

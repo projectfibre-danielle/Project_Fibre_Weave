@@ -23,6 +23,11 @@ export function ombreColors(colorA, colorB, count) {
   });
 }
 
+// Ombré yarn: smooth A → B gradient swatch stored for palettes & stash
+export function ombreColor(colorA, colorB) {
+  return `linear-gradient(90deg, ${colorA}, ${colorB})`;
+}
+
 // Marled yarn: every end/pick shows both colours, split on the diagonal
 export function marledColor(colorA, colorB) {
   return `linear-gradient(135deg, ${colorA} 0 50%, ${colorB} 50% 100%)`;
@@ -33,7 +38,26 @@ export function marledColors(colorA, colorB, count) {
   return Array.from({ length: count }, () => speckled);
 }
 
-// A single hex for formats that only store one colour (WIF palette, saved palettes)
+// Parse a stored color value (solid hex, ombré gradient, or marled gradient)
+export function parseYarnEffect(value) {
+  const raw = String(value || '').trim();
+  const matches = raw.match(/#[0-9a-fA-F]{3,8}/g) || [];
+  if (/^linear-gradient\(/i.test(raw) && matches.length >= 2) {
+    const isMarled = /135deg|50%/i.test(raw);
+    return {
+      mode: isMarled ? 'marled' : 'ombre',
+      colorA: matches[0],
+      colorB: matches[1],
+    };
+  }
+  return {
+    mode: 'solid',
+    colorA: matches[0] || '#e8b4c8',
+    colorB: matches[1] || '#c084cf',
+  };
+}
+
+// A single hex for formats that only store one colour (WIF palette, native color inputs)
 export function solidHex(value, fallback = '#000000') {
   const match = String(value || '').match(/#[0-9a-fA-F]{3,8}/);
   return match ? match[0] : fallback;

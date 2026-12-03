@@ -88,7 +88,13 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
                     <SelectItem value="none">Not from my stash</SelectItem>
                     {stash.map((item) => (
                       <SelectItem key={item.id} value={item.id}>
-                        {item.name}{item.color_name ? ` · ${item.color_name}` : ''}
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="inline-block h-3 w-3 shrink-0 rounded-sm border border-border"
+                            style={{ background: item.color_hex || '#e8b4c8' }}
+                          />
+                          <span>{item.name}{item.color_name ? ` · ${item.color_name}` : ''}</span>
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

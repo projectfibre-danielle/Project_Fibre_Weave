@@ -99,8 +99,8 @@ export default function Register() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
         <CardHeader className="text-center space-y-1.5">
-          <p className="font-heading text-xs font-semibold uppercase tracking-widest text-primary">
-            Project Fiber Weave
+          <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
+            Project Fibre: Weave
           </p>
           <CardTitle className="font-heading text-2xl font-bold">
             {step === 'register' ? 'Create your account' : 'Confirm your email'}

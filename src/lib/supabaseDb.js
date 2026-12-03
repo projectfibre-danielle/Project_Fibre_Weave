@@ -371,7 +371,78 @@ export const colorPalettesApi = {
     if (error) throw error;
     return { ok: true };
   },
+
+  async syncStash(stashItems) {
+    return syncStashPalette(stashItems);
+  },
 };
+
+export async function syncStashPalette(stashItems) {
+  const sb = requireSupabase();
+  const userId = await currentUserId();
+  const items = Array.isArray(stashItems) ? stashItems : [];
+  const colors = [];
+  const seen = new Set();
+
+  for (const item of items) {
+    const color = String(item?.color_hex || '').trim();
+    if (!color || seen.has(color)) continue;
+    seen.add(color);
+    colors.push(color);
+  }
+
+  const { data: existingList, error: listErr } = await sb
+    .from('color_palettes')
+    .select('*')
+    .eq('user_id', userId)
+    .order('updated_date', { ascending: false });
+
+  if (listErr) throw listErr;
+
+  const stashPalette = (existingList || []).find(
+    (p) => p.user_id === userId && String(p.name || '').trim().toLowerCase() === 'stash'
+  );
+
+  if (!stashPalette) {
+    const { data, error } = await sb
+      .from('color_palettes')
+      .insert({
+        user_id: userId,
+        name: 'stash',
+        colors,
+      })
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    return { palette: data, changed: true };
+  }
+
+  const existingColors = Array.isArray(stashPalette.colors) ? stashPalette.colors : [];
+  const same =
+    stashPalette.name === 'stash' &&
+    existingColors.length === colors.length &&
+    existingColors.every((val, idx) => val === colors[idx]);
+
+  if (same) {
+    return { palette: stashPalette, changed: false };
+  }
+
+  const { data, error } = await sb
+    .from('color_palettes')
+    .update({
+      name: 'stash',
+      colors,
+      updated_date: new Date().toISOString(),
+    })
+    .eq('id', stashPalette.id)
+    .eq('user_id', userId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return { palette: data, changed: true };
+}
 
 export const companionSessionsApi = {
   async listForDraft(draftId, kind) {
