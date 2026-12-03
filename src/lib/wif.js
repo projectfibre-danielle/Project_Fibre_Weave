@@ -1,6 +1,7 @@
 /**
  * WIF (Weaving Interchange Format 1.1) import / export.
- * Plain text, so a draft opens in any weaving program and can be shared around.
+ * Standard CRLF INI format with [CONTENTS] so a draft opens cleanly across
+ * desktop and iOS/iPadOS weaving apps.
  */
 
 import { solidHex, marledColor } from '@/lib/yarnEffects';
@@ -35,6 +36,7 @@ const toInt = (v, fallback) => {
 // ── Export ─────────────────────────────────────────────────────────────────
 export function draftToWif(draft, title, notes) {
   const { shafts, treadles, warpEnds, weftPicks } = draft;
+  const cleanTitle = oneLine(title) || 'Untitled Draft';
 
   // Palette — one entry per distinct yarn colour
   const palette = [];
@@ -70,10 +72,23 @@ export function draftToWif(draft, title, notes) {
   L.push('[WIF]');
   L.push('Version=1.1');
   L.push(`Date=${new Date().toISOString().slice(0, 10)}`);
-  L.push('Developers=Crossweave');
-  L.push('Source Program=Crossweave');
+  L.push('Developers=Project Fibre: Weave');
+  L.push('Source Program=Project Fibre: Weave');
   L.push('Source Version=1.0');
-  L.push(`Title=${oneLine(title) || 'Untitled Draft'}`);
+  L.push(`Title=${cleanTitle}`);
+
+  L.push('');
+  L.push('[CONTENTS]');
+  L.push('COLOR PALETTE=true');
+  L.push('TEXT=true');
+  L.push('WEAVING=true');
+  L.push('WARP=true');
+  L.push('WEFT=true');
+  L.push('THREADING=true');
+  L.push('TIEUP=true');
+  L.push('TREADLING=true');
+  L.push('WARP COLORS=true');
+  L.push('WEFT COLORS=true');
 
   L.push('');
   L.push('[WEAVING]');
@@ -144,9 +159,11 @@ export function draftToWif(draft, title, notes) {
 
   L.push('');
   L.push('[TEXT]');
+  L.push(`Title=${cleanTitle}`);
   L.push(`Notes=${oneLine(notes)}`);
 
-  return L.join('\n') + '\n';
+  // Standard WIF 1.1 requires CRLF line endings
+  return L.join('\r\n') + '\r\n';
 }
 
 // ── Import ─────────────────────────────────────────────────────────────────
@@ -154,7 +171,7 @@ export function wifToDraft(text) {
   const sections = {};
   let current = null;
 
-  text.split(/\r?\n/).forEach((raw) => {
+  String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw) => {
     const line = raw.trim();
     if (!line || line.startsWith(';') || line.startsWith('#')) return;
     const header = line.match(/^\[(.+)\]$/);

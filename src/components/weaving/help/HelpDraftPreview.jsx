@@ -134,7 +134,7 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
     <div className="rounded-2xl border border-border bg-muted/40 p-3">
       <div className="flex items-center justify-between gap-3 mb-2">
         <span className="text-[10px] font-body font-semibold uppercase tracking-wider text-muted-foreground">
-          {isYarn ? 'Ombré warp · Marled weft' : 'Current editor draft layout'}
+          {isYarn ? 'Ombré warp · Marled weft' : 'Example Draft'}
         </span>
         <span className="text-[10px] font-body font-semibold text-primary">
           {isBars && 'Paint Warp & Weft bars'}

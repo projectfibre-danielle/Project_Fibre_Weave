@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import html2canvas from 'html2canvas';
 import { draftRevisionsApi, DraftLimitError, FREE_DRAFT_LIMIT, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,12 +10,11 @@ import DraftToolbar from '@/components/weaving/DraftToolbar';
 import DraftLayout from '@/components/weaving/DraftLayout';
 import pasteDraftPattern from '@/lib/pasteDraftPattern';
 import { draftFromText } from '@/lib/draftFile';
+import { exportDraftPng } from '@/lib/exportDraftPng';
 import ColorPicker from '@/components/weaving/ColorPicker';
 import PaletteManager from '@/components/weaving/PaletteManager';
 import { ombreColors, marledColors, parseYarnEffect } from '@/lib/yarnEffects';
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
-import ProjectNotesExport from '@/components/weaving/ProjectNotesExport';
-import ExportLoomBadges from '@/components/weaving/ExportLoomBadges';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
 import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat } from 'lucide-react';
@@ -136,14 +134,15 @@ export default function DraftEditor() {
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
   const draftRef = useRef(null);
-  const exportRef = useRef(null);
   const queryClient = useQueryClient();
   const { isPro } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  // A draft opened from the library holds the editor on a loading screen until it is drawn
+  // Saved drafts and .wif imports hold the editor on a loading screen until laid out
   const [loadingDraft, setLoadingDraft] = useState(
-    location.state?.draft ? location.state.draft.title || 'Untitled Draft' : null
+    location.state?.draft
+      ? location.state.draft.title || 'Untitled Draft'
+      : location.state?.loadingLabel || (location.state?.importedDraft ? location.state.importedDraft.title || 'Imported Draft' : null)
   );
 
   // Pinch-to-zoom
@@ -261,54 +260,47 @@ export default function DraftEditor() {
     });
   }, [title, draft, notes, projectNotes, draftId, sinkingShaft, countermarch, multipleTreadles]);
 
-  // Export: render a hidden full-size version at scale 1 and capture it
+  // Fast native Canvas 2D export so Firefox on Linux Mint & iOS tablets stay responsive
   const handleDownload = async () => {
-    if (!exportRef.current) return;
     try {
-      // Temporarily make it visible off-screen for full capture
-      exportRef.current.style.visibility = 'visible';
-      exportRef.current.style.position = 'fixed';
-      exportRef.current.style.left = '-99999px';
-      exportRef.current.style.top = '0';
-      await new Promise(r => setTimeout(r, 100));
-      const canvas = await html2canvas(exportRef.current, { backgroundColor: '#fff', scale: 2, useCORS: true });
+      const blob = await exportDraftPng({
+        draft,
+        title,
+        notes,
+        projectNotes,
+        sinkingShaft,
+        countermarch,
+        multipleTreadles,
+        threadingBrackets,
+        treadlingBrackets: draft.treadlingBrackets || [],
+        treadlingRepeatParts: treadlingParts,
+      });
       const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
       const filename = `${safeName}.png`;
 
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (blob) {
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.canShare?.({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file], title: filename });
-            toast.success('PNG exported');
-            return;
-          } catch {
-            // cancelled or unavailable — fall back to direct download
-          }
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          toast.success('PNG exported');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
         }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.download = filename;
-        link.href = url;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } else {
-        const link = document.createElement('a');
-        link.download = filename;
-        link.href = canvas.toDataURL('image/png');
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
       }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
       toast.success('PNG exported');
     } catch {
       toast.error('Could not export PNG.');
-    } finally {
-      exportRef.current.style.visibility = 'hidden';
-      exportRef.current.style.position = 'absolute';
     }
   };
 
@@ -549,14 +541,18 @@ export default function DraftEditor() {
     setDraft(buildInitialState(shafts, treadles, warpEnds, weftPicks));
   };
 
-  // A .wif file opened from the New Draft dialog skips the loom questions
+  // Opening a .wif file shows the loading screen while reading and laying out the draft
   const handleOpenDraftFile = async (file) => {
+    setLoadingDraft(file.name || 'Imported Draft');
     try {
+      await new Promise((r) => setTimeout(r, 80));
       const parsed = draftFromText(await file.text(), file.name);
       handleImport(parsed);
       toast.success('Draft file opened! ✨');
     } catch {
       toast.error('Could not read that file.');
+    } finally {
+      setLoadingDraft(null);
     }
   };
 
@@ -609,7 +605,11 @@ export default function DraftEditor() {
       handleImport(incomingImport);
       toast.success('Draft opened from .wif');
     }
-    setLoadingDraft(null);
+    if (incomingImport || incomingDraft) {
+      setTimeout(() => setLoadingDraft(null), 140);
+    } else {
+      setLoadingDraft(null);
+    }
     if (incomingLoom) {
       handleSettingsChange({
         shafts: incomingLoom.shafts || 4,
@@ -711,11 +711,15 @@ export default function DraftEditor() {
     pushState({ ...draft, [key]: (draft[key] || []).filter((_, i) => i !== index) });
   };
 
-  const handleSelectPalette = (colors, name) => {
+  const handleSelectPalette = (colors, name, id = null) => {
     if (!colors?.length) return;
     setActiveWarpColor(colors[0]);
     if (colors.length > 1) setActiveWeftColor(colors[1]);
-    setActivePalette({ name: name || 'Palette', colors });
+    if (!id || id === '__default__' || name === 'Default colors') {
+      setActivePalette(null);
+      return;
+    }
+    setActivePalette({ id, name: name || 'Palette', colors });
   };
 
   useEffect(() => {
@@ -868,53 +872,6 @@ export default function DraftEditor() {
         onApply={handleApplyRepeat}
       />
 
-      {/* Hidden export element — always rendered off-screen */}
-      <div
-        ref={exportRef}
-        style={{
-          visibility: 'hidden',
-          position: 'absolute',
-          left: '-99999px',
-          top: 0,
-          background: '#fff',
-          padding: '24px',
-        }}
-      >
-        <div style={{ marginBottom: 14, color: '#2d1f3d' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25 }}>
-            {title || 'Untitled Draft'}
-          </div>
-          <ExportLoomBadges
-            countermarch={countermarch}
-            sinkingShaft={sinkingShaft}
-            multipleTreadles={multipleTreadles}
-          />
-          <div style={{ marginTop: 6, height: 2, width: 48, background: '#e8b4c8', borderRadius: 2 }} />
-        </div>
-        <DraftLayout {...layoutProps} forExport />
-        <ProjectNotesExport
-          projectNotes={projectNotes}
-          notes={notes}
-          weftPicks={draft.weftPicks}
-          warpEnds={draft.warpEnds}
-          warpColors={draft.warpColors}
-          weftColors={draft.weftColors}
-        />
-        <div
-          style={{
-            marginTop: 22,
-            paddingTop: 10,
-            borderTop: '1px solid #e8d5e0',
-            textAlign: 'center',
-            fontSize: 11,
-            letterSpacing: 1,
-            color: '#8a7080',
-          }}
-        >
-          Project Fibre: Weave — by a weaver, for weavers
-        </div>
-      </div>
-
       <div className="max-w-7xl mx-auto space-y-4">
         {/* Toolbar */}
         <DraftToolbar
@@ -928,6 +885,9 @@ export default function DraftEditor() {
           sinkingShaft={sinkingShaft}
           countermarch={countermarch}
           multipleTreadles={multipleTreadles}
+          onToggleSinkingShaft={() => setSinkingShaft((v) => !v)}
+          onToggleCountermarch={handleToggleCountermarch}
+          onToggleMultipleTreadles={() => setMultipleTreadles((v) => !v)}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo}
@@ -1117,10 +1077,17 @@ export default function DraftEditor() {
           <div className="h-5 w-px bg-border" />
           <PaletteManager
             currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}
+            activePaletteKey={activePalette?.id || activePalette?.name || '__default__'}
             onSelectPalette={handleSelectPalette}
           />
           <SavedDrafts onLoad={handleLoadDraft} />
-          <DraftFileMenu draft={draft} title={title} notes={notes} onImport={handleImport} />
+          <DraftFileMenu
+            draft={draft}
+            title={title}
+            notes={notes}
+            onImport={handleImport}
+            onOpenFile={handleOpenDraftFile}
+          />
           <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
           <div className="h-5 w-px bg-border" />
           <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10">

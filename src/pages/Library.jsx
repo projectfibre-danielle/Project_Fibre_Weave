@@ -6,7 +6,8 @@ import { FREE_DRAFT_LIMIT, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Loader2, Plus, Upload, Warehouse } from 'lucide-react';
+import { BookOpen, Loader2, Plus, Upload } from 'lucide-react';
+import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import DraftCard from '@/components/library/DraftCard';
 import LoomSettingsSection from '@/components/library/LoomSettingsSection';
 import ProfileMenu from '@/components/account/ProfileMenu';
@@ -54,7 +55,12 @@ export default function Library() {
     if (!file) return;
     try {
       const parsed = draftFromText(await file.text(), file.name);
-      navigate('/editor', { state: { importedDraft: parsed } });
+      navigate('/editor', {
+        state: {
+          importedDraft: parsed,
+          loadingLabel: parsed.title || file.name,
+        },
+      });
     } catch {
       toast.error('Could not read that .wif file. Make sure it is a valid .wif or draft file.');
     }
@@ -92,7 +98,7 @@ export default function Library() {
             </Button>
             <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10">
               <Link to="/stash">
-                <Warehouse className="h-3.5 w-3.5" /> Yarn stash
+                <YarnBallIcon className="h-3.5 w-3.5" /> Yarn stash
               </Link>
             </Button>
             <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">

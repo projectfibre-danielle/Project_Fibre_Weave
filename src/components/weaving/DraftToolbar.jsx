@@ -3,20 +3,36 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play } from 'lucide-react';
+import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
 
-function LoomBadge({ on, children }) {
+function LoomModeButton({ on, disabled = false, onClick, title, children }) {
   return (
-    <span
-      className={`rounded-md px-2 py-0.5 text-[11px] font-body font-medium ${
-        on ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-pressed={on}
+      title={title}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-body font-medium transition-colors ${
+        disabled
+          ? 'cursor-not-allowed border-border text-muted-foreground opacity-50'
+          : on
+            ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+            : 'border-primary/30 bg-background text-foreground hover:bg-primary/10'
       }`}
     >
+      <span
+        className={`flex h-3 w-3 items-center justify-center rounded-[3px] border ${
+          on && !disabled ? 'border-primary-foreground bg-primary-foreground/20' : 'border-muted-foreground/50'
+        }`}
+      >
+        {on && !disabled && <Check className="h-2.5 w-2.5" />}
+      </span>
       {children}
-    </span>
+    </button>
   );
 }
 
@@ -24,6 +40,7 @@ export default function DraftToolbar({
   title, onTitleChange,
   shafts, treadles, warpEnds, weftPicks,
   sinkingShaft, countermarch, multipleTreadles,
+  onToggleSinkingShaft, onToggleCountermarch, onToggleMultipleTreadles,
   onSettingsChange,
   onUndo, onRedo, canUndo, canRedo,
   onSave, onDownload, isSaving, draftId,
@@ -90,10 +107,34 @@ export default function DraftToolbar({
               <DialogTitle className="font-heading text-primary">Loom Settings</DialogTitle>
               <HelpDialog defaultTab="drafting" iconOnly label="Loom settings help" />
             </DialogHeader>
-            <div className="flex flex-wrap gap-1.5">
-              <LoomBadge on={sinkingShaft}>Sinking Shaft</LoomBadge>
-              <LoomBadge on={countermarch}>Countermarch</LoomBadge>
-              <LoomBadge on={multipleTreadles && !countermarch}>Multi-peddle</LoomBadge>
+            <div className="space-y-1.5">
+              <span className="block font-body text-[11px] font-medium text-muted-foreground">
+                Tap to toggle loom behavior on this draft:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <LoomModeButton
+                  on={sinkingShaft}
+                  onClick={onToggleSinkingShaft}
+                  title="Sinking shaft loom — drawdown lifts untied shafts"
+                >
+                  Sinking Shaft
+                </LoomModeButton>
+                <LoomModeButton
+                  on={countermarch}
+                  onClick={onToggleCountermarch}
+                  title="Countermarch loom — lifted (O) and sunk (X) tie-up"
+                >
+                  Countermarch
+                </LoomModeButton>
+                <LoomModeButton
+                  on={multipleTreadles && !countermarch}
+                  disabled={countermarch}
+                  onClick={onToggleMultipleTreadles}
+                  title={countermarch ? 'Not available on a countermarch loom' : 'Allow pressing multiple treadles on one pick'}
+                >
+                  Multi-peddle
+                </LoomModeButton>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

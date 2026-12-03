@@ -6,7 +6,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { StickyNote, Warehouse } from 'lucide-react';
+import { StickyNote } from 'lucide-react';
+import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
@@ -260,7 +261,7 @@ export default function ProjectNotesPanel({
             to="/stash"
             className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline"
           >
-            <Warehouse className="h-3.5 w-3.5" /> Open Yarn Stash
+            <YarnBallIcon className="h-3.5 w-3.5" /> Open Yarn Stash
           </Link>
         </div>
         <YarnTable

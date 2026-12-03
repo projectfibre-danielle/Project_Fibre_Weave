@@ -6,36 +6,27 @@ import { toast } from 'sonner';
 import { draftFromText } from '@/lib/draftFile';
 import { draftToWif } from '@/lib/wif';
 
-export default function DraftFileMenu({ draft, title, notes, onImport }) {
+export default function DraftFileMenu({ draft, title, notes, onImport, onOpenFile }) {
   const inputRef = useRef(null);
 
-  const handleExport = async () => {
+  const handleExport = () => {
     try {
       const wif = draftToWif(draft, title, notes);
       const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
       const filename = `${safeName}.wif`;
-      const blob = new Blob([wif], { type: 'text/plain;charset=utf-8' });
-      const file = new File([blob], filename, { type: 'text/plain' });
 
-      // iPads have no download folder — hand the file to the share sheet instead
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: filename });
-          toast.success('WIF file saved');
-          return;
-        } catch {
-          // cancelled or unavailable — fall back to a normal download
-        }
-      }
-
+      // Use application/octet-stream + anchor download so iOS/iPadOS Safari saves
+      // a single valid .wif file instead of creating a duplicate .txt document.
+      const blob = new Blob([wif], { type: 'application/octet-stream' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = filename;
+      link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
       toast.success('WIF file saved');
     } catch {
       toast.error('Could not export .wif file.');
@@ -46,11 +37,15 @@ export default function DraftFileMenu({ draft, title, notes, onImport }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (onOpenFile) {
+      onOpenFile(file);
+      return;
+    }
     try {
       const parsed = draftFromText(await file.text(), file.name);
       onImport(parsed);
       toast.success('Draft file opened! ✨');
-    } catch (err) {
+    } catch {
       toast.error('Could not read that file.');
     }
   };

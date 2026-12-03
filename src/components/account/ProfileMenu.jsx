@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { User, KeyRound, LogOut, Loader2, Mail, Sun, Moon, Sparkles } from 'lucide-react';
+import { User, KeyRound, LogOut, Loader2, Mail, Sun, Moon, Sparkles, Terminal } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '@/components/ThemeProvider';
 
@@ -21,7 +21,7 @@ function initialsFor(user) {
 
 export default function ProfileMenu({ className = '' }) {
   const { user, isPro, refreshProfile, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, uiStyle, setUiStyle } = useTheme();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -81,7 +81,7 @@ export default function ProfileMenu({ className = '' }) {
           {initials}
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-primary flex items-center gap-2">
             <User className="w-5 h-5" /> Your account
@@ -126,26 +126,66 @@ export default function ProfileMenu({ className = '' }) {
             </div>
           </div>
 
-          <div className="space-y-1.5 border-t border-border pt-4">
-            <Label className="text-xs">Appearance</Label>
-            <div className="flex w-fit items-center rounded-full border border-border p-0.5">
-              {[
-                { key: 'day', label: 'Day', Icon: Sun },
-                { key: 'night', label: 'Night', Icon: Moon },
-              ].map(({ key, label, Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTheme(key)}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body font-medium transition-colors ${
-                    theme === key
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {label}
-                </button>
-              ))}
+          <div className="space-y-3 border-t border-border pt-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Interface UI</Label>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Interface UI">
+                {[
+                  { key: 'classic', label: 'Classic', hint: 'Glossy brand theme', Icon: Sparkles },
+                  { key: 'kraken', label: "Let's Get Kraken", hint: 'DotGothic · Mono / Terminal', Icon: Terminal },
+                ].map(({ key, label, hint, Icon }) => {
+                  const active = uiStyle === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setUiStyle(key)}
+                      className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-muted/30 text-foreground hover:border-primary/40'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 font-body text-xs font-semibold">
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        {label}
+                      </span>
+                      <span
+                        className={`mt-0.5 font-body text-[10px] leading-tight ${
+                          active ? 'text-primary-foreground/85' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Day / Night</Label>
+              <div className="flex w-fit items-center rounded-full border border-border p-0.5">
+                {[
+                  { key: 'day', label: 'Day', Icon: Sun },
+                  { key: 'night', label: 'Night', Icon: Moon },
+                ].map(({ key, label, Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={theme === key}
+                    onClick={() => setTheme(key)}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body font-medium transition-colors ${
+                      theme === key
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" /> {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
