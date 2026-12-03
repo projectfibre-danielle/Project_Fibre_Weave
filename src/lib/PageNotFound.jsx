@@ -10,8 +10,8 @@ export default function PageNotFound() {
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm space-y-5">
         <div className="space-y-2">
-          <p className="font-heading text-xs font-semibold uppercase tracking-widest text-primary">
-            Project Fiber Weave
+          <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
+            Project Fibre: Weave
           </p>
           <h1 className="font-heading text-6xl font-bold tabular-nums text-foreground/25">404</h1>
         </div>

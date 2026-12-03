@@ -13,7 +13,7 @@ import pasteDraftPattern from '@/lib/pasteDraftPattern';
 import { draftFromText } from '@/lib/draftFile';
 import ColorPicker from '@/components/weaving/ColorPicker';
 import PaletteManager from '@/components/weaving/PaletteManager';
-import { ombreColors, marledColors, solidHex } from '@/lib/yarnEffects';
+import { ombreColors, marledColors, parseYarnEffect } from '@/lib/yarnEffects';
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import ProjectNotesExport from '@/components/weaving/ProjectNotesExport';
 import ExportLoomBadges from '@/components/weaving/ExportLoomBadges';
@@ -412,19 +412,40 @@ export default function DraftEditor() {
     const key = target === 'warp' ? 'warpColors' : 'weftColors';
     const count = target === 'warp' ? draft.warpEnds : draft.weftPicks;
     const color = target === 'warp' ? activeWarpColor : activeWeftColor;
-    pushState({ ...draft, [key]: Array(count).fill(color) });
+    const effect = parseYarnEffect(color);
+    let nextColors;
+    if (effect.mode === 'ombre') {
+      const grad = ombreColors(effect.colorA, effect.colorB, count);
+      nextColors = target === 'warp' ? [...grad].reverse() : grad;
+    } else if (effect.mode === 'marled') {
+      nextColors = marledColors(effect.colorA, effect.colorB, count);
+    } else {
+      nextColors = Array(count).fill(color);
+    }
+    pushState({ ...draft, [key]: nextColors });
   };
 
-  // Paint the active solid color — or the armed ombré / marled yarn — on the dragged span
+  // Paint the active color (solid, ombré, or marled) — or the armed brush — on the dragged span
   const handlePaintRange = (target, from, to) => {
     const key = target === 'warp' ? 'warpColors' : 'weftColors';
     const count = to - from + 1;
     const usesYarn = yarnBrush && yarnBrush.target === target;
-    const generated = usesYarn
-      ? (yarnBrush.mode === 'ombre'
+    let generated;
+    if (usesYarn) {
+      generated = yarnBrush.mode === 'ombre'
         ? ombreColors(yarnBrush.colorA, yarnBrush.colorB, count)
-        : marledColors(yarnBrush.colorA, yarnBrush.colorB, count))
-      : Array(count).fill(target === 'warp' ? activeWarpColor : activeWeftColor);
+        : marledColors(yarnBrush.colorA, yarnBrush.colorB, count);
+    } else {
+      const active = target === 'warp' ? activeWarpColor : activeWeftColor;
+      const effect = parseYarnEffect(active);
+      if (effect.mode === 'ombre') {
+        generated = ombreColors(effect.colorA, effect.colorB, count);
+      } else if (effect.mode === 'marled') {
+        generated = marledColors(effect.colorA, effect.colorB, count);
+      } else {
+        generated = Array(count).fill(active);
+      }
+    }
     // The warp is drawn right to left, so its gradient is laid out in the same direction.
     const ordered = target === 'warp' ? [...generated].reverse() : generated;
     const next = draft[key].map((c, i) => (i >= from && i <= to ? ordered[i - from] : c));
@@ -890,7 +911,7 @@ export default function DraftEditor() {
             color: '#8a7080',
           }}
         >
-          Project Fiber Weave — by a weaver, for weavers
+          Project Fibre: Weave — by a weaver, for weavers
         </div>
       </div>
 
@@ -1095,7 +1116,7 @@ export default function DraftEditor() {
           />
           <div className="h-5 w-px bg-border" />
           <PaletteManager
-            currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors].map((c) => solidHex(c, DEFAULT_WARP_COLOR)))]}
+            currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}
             onSelectPalette={handleSelectPalette}
           />
           <SavedDrafts onLoad={handleLoadDraft} />
@@ -1160,7 +1181,7 @@ export default function DraftEditor() {
 
         {/* Footer */}
         <div className="text-center text-xs text-muted-foreground py-2 font-body">
-          Project Fiber Weave · Draw or erase to edit · Select to copy, paste, or mark repeats · Pinch or use ± to zoom
+          Project Fibre: Weave · Draw or erase to edit · Select to copy, paste, or mark repeats · Pinch or use ± to zoom
         </div>
       </div>
     </div>

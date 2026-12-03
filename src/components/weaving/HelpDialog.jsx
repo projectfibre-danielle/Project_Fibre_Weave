@@ -3,26 +3,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from '@/components/ui/button';
 import { HelpCircle } from 'lucide-react';
 import HelpDraftPreview from '@/components/weaving/help/HelpDraftPreview';
-import helpDraftAnatomyImg from '@/assets/images/help_draft_anatomy_1796322194461.jpg';
-import helpCompanionsLoomImg from '@/assets/images/help_companions_loom_1796322195392.jpg';
-import helpProjectNotesImg from '@/assets/images/help_project_notes_1796322195440.jpg';
-import helpLibraryExportsImg from '@/assets/images/help_library_exports_1796322196290.jpg';
+import HelpAppPreviews from '@/components/weaving/help/HelpAppPreviews';
 
 const SECTIONS = [
   {
     id: 'drafting',
     label: 'Drafting',
-    image: helpDraftAnatomyImg,
-    imageAlt: 'Four-part multi-shaft weaving draft showing threading, tie-up, warp and weft color strips, drawdown, and treadling',
-    imageCaption: 'Threading (top left), tie-up (top right), warp & weft color bars, drawdown (bottom left), and treadling (bottom right).',
     figure: 'overview',
+    caption: 'Current draft workspace: repeat brackets and warp colors above right-to-left threading (top left), loom toggles above tie-up (top right), and drawdown, treadling, weft bar, and repeat brackets below.',
     groups: [
       {
         title: 'Reading the four draft grids',
         tips: [
-          'Threading (top left) shows which shaft carries each warp end, read from right to left starting at warp end 1.',
-          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers.',
-          'Treadling (bottom right) shows which treadle is pressed for each weft pick, read from top to bottom.',
+          'Threading (top left) shows which shaft carries each warp end, read from right to left starting at warp end 1, with the Warp colors bar and repeat brackets directly above.',
+          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom and Countermarch Loom toggles right above it.',
+          'Treadling (bottom right) shows which treadle is pressed for each weft pick from top to bottom, flanked by the vertical Weft bar and repeat brackets.',
           'Drawdown (bottom left) previews the woven cloth in real time as you edit threading, tie-up, treadling, or yarn colors.',
         ],
       },
@@ -30,7 +25,7 @@ const SECTIONS = [
         title: 'Loom setup & quick draws',
         tips: [
           'Open Loom in the top toolbar to change shafts (2–16), treadles (2–16), warp ends, and weft picks (4–200).',
-          'Use the toggles beside the tie-up for Sinking Shaft (shedding down instead of rising) or Countermarch (tap tie-up squares to cycle lifted O, sunk X, and blank).',
+          'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
           'Turn on Multiple peddles in the toolbar when weaving on a table loom or pressing more than one treadle per pick.',
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
         ],
@@ -41,6 +36,7 @@ const SECTIONS = [
     id: 'editing',
     label: 'Editing',
     figure: 'copy',
+    caption: 'Drag across warp ends or weft picks in Select mode to Copy, Paste, or add bracketed repeat counts (such as 2x).',
     groups: [
       {
         title: 'Drawing, erasing, undo & zoom',
@@ -65,6 +61,7 @@ const SECTIONS = [
     label: 'Colors',
     figure: 'yarn',
     secondaryFigure: 'bars',
+    caption: 'Paint solid, ombré, or marled yarns directly onto the Warp colors bar above Threading and the vertical Weft bar beside Treadling.',
     groups: [
       {
         title: 'Painting warp & weft colors',
@@ -75,10 +72,11 @@ const SECTIONS = [
         ],
       },
       {
-        title: 'Palettes, ombré & marled yarns',
+        title: 'Palettes, stash colors, ombré & marled yarns',
         tips: [
-          'Open Palettes to switch swatch sets across both Warp and Weft pickers, save the colors currently in your draft as a named palette, or edit custom palettes.',
-          'Inside the Warp or Weft color picker, switch from Solid to Ombré (smooth two-color gradient) or Marled (diagonal two-color twist), click Place, and drag across the color bar.',
+          'Open Palettes to switch swatch sets across both Warp and Weft pickers — including your automatic "stash" palette synced with your Yarn Stash.',
+          'Solid, ombré, and marled yarns saved in your Yarn Stash appear right in your "stash" palette so you can paint or Fill all with them in one click.',
+          'Inside the Warp or Weft color picker, you can also switch from Solid to Ombré or Marled, click Place, and drag across the color bar.',
         ],
       },
     ],
@@ -86,9 +84,8 @@ const SECTIONS = [
   {
     id: 'notes',
     label: 'Project Notes',
-    image: helpProjectNotesImg,
-    imageAlt: 'Weaving project planning desk with a reed hook, measuring tape, yarn cones, and project notebook',
-    imageCaption: 'Plan EPI, PPI, reed sleying, loom waste, take-up, repeat counts, and yarn quantities in one place.',
+    appPreview: 'notes',
+    caption: 'Project Notes panel inside the Editor: live calculations for Length Needed, Total Ends, Reed Sley Plan, and Yarns Used.',
     groups: [
       {
         title: 'Sett, dimensions, waste & take-up',
@@ -112,9 +109,8 @@ const SECTIONS = [
   {
     id: 'companions',
     label: 'Companions',
-    image: helpCompanionsLoomImg,
-    imageAlt: 'Wooden multi-shaft loom threaded with plum and rose warp alongside a shuttle and companion tablet',
-    imageCaption: 'Take saved drafts to the loom with step-by-step Warping and Weaving Companions.',
+    appPreview: 'companions',
+    caption: 'Warping Companion and Weaving Companion views keep track of your current warp end, shaft, treadle, and weft pick at the loom.',
     groups: [
       {
         title: 'Warping Companion (dressing the loom)',
@@ -137,9 +133,8 @@ const SECTIONS = [
   {
     id: 'library',
     label: 'Library & Stash',
-    image: helpLibraryExportsImg,
-    imageAlt: 'Handwoven swatches, color palette cards, and printed weaving draft card on a studio table',
-    imageCaption: 'Organize saved drafts, import .wif files, store loom presets, and track yarn stash.',
+    appPreview: 'library',
+    caption: 'Library header with upload from .wif, saved draft cards, reusable loom settings, and Yarn Stash cards synced to your "stash" palette.',
     groups: [
       {
         title: 'Saved drafts & uploading .wif files',
@@ -152,8 +147,9 @@ const SECTIONS = [
       {
         title: 'Loom settings & Yarn Stash',
         tips: [
-          'Save your looms under Loom settings in the Library (shafts, treadles, Sinking Shaft, Countermarch, Tabletop/multiple peddles) and click Use in editor whenever starting a project.',
-          'Open Yarn Stash to log each yarn color you own with grams, yards, WPI, fiber, and ply so Project Notes can check your inventory automatically.',
+          'Save your looms under Loom settings in the Library (shafts, treadles, Sinking Shaft Loom, Countermarch Loom, Tabletop/multiple peddles) and click Use in editor whenever starting a project.',
+          'Include your stash to see if you have enough yardage for a project and to make your own custom color palette.',
+          'Pick Solid, Ombré, or Marled yarn colors when adding items to Yarn Stash — every yarn color automatically builds your "stash" color palette in the Editor.',
         ],
       },
     ],
@@ -161,9 +157,8 @@ const SECTIONS = [
   {
     id: 'exports',
     label: 'Exports',
-    image: helpLibraryExportsImg,
-    imageAlt: 'Handwoven swatches, color palette cards, and printed weaving draft card on a studio table',
-    imageCaption: 'Keep revision history, exchange standard .wif files, and export printable PNG pattern sheets.',
+    appPreview: 'exports',
+    caption: 'Save, History, File (.wif), and Export actions plus the printable PNG pattern sheet generated by Project Fibre: Weave.',
     groups: [
       {
         title: 'Saving drafts & Revision History',
@@ -183,28 +178,6 @@ const SECTIONS = [
     ],
   },
 ];
-
-function HelpIllustration({ src, alt, caption }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return null;
-
-  return (
-    <figure className="overflow-hidden rounded-2xl border border-border bg-muted/30">
-      <img
-        src={src}
-        alt={alt}
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        className="w-full h-44 sm:h-52 object-cover object-center"
-      />
-      {caption && (
-        <figcaption className="border-t border-border/70 bg-card/80 px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-          {caption}
-        </figcaption>
-      )}
-    </figure>
-  );
-}
 
 export default function HelpDialog({
   defaultTab = 'drafting',
@@ -243,10 +216,10 @@ export default function HelpDialog({
       <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
         <DialogHeader className="space-y-1">
           <DialogTitle className="font-heading text-xl text-foreground">
-            Project Fiber Weave Guide
+            Project Fibre: Weave Guide
           </DialogTitle>
           <p className="text-xs text-muted-foreground font-body">
-            Practical guides for drafting, notes, companions, library tools, and exports.
+            Practical guides for drafting, notes, companions, library tools, yarn stash, and exports.
           </p>
         </DialogHeader>
 
@@ -277,21 +250,23 @@ export default function HelpDialog({
         </div>
 
         <div className="space-y-4">
-          {current.image && (
-            <HelpIllustration
-              src={current.image}
-              alt={current.imageAlt}
-              caption={current.imageCaption}
-            />
-          )}
-
-          {current.figure && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <HelpDraftPreview highlight={current.figure} />
-              {current.secondaryFigure && (
-                <HelpDraftPreview highlight={current.secondaryFigure} />
+          {(current.figure || current.appPreview) && (
+            <figure className="space-y-2 rounded-2xl border border-border bg-muted/20 p-3">
+              {current.figure && (
+                <div className="flex flex-wrap items-center justify-center gap-3 overflow-x-auto">
+                  <HelpDraftPreview highlight={current.figure} />
+                  {current.secondaryFigure && (
+                    <HelpDraftPreview highlight={current.secondaryFigure} />
+                  )}
+                </div>
               )}
-            </div>
+              {current.appPreview && <HelpAppPreviews kind={current.appPreview} />}
+              {current.caption && (
+                <figcaption className="px-1 font-body text-[11px] leading-snug text-muted-foreground">
+                  {current.caption}
+                </figcaption>
+              )}
+            </figure>
           )}
 
           {current.groups.map((group) => (

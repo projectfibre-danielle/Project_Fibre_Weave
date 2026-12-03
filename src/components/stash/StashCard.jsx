@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Pencil, Trash2 } from 'lucide-react';
+import { parseYarnEffect } from '@/lib/yarnEffects';
 
 const amount = (value, unit) => (value ? `${Math.round(value).toLocaleString()} ${unit}` : null);
 
@@ -8,6 +9,8 @@ const amount = (value, unit) => (value ? `${Math.round(value).toLocaleString()} 
 export default function StashCard({ item, onEdit, onDelete }) {
   const amounts = [amount(item.grams, 'g'), amount(item.yards, 'yd')].filter(Boolean);
   const spec = [item.construction, item.fiber].filter(Boolean).join(' ');
+  const effect = parseYarnEffect(item.color_hex);
+  const effectLabel = effect.mode === 'ombre' ? 'Ombré' : effect.mode === 'marled' ? 'Marled' : null;
 
   return (
     <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
@@ -17,19 +20,19 @@ export default function StashCard({ item, onEdit, onDelete }) {
           style={{ background: item.color_hex || '#e8b4c8' }}
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-heading text-sm font-bold text-foreground">{item.name}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            {[item.color_name, spec, item.wpi ? `${item.wpi} WPI` : null].filter(Boolean).join(' · ') || 'No details yet'}
+          <p className="truncate font-heading text-base text-foreground">{item.name}</p>
+          <p className="truncate font-body text-xs text-muted-foreground">
+            {[item.color_name, effectLabel, spec, item.wpi ? `${item.wpi} WPI` : null].filter(Boolean).join(' · ') || 'No details yet'}
           </p>
         </div>
       </div>
 
-      <p className="mt-2 font-heading text-sm font-bold text-foreground">
+      <p className="mt-2 font-body text-sm font-semibold tabular-nums text-foreground">
         {amounts.length ? amounts.join(' · ') : 'No amount recorded'}
       </p>
 
       {item.notes ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">{item.notes}</p>
+        <p className="mt-1 font-body text-[11px] text-muted-foreground">{item.notes}</p>
       ) : null}
 
       <div className="mt-2 flex items-center gap-1">
