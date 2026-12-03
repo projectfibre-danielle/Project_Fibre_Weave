@@ -1,7 +1,7 @@
 import React from 'react';
 
 const CELL = 18;
-const SUNK_COLOR = 'hsl(270, 35%, 45%)';
+const SUNK_COLOR = 'hsl(var(--tieup-sunk-fill))';
 
 // A read-only draft grid, used for the images the companions show.
 export default function StaticGrid({ rows, cols, data = [], getColor, triState = false }) {
@@ -35,7 +35,7 @@ export default function StaticGrid({ rows, cols, data = [], getColor, triState =
                 justifyContent: 'center',
                 fontSize: 9,
                 fontWeight: 700,
-                color: '#fff',
+                color: value === 1 ? 'hsl(var(--tieup-text))' : '#fff',
                 lineHeight: 1,
               }}
             >

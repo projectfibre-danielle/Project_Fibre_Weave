@@ -15,20 +15,139 @@ const CELL = 18;
 const PAD = 28;
 const GAP = 8;
 
-const COLORS = {
-  ink: '#2d1f3d',
-  muted: '#8a7080',
-  rose: '#e8b4c8',
-  roseDeep: '#8a4a68',
-  rule: '#e8d5e0',
-  border: 'rgba(45, 31, 61, 0.22)',
-  seam: 'rgba(0, 0, 0, 0.25)',
-  thread: '#3b2a47',
-  tieUp: '#e072a8',
-  sunk: '#6a4a99',
-  treadle: '#784cb0',
-  bracket: '#2d1f3d',
-};
+function hslVarToCanvas(styles, name, fallback, alpha = null) {
+  const raw = styles?.getPropertyValue(name)?.trim();
+  if (!raw) return fallback;
+  const parts = raw.split(/\s+/);
+  if (parts.length < 3) return fallback;
+  const [h, s, l] = parts;
+  if (alpha !== null && alpha !== undefined) {
+    return `hsla(${h}, ${s}, ${l}, ${alpha})`;
+  }
+  return `hsl(${h}, ${s}, ${l})`;
+}
+
+function readExportTheme() {
+  if (typeof document === 'undefined') {
+    return {
+      isDark: false,
+      uiStyle: 'classic',
+      headingFont: '"Playwrite IT Moderna", ui-serif, Georgia, serif',
+      bodyFont: '"IBM Plex Sans", system-ui, -apple-system, sans-serif',
+      bg: '#ffffff',
+      ink: '#2d1f3d',
+      muted: '#8a7080',
+      primary: '#e072a8',
+      accentLine: '#e8b4c8',
+      labelInk: '#8a4a68',
+      badgeBorder: '#e8b4c8',
+      badgeFill: '#ffffff',
+      badgeText: '#8a4a68',
+      rule: '#e8d5e0',
+      border: 'rgba(45, 31, 61, 0.22)',
+      cellGridLine: 'rgba(45, 31, 61, 0.14)',
+      seam: 'rgba(0, 0, 0, 0.25)',
+      thread: '#3b2a47',
+      tieUp: '#e072a8',
+      sunk: '#6a4a99',
+      treadle: '#784cb0',
+      tieUpText: '#ffffff',
+      bracket: '#2d1f3d',
+    };
+  }
+
+  const root = document.documentElement;
+  const styles = getComputedStyle(root);
+  const isDark = root.classList.contains('dark');
+  const uiStyle = root.dataset.ui === 'kraken' ? 'kraken' : 'classic';
+
+  const headingFont =
+    styles.getPropertyValue('--font-heading').trim() ||
+    (uiStyle === 'kraken'
+      ? '"DotGothic16", ui-sans-serif, system-ui, sans-serif'
+      : '"Playwrite IT Moderna", ui-serif, Georgia, serif');
+  const bodyFont =
+    styles.getPropertyValue('--font-body').trim() ||
+    '"IBM Plex Sans", system-ui, -apple-system, sans-serif';
+
+  // PNG sheets always print on crisp white paper while preserving the active UI's fonts and box colors.
+  const bg = '#ffffff';
+  const primary = hslVarToCanvas(styles, '--primary', '#e072a8');
+
+  const ink = isDark
+    ? (uiStyle === 'kraken' ? '#0a0a0a' : '#2d1f3d')
+    : hslVarToCanvas(styles, '--foreground', '#2d1f3d');
+
+  const muted = isDark
+    ? (uiStyle === 'kraken' ? '#3d4f42' : '#8a7080')
+    : hslVarToCanvas(styles, '--muted-foreground', '#8a7080');
+
+  const labelInk = isDark
+    ? (uiStyle === 'kraken' ? 'hsl(135, 80%, 26%)' : '#8a4a68')
+    : (uiStyle === 'kraken'
+      ? ink
+      : '#8a4a68');
+
+  const border = isDark
+    ? (uiStyle === 'kraken' ? 'hsla(135, 55%, 24%, 0.45)' : 'rgba(45, 31, 61, 0.28)')
+    : hslVarToCanvas(styles, '--border', 'rgba(45, 31, 61, 0.25)', 0.95);
+
+  const cellGridLine = isDark
+    ? (uiStyle === 'kraken' ? 'hsla(135, 55%, 24%, 0.2)' : 'rgba(45, 31, 61, 0.16)')
+    : hslVarToCanvas(styles, '--border', 'rgba(45, 31, 61, 0.14)', 0.55);
+
+  const rule = isDark
+    ? (uiStyle === 'kraken' ? 'hsla(135, 45%, 30%, 0.35)' : '#e8d5e0')
+    : hslVarToCanvas(styles, '--border', '#e8d5e0', 0.85);
+
+  return {
+    isDark,
+    uiStyle,
+    headingFont,
+    bodyFont,
+    bg,
+    ink,
+    muted,
+    primary,
+    accentLine: isDark && uiStyle === 'kraken' ? 'hsl(135, 85%, 34%)' : primary,
+    labelInk,
+    badgeBorder:
+      uiStyle === 'kraken'
+        ? (isDark ? 'hsl(135, 85%, 34%)' : primary)
+        : (isDark ? '#e8b4c8' : hslVarToCanvas(styles, '--primary', '#e8b4c8', 0.7)),
+    badgeFill: '#ffffff',
+    badgeText:
+      uiStyle === 'kraken'
+        ? ink
+        : '#8a4a68',
+    rule,
+    border,
+    cellGridLine,
+    seam: 'rgba(0, 0, 0, 0.25)',
+    thread: hslVarToCanvas(styles, '--thread-fill', '#3b2a47'),
+    tieUp: hslVarToCanvas(styles, '--tieup-fill', '#e072a8'),
+    sunk: hslVarToCanvas(styles, '--tieup-sunk-fill', '#6a4a99'),
+    treadle: hslVarToCanvas(styles, '--treadling-fill', '#784cb0'),
+    tieUpText: hslVarToCanvas(styles, '--tieup-text', '#ffffff'),
+    bracket: hslVarToCanvas(styles, '--bracket-ink', '#2d1f3d'),
+  };
+}
+
+async function ensureExportFontsReady() {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  try {
+    await document.fonts.ready;
+    await Promise.allSettled([
+      document.fonts.load('400 22px "DotGothic16"'),
+      document.fonts.load('400 22px "Playwrite IT Moderna"'),
+      document.fonts.load('400 12px "IBM Plex Sans"'),
+      document.fonts.load('600 12px "IBM Plex Sans"'),
+      document.fonts.load('700 12px "IBM Plex Sans"'),
+    ]);
+  } catch {
+    // Proceed cleanly if FontFaceSet.load throws in a restricted environment
+  }
+}
 
 function drawYarnCell(ctx, x, y, w, h, value) {
   const effect = parseYarnEffect(value);
@@ -236,7 +355,10 @@ export async function exportDraftPng({
   treadlingRepeatParts = null,
 }) {
   const { shafts, treadles, warpEnds, weftPicks } = draft;
-  const fontStack = '"IBM Plex Sans", system-ui, -apple-system, sans-serif';
+  await ensureExportFontsReady();
+  const theme = readExportTheme();
+  const fontStack = theme.bodyFont;
+  const headingStack = theme.headingFont;
 
   // Measure helper canvas
   const measureCanvas = document.createElement('canvas');
@@ -328,18 +450,18 @@ export async function exportDraftPng({
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
 
-  // White paper background
-  ctx.fillStyle = '#ffffff';
+  // Active theme background
+  ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, totalW, totalH);
 
   let y = PAD;
 
   // ── Header ────────────────────────────────────────────────────────────────
-  ctx.fillStyle = COLORS.ink;
-  ctx.font = `700 20px ${fontStack}`;
+  ctx.fillStyle = theme.ink;
+  ctx.font = `400 22px ${headingStack}`;
   ctx.textBaseline = 'top';
   ctx.fillText(title || 'Untitled Draft', PAD, y);
-  y += 28;
+  y += 34;
 
   if (badges.length) {
     let bx = PAD;
@@ -348,10 +470,12 @@ export async function exportDraftPng({
       const tw = ctx.measureText(badge).width;
       const bw = tw + 18;
       drawRoundedRect(ctx, bx, y, bw, 20, 10);
-      ctx.strokeStyle = COLORS.rose;
+      ctx.fillStyle = theme.badgeFill;
+      ctx.fill();
+      ctx.strokeStyle = theme.badgeBorder;
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = COLORS.roseDeep;
+      ctx.fillStyle = theme.badgeText;
       ctx.textBaseline = 'middle';
       ctx.fillText(badge, bx + 9, y + 10);
       bx += bw + 6;
@@ -359,7 +483,7 @@ export async function exportDraftPng({
     y += 26;
   }
 
-  ctx.fillStyle = COLORS.rose;
+  ctx.fillStyle = theme.accentLine;
   ctx.fillRect(PAD, y + 2, 48, 2);
   y += 16;
 
@@ -377,8 +501,8 @@ export async function exportDraftPng({
   // Repeat brackets above warp colors (mirrored right-to-left, flipped)
   if (threadingBrackets.length) {
     const bracketsTop = warpLabelY - 6 - hBracketsH;
-    ctx.strokeStyle = COLORS.bracket;
-    ctx.fillStyle = COLORS.bracket;
+    ctx.strokeStyle = theme.bracket;
+    ctx.fillStyle = theme.bracket;
     ctx.lineWidth = 1.75;
     ctx.font = `600 9px ${fontStack}`;
     ctx.textBaseline = 'top';
@@ -402,7 +526,7 @@ export async function exportDraftPng({
   }
 
   // Warp colors label & mirrored bar
-  ctx.fillStyle = COLORS.muted;
+  ctx.fillStyle = theme.muted;
   ctx.font = `600 9px ${fontStack}`;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'center';
@@ -410,9 +534,9 @@ export async function exportDraftPng({
 
   for (let col = 0; col < warpEnds; col++) {
     const end = warpEnds - 1 - col;
-    drawYarnCell(ctx, leftX + col * CELL, warpBarY, CELL, CELL, draft.warpColors[end] || '#2d1f3d');
+    drawYarnCell(ctx, leftX + col * CELL, warpBarY, CELL, CELL, draft.warpColors[end] || theme.thread);
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(leftX, warpBarY, threadingW, CELL);
 
@@ -424,19 +548,19 @@ export async function exportDraftPng({
       const cx = leftX + col * CELL;
       const cy = threadingY + r * CELL;
       if (draft.threading[end]?.[shaft]) {
-        ctx.fillStyle = COLORS.thread;
+        ctx.fillStyle = theme.thread;
         ctx.fillRect(cx, cy, CELL, CELL);
       }
-      ctx.strokeStyle = 'rgba(45, 31, 61, 0.14)';
+      ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
       ctx.strokeRect(cx, cy, CELL, CELL);
     }
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(leftX, threadingY, threadingW, threadingH);
 
-  ctx.fillStyle = COLORS.roseDeep;
+  ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
   ctx.fillText('THREADING', leftX + threadingW / 2, threadingLabelY);
 
@@ -444,7 +568,7 @@ export async function exportDraftPng({
   const tieUpY = threadingY;
   let modeLabelY = tieUpY - 14;
   ctx.font = `600 9px ${fontStack}`;
-  ctx.fillStyle = COLORS.roseDeep;
+  ctx.fillStyle = theme.labelInk;
   ctx.textAlign = 'left';
   if (countermarch) {
     ctx.fillText('✓ Countermarch Loom', rightX, modeLabelY);
@@ -462,28 +586,28 @@ export async function exportDraftPng({
       if (countermarch) {
         const val = draft.tieUpStates?.[t]?.[shaft] || 0;
         if (val > 0) {
-          ctx.fillStyle = val === 2 ? COLORS.sunk : COLORS.tieUp;
+          ctx.fillStyle = val === 2 ? theme.sunk : theme.tieUp;
           ctx.fillRect(cx, cy, CELL, CELL);
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = theme.tieUpText;
           ctx.font = `700 10px ${fontStack}`;
           ctx.textBaseline = 'middle';
           ctx.textAlign = 'center';
           ctx.fillText(val === 1 ? 'O' : 'X', cx + CELL / 2, cy + CELL / 2 + 0.5);
         }
       } else if (draft.tieUp[t]?.[shaft]) {
-        ctx.fillStyle = COLORS.tieUp;
+        ctx.fillStyle = theme.tieUp;
         ctx.fillRect(cx, cy, CELL, CELL);
       }
-      ctx.strokeStyle = 'rgba(45, 31, 61, 0.14)';
+      ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
       ctx.strokeRect(cx, cy, CELL, CELL);
     }
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(rightX, tieUpY, tieUpW, threadingH);
 
-  ctx.fillStyle = COLORS.roseDeep;
+  ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'center';
@@ -494,7 +618,7 @@ export async function exportDraftPng({
   const gridStartY = bottomY + 16;
 
   // Labels
-  ctx.fillStyle = COLORS.roseDeep;
+  ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
   ctx.fillText('DRAWDOWN', leftX + drawdownW / 2, bottomY);
   ctx.fillText('TREADLING', rightX + tieUpW / 2, bottomY);
@@ -511,12 +635,12 @@ export async function exportDraftPng({
       const cx = leftX + col * CELL;
       const cy = gridStartY + pick * CELL;
       const color = warpUp
-        ? (draft.warpColors[end] || '#2d1f3d')
-        : (draft.weftColors[pick] || '#e8b4c8');
+        ? (draft.warpColors[end] || theme.thread)
+        : (draft.weftColors[pick] || theme.accentLine);
       drawYarnCell(ctx, cx, cy, CELL, CELL, color);
 
       // Draw seam lines only where float changes
-      ctx.strokeStyle = COLORS.seam;
+      ctx.strokeStyle = theme.seam;
       ctx.lineWidth = 0.75;
       if (pick === 0 || drawdown[pick - 1][col] !== warpUp) {
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + CELL, cy); ctx.stroke();
@@ -532,7 +656,7 @@ export async function exportDraftPng({
       }
     }
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(leftX, gridStartY, drawdownW, drawdownH);
 
@@ -542,30 +666,30 @@ export async function exportDraftPng({
       const cx = rightX + t * CELL;
       const cy = gridStartY + pick * CELL;
       if (draft.treadling[pick]?.[t]) {
-        ctx.fillStyle = COLORS.treadle;
+        ctx.fillStyle = theme.treadle;
         ctx.fillRect(cx, cy, CELL, CELL);
       }
-      ctx.strokeStyle = 'rgba(45, 31, 61, 0.14)';
+      ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
       ctx.strokeRect(cx, cy, CELL, CELL);
     }
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(rightX, gridStartY, tieUpW, drawdownH);
 
   // Weft vertical color bar
   for (let pick = 0; pick < weftPicks; pick++) {
-    drawYarnCell(ctx, weftX, gridStartY + pick * CELL, CELL, CELL, draft.weftColors[pick] || '#e8b4c8');
+    drawYarnCell(ctx, weftX, gridStartY + pick * CELL, CELL, CELL, draft.weftColors[pick] || theme.accentLine);
   }
-  ctx.strokeStyle = COLORS.border;
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.strokeRect(weftX, gridStartY, CELL, drawdownH);
 
   // Vertical repeat brackets next to weft
   let vBracketX = weftX + CELL + GAP;
-  ctx.strokeStyle = COLORS.bracket;
-  ctx.fillStyle = COLORS.bracket;
+  ctx.strokeStyle = theme.bracket;
+  ctx.fillStyle = theme.bracket;
   ctx.lineWidth = 1.75;
   ctx.font = `600 9px ${fontStack}`;
   ctx.textAlign = 'left';
@@ -611,10 +735,10 @@ export async function exportDraftPng({
   if (hasNotes) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = COLORS.ink;
+    ctx.fillStyle = theme.ink;
     ctx.font = `700 11px ${fontStack}`;
     ctx.fillText('PROJECT NOTES', PAD, cursorY);
-    ctx.fillStyle = COLORS.rule;
+    ctx.fillStyle = theme.rule;
     ctx.fillRect(PAD, cursorY + 16, contentW, 1);
     cursorY += 24;
 
@@ -628,9 +752,9 @@ export async function exportDraftPng({
         colRows.forEach((row, rIdx) => {
           const ry = cursorY + rIdx * 18;
           ctx.font = `400 12px ${fontStack}`;
-          ctx.fillStyle = COLORS.muted;
+          ctx.fillStyle = theme.muted;
           ctx.fillText(row.label, cx, ry);
-          ctx.fillStyle = COLORS.ink;
+          ctx.fillStyle = theme.ink;
           ctx.font = `600 12px ${fontStack}`;
           ctx.fillText(String(row.value), cx + 148, ry);
         });
@@ -639,7 +763,7 @@ export async function exportDraftPng({
     }
 
     if (notesData.yarns.length) {
-      ctx.fillStyle = COLORS.muted;
+      ctx.fillStyle = theme.muted;
       ctx.font = `700 10px ${fontStack}`;
       ctx.fillText('YARNS USED', PAD, cursorY);
       cursorY += 18;
@@ -656,7 +780,7 @@ export async function exportDraftPng({
         const weftGrams = gramsFor(row.weftYards, spec);
 
         drawYarnCell(ctx, PAD, cursorY + 2, 10, 10, row.color);
-        ctx.strokeStyle = COLORS.border;
+        ctx.strokeStyle = theme.border;
         ctx.lineWidth = 0.75;
         ctx.strokeRect(PAD, cursorY + 2, 10, 10);
 
@@ -668,7 +792,7 @@ export async function exportDraftPng({
           weftGrams ? `weft ≈ ${Math.round(weftGrams)} g` : null,
         ].filter(Boolean);
 
-        ctx.fillStyle = COLORS.ink;
+        ctx.fillStyle = theme.ink;
         ctx.font = `500 11px ${fontStack}`;
         ctx.fillText(parts.join('  ·  '), PAD + 16, cursorY);
         cursorY += 20;
@@ -677,7 +801,7 @@ export async function exportDraftPng({
     }
 
     if (wrappedNoteLines.length) {
-      ctx.fillStyle = COLORS.ink;
+      ctx.fillStyle = theme.ink;
       ctx.font = `400 12px ${fontStack}`;
       wrappedNoteLines.forEach((line) => {
         ctx.fillText(line, PAD, cursorY);
@@ -688,9 +812,9 @@ export async function exportDraftPng({
 
   // ── Footer ────────────────────────────────────────────────────────────────
   const footerY = totalH - PAD - 18;
-  ctx.fillStyle = COLORS.rule;
+  ctx.fillStyle = theme.rule;
   ctx.fillRect(PAD, footerY - 8, contentW, 1);
-  ctx.fillStyle = COLORS.muted;
+  ctx.fillStyle = theme.muted;
   ctx.font = `500 11px ${fontStack}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
