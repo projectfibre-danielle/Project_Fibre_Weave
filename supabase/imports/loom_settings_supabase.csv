@@ -1,0 +1,3 @@
+id,user_id,name,shafts,treadles,sinking_shaft,countermarch,multiple_treadles,created_date,updated_date
+"8c7f0220-0b3d-431f-a457-bbf3ed4faa27","02fa6378-3384-4e4a-abbe-a69c19e68040","countermarch test","4","6","false","true","false","2026-11-29T05:48:10.718000","2026-11-29T05:48:10.718000"
+"06e89fdb-3131-4cb3-a31b-b3f45acaab59","02fa6378-3384-4e4a-abbe-a69c19e68040","my table top loom","8","8","false","false","true","2026-11-29T04:28:36.419000","2026-11-29T04:28:36.419000"
