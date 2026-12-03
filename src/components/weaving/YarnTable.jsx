@@ -2,6 +2,7 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CONSTRUCTIONS, FIBERS, gramsFor, yarnSpec } from '@/lib/projectMath';
+import { normalizeYarnColor } from '@/lib/yarnEffects';
 
 function Amount({ label, yards, grams, emphasis = false }) {
   return (
@@ -18,7 +19,7 @@ function Amount({ label, yards, grams, emphasis = false }) {
 }
 
 // One row per color in the draft, with the yarn the weaver chose for it.
-export default function YarnTable({ rows = [], details = [], stash = [], onChange }) {
+export default function YarnTable({ rows = [], details = [], stash = [], usingStashPalette = false, onChange }) {
   if (!rows.length) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -30,13 +31,30 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
   return (
     <div className="space-y-2">
       {rows.map((row) => {
-        const detail = details.find((item) => item.color === row.color) || {};
+        const targetColor = normalizeYarnColor(row.color);
+        const detail = details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
         const spec = yarnSpec({
           wpi: detail.wpi,
           fiber: detail.fiber,
           construction: detail.construction,
         });
         const stashItem = detail.stash_id ? stash.find((item) => item.id === detail.stash_id) : null;
+        const matchingStash = stash.filter(
+          (item) => normalizeYarnColor(item.color_hex) === targetColor
+        );
+        const isLinkedToDifferentColor = Boolean(
+          detail.stash_id &&
+          stashItem &&
+          !matchingStash.some((item) => item.id === detail.stash_id)
+        );
+        const filterToColor =
+          !isLinkedToDifferentColor &&
+          matchingStash.length > 0 &&
+          (usingStashPalette ||
+            matchingStash.length > 1 ||
+            matchingStash.some((item) => item.id === detail.stash_id));
+        const dropdownStash = filterToColor ? matchingStash : stash;
+
         // The whole need for this color, checked against this one stash entry.
         const needYards = row.yards || 0;
         // Everything this colour needs, warp and weft together.
@@ -49,10 +67,12 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
         const pickStash = (value) => {
           if (value === 'none') {
             onChange(row.color, 'stash_id', '');
+            onChange(row.color, 'stash_opt_out', true);
             return;
           }
           const item = stash.find((entry) => entry.id === value);
           if (!item) return;
+          onChange(row.color, 'stash_opt_out', false);
           onChange(row.color, 'stash_id', item.id);
           onChange(row.color, 'name', item.name || '');
           onChange(row.color, 'wpi', item.wpi || '');
@@ -79,26 +99,37 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
             </div>
 
             {stash.length > 0 && (
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <Select value={detail.stash_id || 'none'} onValueChange={pickStash}>
-                  <SelectTrigger className="h-8 flex-1 rounded-lg text-sm">
-                    <SelectValue placeholder="Choose yarn from stash" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Not from my stash</SelectItem>
-                    {stash.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            className="inline-block h-3 w-3 shrink-0 rounded-sm border border-border"
-                            style={{ background: item.color_hex || '#e8b4c8' }}
-                          />
-                          <span>{item.name}{item.color_name ? ` · ${item.color_name}` : ''}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="mt-1.5 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Select value={detail.stash_id || 'none'} onValueChange={pickStash}>
+                    <SelectTrigger className="h-8 flex-1 rounded-lg text-sm">
+                      <SelectValue placeholder="Choose yarn from stash" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not from my stash</SelectItem>
+                      {dropdownStash.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className="inline-block h-3 w-3 shrink-0 rounded-sm border border-border"
+                              style={{ background: item.color_hex || '#e8b4c8' }}
+                            />
+                            <span>
+                              {item.name}
+                              {item.color_name ? ` · ${item.color_name}` : ''}
+                              {item.yards ? ` (${Math.round(item.yards).toLocaleString()} yd)` : ''}
+                            </span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {filterToColor && matchingStash.length > 1 && (
+                  <p className="text-[11px] font-body text-primary">
+                    {matchingStash.length} stash yarns match this color — pick one above.
+                  </p>
+                )}
               </div>
             )}
 

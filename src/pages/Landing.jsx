@@ -29,8 +29,8 @@ export default function Landing() {
                 My library
               </Link>
               <Button asChild size="sm" className="rounded-full font-body font-medium gap-1.5 whitespace-nowrap shrink-0">
-                <Link to="/editor">
-                  Open editor <ArrowRight className="h-3.5 w-3.5" />
+                <Link to="/editor" state={{ newDraft: true }}>
+                  New Draft <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </Button>
               <ProfileMenu />
@@ -44,8 +44,8 @@ export default function Landing() {
                 Sign in
               </Link>
               <Button asChild size="sm" className="rounded-full font-body font-medium gap-1.5 whitespace-nowrap shrink-0">
-                <Link to="/editor">
-                  Open the editor <ArrowRight className="h-3.5 w-3.5" />
+                <Link to="/editor" state={{ newDraft: true }}>
+                  New Draft <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </Button>
             </>

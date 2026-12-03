@@ -171,7 +171,7 @@ export default function WarpingCompanion() {
                 <p>Planned weaving width: {draft.planned_width} {draft.units === 'cm' ? 'cm' : 'in'}</p>
               )}
               {draft.planned_length && (
-                <p>Needed woven length: {draft.planned_length} {draft.units === 'cm' ? 'cm' : 'in'}</p>
+                <p>Needed finished length: {draft.planned_length} {draft.units === 'cm' ? 'cm' : 'in'}</p>
               )}
             </div>
           </section>

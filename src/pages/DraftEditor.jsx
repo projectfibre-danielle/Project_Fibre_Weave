@@ -13,7 +13,7 @@ import { draftFromText } from '@/lib/draftFile';
 import { exportDraftPng } from '@/lib/exportDraftPng';
 import ColorPicker from '@/components/weaving/ColorPicker';
 import PaletteManager from '@/components/weaving/PaletteManager';
-import { ombreColors, marledColors, parseYarnEffect } from '@/lib/yarnEffects';
+import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '@/lib/yarnEffects';
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
@@ -720,7 +720,69 @@ export default function DraftEditor() {
       return;
     }
     setActivePalette({ id, name: name || 'Palette', colors });
+    if (String(name || '').trim().toLowerCase() === 'stash') {
+      setProjectNotes((prev) => {
+        const list = prev.yarn_details || [];
+        if (!list.some((entry) => entry.stash_opt_out)) return prev;
+        return {
+          ...prev,
+          yarn_details: list.map((entry) =>
+            entry.stash_opt_out ? { ...entry, stash_opt_out: false } : entry
+          ),
+        };
+      });
+    }
   };
+
+  const usingStashPalette = String(activePalette?.name || '').trim().toLowerCase() === 'stash';
+
+  const handleAutoLinkStash = useCallback((yarnRows, stashItems) => {
+    if (!stashItems?.length || !yarnRows?.length) return;
+    setProjectNotes((prev) => {
+      const currentList = [...(prev.yarn_details || [])];
+      let changed = false;
+
+      for (const row of yarnRows) {
+        const targetKey = normalizeYarnColor(row.color);
+        if (!targetKey) continue;
+        const matches = stashItems.filter(
+          (item) => normalizeYarnColor(item.color_hex) === targetKey
+        );
+        if (!matches.length) continue;
+
+        const existingIndex = currentList.findIndex(
+          (item) => normalizeYarnColor(item.color) === targetKey
+        );
+        const existing = existingIndex >= 0 ? currentList[existingIndex] : null;
+
+        if (existing?.stash_opt_out) continue;
+        if (existing?.stash_id && matches.some((item) => item.id === existing.stash_id)) {
+          continue;
+        }
+
+        const chosen = matches[0];
+        const nextEntry = {
+          ...(existing || {}),
+          color: row.color,
+          stash_id: chosen.id,
+          name: chosen.name || '',
+          wpi: chosen.wpi || '',
+          fiber: chosen.fiber || '',
+          construction: chosen.construction || '',
+          stash_opt_out: false,
+        };
+
+        if (existingIndex >= 0) {
+          currentList[existingIndex] = nextEntry;
+        } else {
+          currentList.push(nextEntry);
+        }
+        changed = true;
+      }
+
+      return changed ? { ...prev, yarn_details: currentList } : prev;
+    });
+  }, []);
 
   useEffect(() => {
     const handler = (e) => {
@@ -1133,11 +1195,14 @@ export default function DraftEditor() {
           onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
           onYarnChange={(color, key, value) => setProjectNotes((prev) => {
             const list = [...(prev.yarn_details || [])];
-            const index = list.findIndex((item) => item.color === color);
+            const target = normalizeYarnColor(color);
+            const index = list.findIndex((item) => normalizeYarnColor(item.color) === target);
             if (index < 0) list.push({ color, [key]: value });
             else list[index] = { ...list[index], [key]: value };
             return { ...prev, yarn_details: list };
           })}
+          usingStashPalette={usingStashPalette}
+          onAutoLinkStash={handleAutoLinkStash}
           warpColors={draft.warpColors}
           weftColors={draft.weftColors}
           warpEnds={draft.warpEnds}

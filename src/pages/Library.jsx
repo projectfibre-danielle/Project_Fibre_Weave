@@ -103,7 +103,7 @@ export default function Library() {
             </Button>
             <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">
               <Link to="/editor" state={{ newDraft: true }}>
-                <Plus className="h-3.5 w-3.5" /> New draft
+                <Plus className="h-3.5 w-3.5" /> New Draft
               </Link>
             </Button>
             <HelpDialog defaultTab="library" />
@@ -128,7 +128,9 @@ export default function Library() {
             <div className="flex flex-wrap items-center gap-2">
               <HelpDialog defaultTab="companions" label="Companions help" />
               <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10">
-                <Link to="/editor">Open editor</Link>
+                <Link to="/editor" state={{ newDraft: true }}>
+                  <Plus className="h-3.5 w-3.5" /> New Draft
+                </Link>
               </Button>
             </div>
           </div>

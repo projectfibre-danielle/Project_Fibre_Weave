@@ -10,7 +10,7 @@ const ROWS = [
   { key: 'ppi', label: 'PPI' },
   { key: 'reed_dpi', label: 'Reed DPI' },
   { key: 'planned_width', label: 'Planned weaving width', length: true },
-  { key: 'planned_length', label: 'Needed woven length', length: true },
+  { key: 'planned_length', label: 'Needed finished length', length: true },
   { key: 'loom_waste', label: 'Estimated loom waste', length: true },
   { key: 'take_up', label: 'Estimated take up' },
 ];
