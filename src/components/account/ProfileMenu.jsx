@@ -76,7 +76,7 @@ export default function ProfileMenu({ className = '' }) {
           type="button"
           title="Your account"
           aria-label="Your account"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-heading font-bold uppercase tracking-wide text-background shadow-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-body font-bold uppercase tracking-wide text-background shadow-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
         >
           {initials}
         </button>
@@ -90,7 +90,7 @@ export default function ProfileMenu({ className = '' }) {
 
         <div className="space-y-4">
           <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2">
-            <span className="text-xs font-heading font-semibold text-foreground flex items-center gap-1.5">
+            <span className="text-xs font-body font-semibold text-foreground flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               {isPro ? 'Pro Plan' : 'Free Plan'}
             </span>
@@ -137,7 +137,7 @@ export default function ProfileMenu({ className = '' }) {
                   key={key}
                   type="button"
                   onClick={() => setTheme(key)}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-heading font-semibold transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-body font-medium transition-colors ${
                     theme === key
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'

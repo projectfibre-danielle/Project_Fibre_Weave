@@ -5,6 +5,7 @@ import { FolderOpen, Trash2, FileText } from 'lucide-react';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 export default function SavedDrafts({ onLoad }) {
   const [open, setOpen] = React.useState(false);
@@ -31,8 +32,9 @@ export default function SavedDrafts({ onLoad }) {
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-sm">
-        <DialogHeader>
+        <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
           <DialogTitle className="font-heading text-primary">Saved Drafts</DialogTitle>
+          <HelpDialog defaultTab="library" label="Library help" />
         </DialogHeader>
         <div className="space-y-2 max-h-80 overflow-y-auto">
           {isError ? (

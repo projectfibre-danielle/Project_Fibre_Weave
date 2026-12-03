@@ -45,7 +45,7 @@ export default function TieUpPlan({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-heading text-sm font-semibold text-foreground">Treadle {treadle}</span>
+                <span className="font-body text-sm font-semibold text-foreground">Treadle {treadle}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {row.lifted.length ? `Lifts shafts ${row.lifted.join(', ')}` : 'Lifts no shafts'}
                 </span>

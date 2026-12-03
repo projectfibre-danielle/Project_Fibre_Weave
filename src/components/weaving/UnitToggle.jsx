@@ -11,7 +11,7 @@ export default function UnitToggle({ value, onChange, options, className }) {
           type="button"
           onClick={() => onChange(option.value)}
           className={cn(
-            'rounded-full px-2.5 py-1 text-[11px] font-heading font-semibold transition-colors',
+            'rounded-full px-2.5 py-1 text-[11px] font-body font-semibold transition-colors',
             value === option.value
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground'

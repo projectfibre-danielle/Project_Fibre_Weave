@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ArrowUpRight, Loader2, Layers } from 'lucide-react';
 import LoomSettingForm from '@/components/library/LoomSettingForm';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 export default function LoomSettingsSection({ onUse }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -30,7 +31,7 @@ export default function LoomSettingsSection({ onUse }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['loom-settings', user?.id] });
       setFormOpen(false);
-      toast.success('Loom setting saved ✨');
+      toast.success('Loom setting saved');
     },
     onError: (err) => toast.error('Could not save the loom setting: ' + (err?.message || 'Unknown error')),
   });
@@ -44,12 +45,15 @@ export default function LoomSettingsSection({ onUse }) {
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-heading text-lg font-bold text-foreground">Loom settings</h2>
+          <h2 className="font-heading text-lg text-foreground">Loom settings</h2>
           <p className="text-xs text-muted-foreground">Save a loom once, then use it on any draft.</p>
         </div>
-        <Button size="sm" className="rounded-full gap-1.5" onClick={() => setFormOpen(true)}>
-          <Plus className="h-3.5 w-3.5" /> New loom setting
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpDialog defaultTab="drafting" label="Loom help" />
+          <Button size="sm" className="rounded-full gap-1.5 whitespace-nowrap" onClick={() => setFormOpen(true)}>
+            <Plus className="h-3.5 w-3.5" /> New loom setting
+          </Button>
+        </div>
       </div>
 
       {isLoading || !canLoadUserData ? (
@@ -58,11 +62,11 @@ export default function LoomSettingsSection({ onUse }) {
         </div>
       ) : isError ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
-          <p className="font-heading text-sm font-semibold text-destructive">
+          <p className="font-heading text-base text-destructive">
             Could not load your loom settings
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {error?.message || 'Check your Supabase connection and permissions.'}
+            {error?.message || 'Check your connection and try again.'}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={() => refetch()} className="mt-3 rounded-full">
             Try again
@@ -71,7 +75,7 @@ export default function LoomSettingsSection({ onUse }) {
       ) : settings.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-8 text-center">
           <Layers className="mx-auto mb-2 h-5 w-5 text-primary/50" />
-          <p className="font-heading text-sm font-semibold">No loom settings yet</p>
+          <p className="font-heading text-base">No loom settings yet</p>
           <p className="text-xs text-muted-foreground">Save your loom's shafts, treadles and peddle options here.</p>
         </div>
       ) : (
@@ -79,28 +83,28 @@ export default function LoomSettingsSection({ onUse }) {
           {settings.map((s) => (
             <div key={s.id} className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
               <div className="min-w-0">
-                <p className="truncate font-heading text-sm font-semibold">{s.name || 'My loom'}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="truncate font-heading text-base">{s.name || 'My loom'}</p>
+                <p className="text-[11px] tabular-nums text-muted-foreground">
                   {s.shafts || 4} shafts · {s.treadles || 6} treadles
                 </p>
               </div>
               <div className="flex flex-wrap gap-1">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-body font-medium ${
                     s.sinking_shaft ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   Sinking Shaft Loom
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-body font-medium ${
                     s.countermarch ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   Countermarch Loom
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-heading font-semibold ${
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-body font-medium ${
                     s.multiple_treadles ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
                   }`}
                 >

@@ -25,7 +25,7 @@ function ColorStrip({ colors = [], direction = 'horizontal' }) {
 
 function Caption({ children }) {
   return (
-    <span className="mb-1 text-[10px] font-heading font-bold uppercase tracking-wider text-primary">
+    <span className="mb-1 text-[10px] font-body font-semibold uppercase tracking-wider text-primary">
       {children}
     </span>
   );

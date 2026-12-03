@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Quicksand:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -35,9 +35,9 @@
     /* Repeat brackets print in the deep brand plum so they stay legible on paper */
     --bracket-ink: 268 33% 18%;
     --radius: 1rem;
-    --font-heading: 'Quicksand', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'Nunito', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Quicksand', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'DotGothic16', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 330 30% 97%;
     --sidebar-foreground: 280 20% 25%;
@@ -104,7 +104,20 @@
     @apply bg-background text-foreground font-body leading-relaxed;
   }
 
+  button, label, input, select, textarea {
+    @apply font-body;
+  }
+
   h1, h2, h3, h4 {
+    @apply font-heading;
+    font-weight: 400;
+    font-synthesis-weight: none;
+    letter-spacing: 0.01em;
     text-wrap: balance;
+  }
+
+  .font-heading, .font-display {
+    font-weight: 400;
+    font-synthesis-weight: none;
   }
 }

@@ -29,22 +29,22 @@ export default function WarpColorRuns({ colors, yarnDetails = [], threadingRepea
               className="h-4 w-4 rounded border border-border"
               style={{ background: run.color }}
             />
-            <span className="font-heading text-sm font-semibold text-foreground">
+            <span className="font-body text-sm font-semibold text-foreground">
               {yarnNameFor(yarnDetails, run.color)}
             </span>
-            <span className="text-xs text-muted-foreground">× {run.count}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">× {run.count}</span>
           </div>
         ))}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {threadingRepeats ? (
-          <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-heading font-semibold text-accent-foreground">
+          <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground">
             Threading repeats · {String(threadingRepeats).replace(/x$/i, '')}x
           </span>
         ) : null}
         {repeat.count > 1 && (
-          <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-heading font-semibold text-secondary-foreground">
+          <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
             Color order repeats every {repeat.period} ends · {repeat.count} times
           </span>
         )}

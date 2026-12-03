@@ -57,13 +57,13 @@ export default function RepeatBrackets({
               flip ? (
                 <>
                   <span className={`h-1.5 w-full rounded-t-sm border-l-2 border-r-2 border-t-2 ${edge}`} />
-                  <span className={`mt-0.5 font-heading text-[9px] font-bold leading-none ${ink}`}>
+                  <span className={`mt-0.5 font-body text-[9px] font-semibold leading-none ${ink}`}>
                     {bracket.label || `${bracket.count}x`}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className={`font-heading text-[9px] font-bold leading-none ${ink}`}>
+                  <span className={`font-body text-[9px] font-semibold leading-none ${ink}`}>
                     {bracket.label || `${bracket.count}x`}
                   </span>
                   <span className={`mt-0.5 h-1.5 w-full rounded-b-sm border-b-2 border-l-2 border-r-2 ${edge}`} />
@@ -73,7 +73,7 @@ export default function RepeatBrackets({
               <>
                 {/* The long side of the bracket faces the weft, with the count on its far side */}
                 <span className={`mr-0.5 h-full w-1.5 rounded-l-sm border-b-2 border-r-2 border-t-2 ${edge}`} />
-                <span className={`font-heading text-[9px] font-bold leading-none ${ink}`}>
+                <span className={`font-body text-[9px] font-semibold leading-none ${ink}`}>
                   {bracket.label || `${bracket.count}x`}
                 </span>
               </>

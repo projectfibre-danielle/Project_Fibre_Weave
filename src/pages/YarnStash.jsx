@@ -3,20 +3,25 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { yarnStashApi } from '@/lib/supabaseDb';
+import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2, Plus, Warehouse } from 'lucide-react';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
 import ProfileMenu from '@/components/account/ProfileMenu';
+import HelpDialog from '@/components/weaving/HelpDialog';
 
 export default function YarnStash() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
+  const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
   const { data: stash = [], isLoading } = useQuery({
-    queryKey: ['yarn-stash'],
+    queryKey: ['yarn-stash', user?.id],
     queryFn: () => yarnStashApi.list(),
+    enabled: canLoadUserData,
   });
 
   const saveMutation = useMutation({
@@ -24,7 +29,7 @@ export default function YarnStash() {
       ? yarnStashApi.update(editing.id, data)
       : yarnStashApi.create(data)),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['yarn-stash'] });
+      queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
       setDialogOpen(false);
       setEditing(null);
       toast.success('Yarn saved to your stash');
@@ -35,7 +40,7 @@ export default function YarnStash() {
   const deleteMutation = useMutation({
     mutationFn: (id) => yarnStashApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['yarn-stash'] });
+      queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
       toast.success('Yarn removed');
     },
     onError: (error) => toast.error('Could not remove: ' + (error?.message || 'Unknown error')),
@@ -56,20 +61,21 @@ export default function YarnStash() {
       <div className="mx-auto max-w-5xl space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
-            <h1 className="font-heading text-2xl font-bold text-foreground">Your yarn stash</h1>
+            <h1 className="font-heading text-2xl text-foreground">Your yarn stash</h1>
             <p className="text-xs text-muted-foreground">
               Each color of each yarn you have, with how much is left.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10">
               <Link to="/library">
                 <ArrowLeft className="h-3.5 w-3.5" /> Library
               </Link>
             </Button>
-            <Button asChild size="sm" className="rounded-full gap-1.5">
+            <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">
               <Link to="/editor">Editor</Link>
             </Button>
+            <HelpDialog defaultTab="library" label="Stash help" />
             <ProfileMenu />
           </div>
         </header>
@@ -77,12 +83,12 @@ export default function YarnStash() {
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-heading text-lg font-bold text-foreground">On your shelf</h2>
+              <h2 className="font-heading text-lg text-foreground">On your shelf</h2>
               <p className="text-xs text-muted-foreground">
                 Pick one of these in Yarns Used and the draft checks it has enough.
               </p>
             </div>
-            <Button size="sm" onClick={openNew} className="rounded-full gap-1.5">
+            <Button size="sm" onClick={openNew} className="rounded-full gap-1.5 whitespace-nowrap">
               <Plus className="h-3.5 w-3.5" /> Add yarn
             </Button>
           </div>

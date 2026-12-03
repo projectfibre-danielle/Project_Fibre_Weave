@@ -5,12 +5,12 @@ import { CONSTRUCTIONS, FIBERS, gramsFor, yarnSpec } from '@/lib/projectMath';
 
 function Amount({ label, yards, grams, emphasis = false }) {
   return (
-    <div className={`rounded-lg px-2 py-1 ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
+    <div className={`rounded-lg px-2 py-1 tabular-nums ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="font-heading text-sm font-bold text-foreground">
+      <p className="font-body text-sm font-semibold text-foreground">
         {grams ? `≈ ${Math.round(grams)} g` : '—'}
       </p>
-      <p className={`font-heading text-sm font-bold ${yards ? 'text-foreground' : 'text-muted-foreground'}`}>
+      <p className={`font-body text-sm font-semibold ${yards ? 'text-foreground' : 'text-muted-foreground'}`}>
         {yards ? `≈ ${Math.round(yards).toLocaleString()} yd` : 'add WPI and sizes'}
       </p>
     </div>
@@ -67,7 +67,7 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
                 className="h-4 w-4 shrink-0 rounded border border-border"
                 style={{ background: row.color }}
               />
-              <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-heading font-semibold uppercase tracking-wide text-secondary-foreground">
+              <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-[10px] font-body font-semibold uppercase tracking-wide text-secondary-foreground">
                 {row.usage}
               </span>
               <Input
@@ -104,7 +104,7 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
                   onChange={(event) => onChange(row.color, 'wpi', event.target.value)}
                   inputMode="numeric"
                   placeholder="40"
-                  className="h-8 w-16 rounded-lg text-sm"
+                  className="h-8 w-16 rounded-lg text-sm tabular-nums"
                 />
               </label>
               <label className="flex flex-col gap-0.5">
@@ -139,9 +139,9 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
                   </SelectContent>
                 </Select>
               </label>
-              <div className="ml-auto text-right">
+              <div className="ml-auto text-right tabular-nums">
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Yarn count</p>
-                <p className="font-heading text-sm font-bold text-foreground">
+                <p className="font-body text-sm font-semibold text-foreground">
                   {spec ? spec.label : '—'}
                 </p>
                 {spec ? (
@@ -159,7 +159,7 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
             </div>
 
             {stashItem && (
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">
                 In your stash
                 {stashItem.color_name ? ` (${stashItem.color_name})` : ''}:
                 {stashItem.grams ? ` ${Math.round(stashItem.grams)} g` : ''}
@@ -169,7 +169,7 @@ export default function YarnTable({ rows = [], details = [], stash = [], onChang
             )}
 
             {short && (
-              <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] font-heading font-semibold leading-snug text-destructive">
+              <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] font-body font-semibold tabular-nums leading-snug text-destructive">
                 Not enough in your stash:
                 {gramsShort > 0 ? ` you need ≈ ${gramsShort} g more` : ''}
                 {gramsShort > 0 && yardsShort > 0 ? ' and' : ''}

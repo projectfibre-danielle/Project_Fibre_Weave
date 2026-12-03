@@ -52,7 +52,7 @@ function Region({ label, active = false, faded = false, children }) {
   return (
     <div className={faded ? 'opacity-25' : ''}>
       {label && (
-        <span className="block text-[9px] font-heading font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
+        <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mb-0.5">
           {label}
         </span>
       )}
@@ -79,21 +79,21 @@ export default function HelpDraftPreview({ highlight = 'none' }) {
   return (
     <div className="rounded-2xl border border-border bg-muted/40 p-3">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[10px] font-body font-semibold uppercase tracking-wider text-muted-foreground">
           {isYarn ? 'Ombré warp · marled weft' : '2/2 twill · 4 shafts'}
         </span>
         {isBars && (
-          <span className="text-[10px] font-heading font-semibold text-primary">
+          <span className="text-[10px] font-body font-semibold text-primary">
             Paint the warp &amp; weft bars
           </span>
         )}
         {isYarn && (
-          <span className="text-[10px] font-heading font-semibold text-primary">
+          <span className="text-[10px] font-body font-semibold text-primary">
             Two colors per yarn
           </span>
         )}
         {isCopy && (
-          <span className="text-[10px] font-heading font-semibold text-primary">
+          <span className="text-[10px] font-body font-semibold text-primary">
             Select · Copy · Paste
           </span>
         )}

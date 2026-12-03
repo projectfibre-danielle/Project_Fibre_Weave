@@ -12,7 +12,7 @@ export default function MultiTreadleToggle({ checked, onChange, disabled = false
           ? 'Not available on a countermarch loom — one treadle peddle per pick'
           : 'Allow more than one treadle peddle on the same weft pick'
       }
-      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-heading font-semibold transition-colors ${
+      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-body font-medium transition-colors ${
         disabled
           ? 'cursor-not-allowed border-border text-muted-foreground opacity-50'
           : checked

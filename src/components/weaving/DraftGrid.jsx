@@ -104,7 +104,7 @@ export default function DraftGrid({
   return (
     <div className={`flex flex-col items-center ${className}`}>
       {label && (
-        <span className="text-xs font-heading font-bold text-primary mb-1 uppercase tracking-wider">{label}</span>
+        <span className="text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider">{label}</span>
       )}
       <div
         ref={containerRef}
