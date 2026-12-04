@@ -22,12 +22,13 @@ const SECTIONS = [
         ],
       },
       {
-        title: 'Loom setup & quick draws',
+        title: 'Loom setup, quick draws & turn draft',
         tips: [
           'Open Loom in the top toolbar to change shafts (2–16), treadles (2–16), warp ends, and weft picks (4–200).',
           'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
           'Turn on Multiple peddles in the toolbar when weaving on a table loom or pressing more than one treadle per pick.',
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
+          'Click Turn Draft in the toolbar to mirror the draft and rotate it counterclockwise three times (turning warp into weft and weft into warp). Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
         ],
       },
     ],
@@ -116,8 +117,8 @@ const SECTIONS = [
         title: 'Warping Companion (dressing the loom)',
         tips: [
           'Save your draft first, then click Warping in the Editor toolbar or Warping Companion on any card in your Library.',
-          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and track overall progress.',
-          'Review Warp Color Runs, full Threading Order with bracketed repeats, Tie-up chart, and an editable centered Reed Sleying Plan.',
+          'Follow Warp Color Order through every full and partial threading repeat (for example 5 full repeats then a .5 partial repeat), viewing exact threads in order and clicking Next as you finish each color section.',
+          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and inspect Threading Order, Tie-up chart, and your centered Reed Sleying Plan.',
         ],
       },
       {
@@ -125,7 +126,31 @@ const SECTIONS = [
         tips: [
           'Open Weaving in the Editor toolbar or Weaving Companion from your Library to follow picks at the loom.',
           'Each step highlights which treadles to press, which shafts lift or sink, and which weft color to throw — saved draft changes sync automatically.',
-          'Click Weave Complete at the bottom of the Weaving Companion when finished to open a Completed Project note card with finished dimensions, shrinkage, total take-up, and one-click Yarn Stash deduction.',
+          'Click Weave Complete at the bottom of the Weaving Companion when finished to celebrate with confetti and open your Project Complete note card.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'completed',
+    label: 'Project Complete',
+    appPreview: 'completed',
+    caption: 'Completed Project note card with saved Draft Pattern Sheet PNG, wet-finishing shrinkage and total take-up metrics, finishing notes, and Yarn Stash deduction.',
+    groups: [
+      {
+        title: 'Completing a weave & Library note cards',
+        tips: [
+          'Click Weave Complete at the bottom of the Weaving Companion when you finish a project to save a Completed Project note card.',
+          'Completed projects appear at the top of the Completed projects section in your Library with newest completions listed first.',
+          'Each Completed Project renders and saves a downloadable Draft Pattern Sheet PNG right from your finished draft.',
+        ],
+      },
+      {
+        title: 'Wet-finishing metrics & Yarn Stash deduction',
+        tips: [
+          'Enter Width After Wet Finishing and Length After Wet Finishing to automatically calculate Shrinkage (%) (loss and retained percentage) and Total Take-Up (%) (comparing finished length against Total Picks ÷ PPI).',
+          'Add washing, fulling, or pressing reminders under Finishing Notes and click Save Note Card to keep them in your Library.',
+          'Click Subtract Used Yarn from Stash to automatically deduct warp and weft yardage (plus proportional grams for linked stash yarns) from your Yarn Stash.',
         ],
       },
     ],
@@ -219,7 +244,7 @@ export default function HelpDialog({
             Project Fibre: Weave Guide
           </DialogTitle>
           <p className="text-xs text-muted-foreground font-body">
-            Practical guides for drafting, notes, companions, library tools, yarn stash, and exports.
+            Practical guides for drafting, notes, companions, project complete, library tools, yarn stash, and exports.
           </p>
         </DialogHeader>
 

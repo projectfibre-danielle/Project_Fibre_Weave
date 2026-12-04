@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ArrowUpRight,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -10,6 +11,7 @@ import {
   Play,
   Plus,
   Save,
+  Sparkles,
   StickyNote,
   Upload,
 } from 'lucide-react';
@@ -276,9 +278,57 @@ function ExportsPreview() {
   );
 }
 
+function ProjectCompletePreview() {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="font-heading text-sm text-foreground">Completed Project</span>
+        </div>
+        <div className="flex items-center gap-1.5 font-body text-[10px]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
+            <Download className="h-2.5 w-2.5" /> Download PNG
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
+            <Save className="h-2.5 w-2.5" /> Save Note Card
+          </span>
+        </div>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2 font-body">
+        <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-0.5 tabular-nums">
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Shrinkage (%)
+          </span>
+          <p className="font-heading text-sm text-foreground">8.5% loss · 91.5% retained</p>
+          <p className="text-[10px] text-muted-foreground">Width after wet finishing ÷ Weaving width</p>
+        </div>
+        <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-0.5 tabular-nums">
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Total Take-Up (%)
+          </span>
+          <p className="font-heading text-sm text-foreground">11.2% take-up · 88.8% retained</p>
+          <p className="text-[10px] text-muted-foreground">Length after wet finishing ÷ (Total Picks ÷ PPI)</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 font-body text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+          <YarnBallIcon className="h-3.5 w-3.5 text-primary" /> Yarn Stash Deduction
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+          <CheckCircle2 className="h-3 w-3" /> Subtract Used Yarn from Stash
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function HelpAppPreviews({ kind }) {
   if (kind === 'notes') return <ProjectNotesPreview />;
   if (kind === 'companions') return <CompanionsPreview />;
+  if (kind === 'completed') return <ProjectCompletePreview />;
   if (kind === 'library') return <LibraryStashPreview />;
   if (kind === 'exports') return <ExportsPreview />;
   return null;
