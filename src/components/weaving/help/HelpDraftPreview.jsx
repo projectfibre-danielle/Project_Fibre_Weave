@@ -50,11 +50,15 @@ const WEFT_COLORS = Array(PICKS).fill(WEFT_COLOR);
 const OMBRE_WARP = ombreColors(WARP_COLOR, WEFT_COLOR, ENDS);
 const MARLED_WEFT = marledColors(WARP_COLOR, WEFT_COLOR, PICKS);
 
-function Region({ label, labelPos = 'top', active = false, faded = false, children }) {
+function Region({ label, labelPos = 'top', active = false, faded = false, paper = false, width, children }) {
+  const labelColor = paper ? 'text-[#8a7080]' : 'text-muted-foreground';
   return (
-    <div className={faded ? 'opacity-25' : ''}>
+    <div className={`flex flex-col items-start ${faded ? 'opacity-25' : ''}`}>
       {label && labelPos === 'top' && (
-        <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mb-0.5 text-center">
+        <span
+          className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mb-0.5 ${labelColor}`}
+          style={width ? { width } : undefined}
+        >
           {label}
         </span>
       )}
@@ -62,7 +66,10 @@ function Region({ label, labelPos = 'top', active = false, faded = false, childr
         {children}
       </div>
       {label && labelPos === 'bottom' && (
-        <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mt-0.5 text-center">
+        <span
+          className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+          style={width ? { width } : undefined}
+        >
           {label}
         </span>
       )}
@@ -70,18 +77,24 @@ function Region({ label, labelPos = 'top', active = false, faded = false, childr
   );
 }
 
-function MiniLoomToggle({ label, checked = false }) {
+function MiniLoomToggle({ label, checked = false, paper = false }) {
   return (
     <div
       className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-body font-medium leading-none whitespace-nowrap ${
         checked
           ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-card text-muted-foreground'
+          : paper
+            ? 'border-[#e8d5e0] bg-white text-[#8a7080]'
+            : 'border-border bg-card text-muted-foreground'
       }`}
     >
       <span
         className={`flex h-2.5 w-2.5 items-center justify-center rounded-[2px] border ${
-          checked ? 'border-primary-foreground bg-primary-foreground/20' : 'border-muted-foreground/50'
+          checked
+            ? 'border-primary-foreground bg-primary-foreground/20'
+            : paper
+              ? 'border-[#8a7080]/50'
+              : 'border-muted-foreground/50'
         }`}
       >
         {checked && <Check className="h-2 w-2" />}
@@ -117,7 +130,7 @@ function MiniVerticalBracket({ start = 4, end = 11, label = '2x' }) {
   );
 }
 
-export default function HelpDraftPreview({ highlight = 'overview' }) {
+export default function HelpDraftPreview({ highlight = 'overview', paper = false }) {
   const isBars = highlight === 'bars';
   const isCopy = highlight === 'copy';
   const isYarn = highlight === 'yarn';
@@ -127,16 +140,24 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
   const weftColors = isYarn ? MARLED_WEFT : WEFT_COLORS;
   const mirroredWarpColors = [...warpColors].reverse();
   const mirroredDrawdown = DRAWDOWN_MIRRORED;
+  const leftGridW = ENDS * CELL + 2;
+  const rightGridW = TREADLES * CELL + 2;
+  const labelColor = paper ? 'text-[#8a7080]' : 'text-muted-foreground';
+  const borderClass = paper ? 'border-[#2d1f3d]/25' : 'border-border';
 
   const faded = (active) => anyHighlight && !active;
 
   return (
-    <div className="rounded-2xl border border-border bg-muted/40 p-3">
+    <div
+      className={`rounded-2xl border p-3 ${
+        paper ? 'border-[#e8d5e0] bg-white' : 'border-border bg-muted/40'
+      }`}
+    >
       <div className="flex items-center justify-between gap-3 mb-2">
-        <span className="text-[10px] font-body font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className={`text-[10px] font-body font-semibold uppercase tracking-wider ${labelColor}`}>
           {isYarn ? 'Ombré warp · Marled weft' : 'Example Draft'}
         </span>
-        <span className="text-[10px] font-body font-semibold text-primary">
+        <span className={`text-[10px] font-body font-semibold ${paper ? 'text-[#8a4a68]' : 'text-primary'}`}>
           {isBars && 'Paint Warp & Weft bars'}
           {isYarn && 'Two-color yarn swatches'}
           {isCopy && 'Select · Copy · Repeat'}
@@ -148,7 +169,7 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
       <div className="inline-flex flex-col gap-1">
         {/* Top row: [Brackets + Warp colors + Threading] | [Loom toggles + Tie-up] */}
         <div className="flex gap-1.5 items-end">
-          <div className="flex flex-col items-center gap-0.5">
+          <div className="flex flex-col items-start gap-0.5">
             <div className={faded(isCopy)}>
               <MiniHorizontalBracket start={4} end={11} label="2x" />
             </div>
@@ -156,17 +177,23 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
               label={isYarn ? 'Warp — ombré' : 'Warp colors'}
               active={isBars || isYarn}
               faded={faded(isBars)}
+              paper={paper}
+              width={leftGridW}
             >
-              <MiniColorBar colors={mirroredWarpColors} cell={CELL} />
+              <MiniColorBar colors={mirroredWarpColors} cell={CELL} borderClass={borderClass} />
             </Region>
-            <Region active={isCopy} faded={faded(isCopy)}>
+            <Region active={isCopy} faded={faded(isCopy)} paper={paper} width={leftGridW}>
               <MiniGrid
                 data={THREADING_VIEW}
                 onColor="hsl(var(--thread-fill))"
                 cell={CELL}
+                borderClass={borderClass}
                 selection={isCopy ? { r0: 0, c0: 4, r1: SHAFTS - 1, c1: 11 } : null}
               />
-              <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mt-0.5 text-center">
+              <span
+                className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+                style={{ width: leftGridW }}
+              >
                 Threading ←
               </span>
             </Region>
@@ -174,12 +201,15 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
 
           <div className="flex flex-col items-start gap-0.5">
             <div className={`flex flex-col gap-0.5 mb-0.5 ${faded(false)}`}>
-              <MiniLoomToggle label="Sinking Shaft Loom" />
-              <MiniLoomToggle label="Countermarch Loom" />
+              <MiniLoomToggle label="Sinking Shaft Loom" paper={paper} />
+              <MiniLoomToggle label="Countermarch Loom" paper={paper} />
             </div>
-            <Region faded={faded(false)}>
-              <MiniGrid data={TIE_UP_VIEW} onColor="hsl(var(--tieup-fill))" cell={CELL} />
-              <span className="block text-[9px] font-body font-semibold uppercase tracking-wider text-muted-foreground mt-0.5 text-center">
+            <Region faded={faded(false)} paper={paper} width={rightGridW}>
+              <MiniGrid data={TIE_UP_VIEW} onColor="hsl(var(--tieup-fill))" cell={CELL} borderClass={borderClass} />
+              <span
+                className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+                style={{ width: rightGridW }}
+              >
                 Tie-up
               </span>
             </Region>
@@ -188,20 +218,22 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
 
         {/* Bottom row: [Drawdown] | [Treadling] | [Weft bar] | [Repeat bracket] */}
         <div className="flex gap-1.5 items-start">
-          <Region label="Drawdown" labelPos="bottom" faded={faded(false)}>
+          <Region label="Drawdown" labelPos="bottom" faded={faded(false)} paper={paper} width={leftGridW}>
             <MiniDrawdown
               data={mirroredDrawdown}
               warpColors={mirroredWarpColors}
               weftColors={weftColors}
               cell={CELL}
+              borderClass={borderClass}
             />
           </Region>
 
-          <Region label="Treadling" labelPos="bottom" active={isCopy} faded={faded(isCopy)}>
+          <Region label="Treadling" labelPos="bottom" active={isCopy} faded={faded(isCopy)} paper={paper} width={rightGridW}>
             <MiniGrid
               data={TREADLING}
               onColor="hsl(var(--treadling-fill))"
               cell={CELL}
+              borderClass={borderClass}
               selection={isCopy ? { r0: 4, c0: 0, r1: 11, c1: TREADLES - 1 } : null}
             />
           </Region>
@@ -211,8 +243,10 @@ export default function HelpDraftPreview({ highlight = 'overview' }) {
             labelPos="bottom"
             active={isBars || isYarn}
             faded={faded(isBars)}
+            paper={paper}
+            width={CELL + 2}
           >
-            <MiniColorBar colors={weftColors} direction="vertical" cell={CELL} />
+            <MiniColorBar colors={weftColors} direction="vertical" cell={CELL} borderClass={borderClass} />
           </Region>
 
           <div className={faded(isCopy)}>

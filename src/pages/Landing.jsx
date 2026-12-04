@@ -11,7 +11,7 @@ export default function Landing() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex-1 bg-background">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 py-5">
         <Link
           to="/"
@@ -101,10 +101,6 @@ export default function Landing() {
           </div>
         </section>
       </main>
-
-      <footer className="border-t border-border py-6 text-center font-body text-xs text-muted-foreground">
-        Project Fibre: Weave — by a weaver, for weavers
-      </footer>
     </div>
   );
 }

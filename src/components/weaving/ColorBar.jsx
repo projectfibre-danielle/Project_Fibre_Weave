@@ -67,15 +67,16 @@ export default function ColorBar({
   );
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-start">
       {label && (
         // A vertical bar's label is sized like a grid label so its first color lines up with the first row
         <span
-          className={`font-body font-semibold uppercase tracking-wider ${
+          className={`flex justify-center whitespace-nowrap font-body font-semibold uppercase tracking-wider ${
             isHorizontal
               ? 'text-[10px] text-muted-foreground mb-0.5'
               : 'text-xs text-primary mb-1'
           }`}
+          style={{ width: (isHorizontal ? colors.length * CELL : CELL) + 2 }}
         >
           {label}
         </span>

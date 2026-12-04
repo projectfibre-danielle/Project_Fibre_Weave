@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import SiteFooter from '@/components/SiteFooter';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
@@ -18,6 +19,7 @@ import Library from '@/pages/Library';
 import WeavingCompanion from '@/pages/WeavingCompanion';
 import WarpingCompanion from '@/pages/WarpingCompanion';
 import YarnStash from '@/pages/YarnStash';
+import PrivacyPolicy from '@/pages/PrivacyPolicy';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -48,6 +50,7 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/editor" element={<DraftEditor />} />
@@ -67,7 +70,12 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router basename={import.meta.env.BASE_URL}>
-          <AuthenticatedApp />
+          <div className="min-h-screen flex flex-col bg-background">
+            <div className="flex-1 flex flex-col">
+              <AuthenticatedApp />
+            </div>
+            <SiteFooter />
+          </div>
         </Router>
         <Toaster />
         <SonnerToaster />

@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { FREE_DRAFT_LIMIT, weavingDraftsApi } from '@/lib/supabaseDb';
+import { MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ export default function Library() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const wifInputRef = useRef(null);
-  const { user, isAuthenticated, isLoadingAuth, authChecked, isPro } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
   const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
   const {
@@ -66,10 +66,10 @@ export default function Library() {
     }
   };
 
-  const atFreeLimit = !isPro && drafts.length >= FREE_DRAFT_LIMIT;
+  const atDraftLimit = drafts.length >= MAX_DRAFTS;
 
   return (
-    <div className="min-h-screen bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background p-3 md:p-6">
       <input
         ref={wifInputRef}
         type="file"
@@ -82,8 +82,7 @@ export default function Library() {
           <div className="min-w-0">
             <h1 className="font-heading text-2xl text-foreground">Your weaving library</h1>
             <p className="text-xs text-muted-foreground tabular-nums">
-              Saved drafts, companions, loom settings, and yarn stash.
-              {!isPro && ` · ${drafts.length} of ${FREE_DRAFT_LIMIT} free drafts used`}
+              Saved drafts, companions, loom settings, and yarn stash · {drafts.length} of {MAX_DRAFTS} drafts saved
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -111,9 +110,9 @@ export default function Library() {
           </div>
         </header>
 
-        {atFreeLimit && (
+        {atDraftLimit && (
           <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-foreground">
-            You have reached the <strong>{FREE_DRAFT_LIMIT}-draft limit</strong> on the free plan. You can still edit existing drafts or export PNG / .wif files, or delete a saved draft to make room for a new one.
+            You have reached the <strong>{MAX_DRAFTS}-draft limit</strong>. You can still edit existing drafts or export PNG / .wif files, or delete a saved draft to make room for a new one.
           </div>
         )}
 

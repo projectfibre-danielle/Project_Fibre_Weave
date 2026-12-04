@@ -39,8 +39,13 @@ export default function DrawdownGrid({ threading, tieUp, treadling, warpColors, 
   );
 
   return (
-    <div className="flex flex-col items-center">
-      <span className="text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider">Drawdown</span>
+    <div className="flex flex-col items-start">
+      <span
+        className="flex justify-center whitespace-nowrap text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider"
+        style={{ width: warpEnds * CELL + 2 }}
+      >
+        Drawdown
+      </span>
       <div
         className="border border-border rounded-md overflow-hidden"
         style={{ display: 'grid', gridTemplateColumns: `repeat(${warpEnds}, ${CELL}px)` }}

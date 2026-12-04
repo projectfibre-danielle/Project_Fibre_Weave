@@ -37,7 +37,7 @@ export default function WarpingCompanion() {
 
   if (isLoading || !session.ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
+      <div className="flex flex-1 items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading your companion...
       </div>
     );
@@ -72,7 +72,7 @@ export default function WarpingCompanion() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background p-3 md:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
         <CompanionHeader kind="warping" draftId={draftId} draftTitle={draft.title} draft={draft} />
 

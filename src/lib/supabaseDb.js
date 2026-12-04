@@ -1,14 +1,15 @@
 import { requireSupabase } from '@/lib/supabaseClient';
 
-export const FREE_DRAFT_LIMIT = 10;
+export const MAX_DRAFTS = 40;
+export const FREE_DRAFT_LIMIT = MAX_DRAFTS;
 
 export class DraftLimitError extends Error {
   constructor(
-    message = `Free accounts can save up to ${FREE_DRAFT_LIMIT} drafts. Delete an existing draft or upgrade to Pro to create more.`
+    message = `You can save up to ${MAX_DRAFTS} drafts. Delete an existing draft to make room for a new one.`
   ) {
     super(message);
     this.name = 'DraftLimitError';
-    this.code = 'FREE_DRAFT_LIMIT';
+    this.code = 'DRAFT_LIMIT_REACHED';
   }
 }
 
@@ -120,19 +121,13 @@ export const weavingDraftsApi = {
     return count ?? 0;
   },
 
-  async create(payload, { isPro = false } = {}) {
+  async create(payload) {
     const sb = requireSupabase();
     const userId = await currentUserId();
 
-    if (isPro !== true) {
-      const profile = await fetchUserProfile(userId);
-      const userIsPro = profile?.is_pro === true;
-      if (!userIsPro) {
-        const existingCount = await this.count();
-        if (existingCount >= FREE_DRAFT_LIMIT) {
-          throw new DraftLimitError();
-        }
-      }
+    const existingCount = await this.count();
+    if (existingCount >= MAX_DRAFTS) {
+      throw new DraftLimitError();
     }
 
     const { data, error } = await sb
@@ -147,7 +142,7 @@ export const weavingDraftsApi = {
     if (error) {
       if (
         error.code === 'P0001' ||
-        /10\s*saved?\s*drafts|free\s*(plan|limit)/i.test(error.message || '')
+        /(?:10|40)\s*saved?\s*drafts|free\s*(plan|limit)|draft\s*limit/i.test(error.message || '')
       ) {
         throw new DraftLimitError();
       }

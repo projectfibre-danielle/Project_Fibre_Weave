@@ -818,7 +818,7 @@ export async function exportDraftPng({
   ctx.font = `500 11px ${fontStack}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText('Project Fibre: Weave — by a weaver, for weavers', totalW / 2, footerY);
+  ctx.fillText(`Project Fibre: Weave · © ${new Date().getFullYear()} Project Fibre. All rights reserved.`, totalW / 2, footerY);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

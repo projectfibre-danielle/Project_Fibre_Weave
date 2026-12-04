@@ -96,7 +96,7 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="flex-1 flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
         <CardHeader className="text-center space-y-1.5">
           <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
