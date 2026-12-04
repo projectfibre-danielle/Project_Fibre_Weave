@@ -17,8 +17,10 @@ import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat } from 'lucide-react';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat, RotateCw } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
+import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
 import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
@@ -136,6 +138,7 @@ export default function DraftEditor() {
   const [draftId, setDraftId] = useState(null);
   const [newDraftOpen, setNewDraftOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [turnDraftOpen, setTurnDraftOpen] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
   const draftRef = useRef(null);
   const queryClient = useQueryClient();
@@ -733,6 +736,21 @@ export default function DraftEditor() {
     pushState({ ...draft, [key]: (draft[key] || []).filter((_, i) => i !== index) });
   };
 
+  const turnedPreview = previewTurnedDimensions(draft);
+
+  const handleConfirmTurnDraft = () => {
+    const turned = turnDraftState(draft, { countermarch });
+    cp.cancel();
+    setTurnDraftOpen(false);
+    pushState(turned);
+    syncActiveColors(turned);
+    if (turnedPreview.exceedsMaxShafts) {
+      toast.warning('Turned draft exceeded 16 shafts and was capped at 16 shafts.');
+    } else {
+      toast.success(`Draft turned (${turned.shafts} shafts · ${turned.treadles} treadles)`);
+    }
+  };
+
   const handleSelectPalette = (colors, name, id = null) => {
     if (!colors?.length) return;
     setActiveWarpColor(colors[0]);
@@ -959,6 +977,49 @@ export default function DraftEditor() {
         onApply={handleApplyRepeat}
       />
 
+      <Dialog open={turnDraftOpen} onOpenChange={setTurnDraftOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-foreground">Turn Draft?</DialogTitle>
+            <DialogDescription className="font-body text-sm text-muted-foreground pt-1">
+              Turning a draft mirrors it and rotates it counterclockwise three times so the warp and weft swap places.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-xl border border-primary/30 bg-primary/10 p-3.5 space-y-2 text-xs font-body text-foreground">
+            <p className="font-semibold">
+              Warning: Turning a draft can change the number of shafts and treadles used.
+            </p>
+            <p className="text-muted-foreground tabular-nums">
+              Current: {draft.shafts} shafts · {draft.treadles} treadles · {draft.warpEnds} × {draft.weftPicks}
+              <br />
+              Result: {turnedPreview.shafts} shafts · {turnedPreview.treadles} treadles · {turnedPreview.warpEnds} × {turnedPreview.weftPicks}
+            </p>
+            {turnedPreview.exceedsMaxShafts && (
+              <p className="font-semibold text-destructive">
+                This multi-treadle draft needs more than 16 shafts when turned and will be capped at 16 shafts.
+              </p>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTurnDraftOpen(false)}
+              className="rounded-full"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmTurnDraft}
+              className="rounded-full gap-1.5"
+            >
+              <RotateCw className="w-3.5 h-3.5" /> Proceed
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <div className="max-w-7xl mx-auto space-y-4">
         {/* Toolbar */}
         <DraftToolbar
@@ -1161,6 +1222,15 @@ export default function DraftEditor() {
             onStraightTreadling={applyTreadlingStraight}
             onPointTreadling={applyTreadlingPoint}
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setTurnDraftOpen(true)}
+            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap"
+          >
+            <RotateCw className="w-3.5 h-3.5" /> Turn Draft
+          </Button>
           <div className="h-5 w-px bg-border" />
           <PaletteManager
             currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}

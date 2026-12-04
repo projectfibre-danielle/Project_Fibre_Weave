@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import { completedProjectsApi, weavingDraftsApi } from '@/lib/supabaseDb';
+import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, RotateCcw, Sparkles } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
 import DraftMissing from '@/components/companion/DraftMissing';
 import PickPanel from '@/components/companion/PickPanel';
@@ -22,6 +23,7 @@ export default function WeavingCompanion() {
   const { draftId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [completing, setCompleting] = useState(false);
 
   const { data: draft, isLoading, isError } = useQuery({
@@ -92,24 +94,43 @@ export default function WeavingCompanion() {
         // Confetti is decorative; ignore canvas errors
       }
 
-      let record = await completedProjectsApi.getByDraftId(draft.id);
-      if (!record) {
-        record = await completedProjectsApi.create({
-          draft_id: draft.id,
-          draft_title: draft.title || 'Untitled Draft',
-          units: draft.units || 'in',
-          weaving_width: draft.planned_width || null,
-          planned_length: draft.planned_length || null,
-          fringe: draft.fringe || null,
-          ppi: draft.ppi || null,
-          epi: draft.epi || null,
-          reed_dpi: draft.reed_dpi || null,
-          reed_length: draft.reed_length || null,
-          total_picks: plannedTotalPicks || null,
-          yarn_details: draft.yarn_details || [],
-          draft_snapshot: draft,
-          yarn_deducted: false,
-          notes: '',
+      const basePayload = {
+        draft_title: draft.title || 'Untitled Draft',
+        units: draft.units || 'in',
+        weaving_width: draft.planned_width || null,
+        planned_length: draft.planned_length || null,
+        fringe: draft.fringe || null,
+        ppi: draft.ppi || null,
+        epi: draft.epi || null,
+        reed_dpi: draft.reed_dpi || null,
+        reed_length: draft.reed_length || null,
+        total_picks: plannedTotalPicks || null,
+        yarn_details: draft.yarn_details || [],
+        draft_snapshot: draft,
+      };
+
+      const saveCompleted = async () => {
+        const existing = await completedProjectsApi.getByDraftId(draft.id);
+        if (!existing) {
+          return completedProjectsApi.create({
+            ...basePayload,
+            draft_id: draft.id,
+            yarn_deducted: false,
+            notes: '',
+          });
+        }
+        return completedProjectsApi.update(existing.id, basePayload);
+      };
+
+      const [record] = await Promise.all([
+        saveCompleted(),
+        new Promise((resolve) => setTimeout(resolve, 1100)),
+      ]);
+
+      if (user?.id) {
+        queryClient.setQueryData(['completed-projects', user.id], (prev) => {
+          const list = Array.isArray(prev) ? prev : [];
+          return [record, ...list.filter((item) => item.id !== record.id)];
         });
       }
       queryClient.invalidateQueries({ queryKey: ['completed-projects'] });
@@ -125,6 +146,31 @@ export default function WeavingCompanion() {
       setCompleting(false);
     }
   };
+
+  if (completing) {
+    return (
+      <div className="flex flex-1 items-center justify-center bg-background p-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-primary/30 bg-card p-8 text-center shadow-sm"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+            <Sparkles className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-heading text-2xl text-foreground">
+              Congratulations weaver; project complete
+            </h1>
+            <p className="font-body text-xs text-muted-foreground">
+              Saving your completed project note card...
+            </p>
+          </div>
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 bg-background p-3 md:p-6">

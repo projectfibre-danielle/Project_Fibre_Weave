@@ -371,8 +371,19 @@ export default function CompletedProject() {
 
   if (loadingProject && !project) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading completed project...
+      <div className="flex flex-1 items-center justify-center bg-background p-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-center gap-3 text-center"
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <p className="font-heading text-lg text-foreground">
+            {location.state?.justCompleted
+              ? 'Congratulations weaver; project complete'
+              : 'Loading completed project...'}
+          </p>
+        </div>
       </div>
     );
   }
