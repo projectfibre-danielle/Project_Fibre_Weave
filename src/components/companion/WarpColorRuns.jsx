@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, SkipForward } from 'lucide-react';
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { colorRuns, detectRepeat, swatch, yarnNameFor } from '@/lib/companionPlans';
 
 function storageKeyFor(draftId) {
-  return draftId ? `pfw_warp_color_step_${draftId}` : '';
+  return draftId ? `pfw_warp_repeat_step_${draftId}` : '';
 }
 
 function formatFractionRepeat(fraction) {
@@ -22,13 +22,12 @@ export default function WarpColorRuns({
   threadingBrackets = [],
 }) {
   const baseCount = colors.length;
-  const { passes, sections, totalWarpEnds } = useMemo(() => {
+  const { passes, totalWarpEnds } = useMemo(() => {
     if (!baseCount) {
-      return { passes: [], sections: [], totalWarpEnds: 0 };
+      return { passes: [], totalWarpEnds: 0 };
     }
 
     const nextPasses = [];
-    const nextSections = [];
     let globalCursor = 1;
 
     const appendPass = ({ id, kind, title, subtitle, passColors, startOffset = 0 }) => {
@@ -44,12 +43,7 @@ export default function WarpColorRuns({
         localCursor += run.count;
         globalCursor += run.count;
 
-        const sectionIndex = nextSections.length;
-        const entry = {
-          sectionIndex,
-          passIndex: nextPasses.length,
-          passTitle: title,
-          passKind: kind,
+        return {
           color: run.color,
           count: run.count,
           startPos,
@@ -57,8 +51,6 @@ export default function WarpColorRuns({
           globalStart,
           globalEnd,
         };
-        nextSections.push(entry);
-        return entry;
       });
 
       nextPasses.push({
@@ -105,7 +97,6 @@ export default function WarpColorRuns({
         });
       }
     } else if (Array.isArray(threadingBrackets) && threadingBrackets.length > 0) {
-      // Expand sub-range manual brackets in end order when no global repeatPlan is set.
       const sorted = [...threadingBrackets]
         .filter((b) => (b.end ?? -1) >= (b.start ?? 0) && (b.start ?? 0) < baseCount)
         .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || (b.end ?? 0) - (a.end ?? 0));
@@ -166,13 +157,12 @@ export default function WarpColorRuns({
 
     return {
       passes: nextPasses,
-      sections: nextSections,
       totalWarpEnds: globalCursor - 1,
     };
   }, [colors, baseCount, repeatPlan, threadingBrackets]);
 
   const storageKey = storageKeyFor(draftId);
-  const [stepIndex, setStepIndex] = useState(() => {
+  const [repeatStep, setRepeatStep] = useState(() => {
     if (!storageKey || typeof window === 'undefined') return 0;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
@@ -186,22 +176,22 @@ export default function WarpColorRuns({
     if (!storageKey || typeof window === 'undefined') return;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
-      setStepIndex(Number.isFinite(saved) && saved >= 0 ? saved : 0);
+      setRepeatStep(Number.isFinite(saved) && saved >= 0 ? saved : 0);
     } catch {
-      setStepIndex(0);
+      setRepeatStep(0);
     }
   }, [storageKey]);
 
-  const safeStep = sections.length ? Math.min(Math.max(0, stepIndex), sections.length) : 0;
+  const safeRepeatStep = passes.length ? Math.min(Math.max(0, repeatStep), passes.length) : 0;
 
   useEffect(() => {
     if (!storageKey || typeof window === 'undefined') return;
     try {
-      window.localStorage.setItem(storageKey, String(safeStep));
+      window.localStorage.setItem(storageKey, String(safeRepeatStep));
     } catch {
       // Ignore storage quota errors
     }
-  }, [storageKey, safeStep]);
+  }, [storageKey, safeRepeatStep]);
 
   if (!colors.length) {
     return (
@@ -215,18 +205,12 @@ export default function WarpColorRuns({
   }
 
   const repeat = detectRepeat(colors);
-  const isComplete = sections.length > 0 && safeStep >= sections.length;
-  const activeSection = !isComplete ? sections[safeStep] : null;
-  const activePass = activeSection ? passes[activeSection.passIndex] : null;
-  const nextPassStart =
-    activeSection && activeSection.passIndex + 1 < passes.length
-      ? passes[activeSection.passIndex + 1].runs[0]?.sectionIndex
-      : null;
-
-  const woundEnds = sections
-    .slice(0, safeStep)
-    .reduce((sum, item) => sum + item.count, 0);
-  const progressPct = sections.length ? Math.round((safeStep / sections.length) * 100) : 0;
+  const isComplete = passes.length > 0 && safeRepeatStep >= passes.length;
+  const activePass = !isComplete ? passes[safeRepeatStep] : null;
+  const woundEnds = passes
+    .slice(0, safeRepeatStep)
+    .reduce((sum, pass) => sum + pass.threadColors.length, 0);
+  const progressPct = passes.length ? Math.round((safeRepeatStep / passes.length) * 100) : 0;
   const showRepeatCount = passes.length > 1;
   const repeatSummaryLabel = repeatPlan?.label || (threadingRepeats ? `${String(threadingRepeats).replace(/x$/i, '')}x` : '');
 
@@ -238,7 +222,7 @@ export default function WarpColorRuns({
         <div>
           <h2 className="font-heading text-lg font-bold text-foreground">Warp color order</h2>
           <p className="text-xs text-muted-foreground">
-            Wind each color section in order from End 1 onward, stepping through every threading repeat.
+            Shows all warp colors in the current threading repeat set. Click Next after finishing each repeat.
           </p>
         </div>
 
@@ -260,18 +244,18 @@ export default function WarpColorRuns({
         </div>
       </div>
 
-      {/* Active warp color order step & Next control */}
-      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-3">
+      {/* Active Threading Repeat Set Box: shows ALL warp colors in this repeat + Next button */}
+      <div className="rounded-xl border border-primary/35 bg-primary/5 p-3.5 space-y-3">
         {isComplete ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
               <div>
-                <p className="font-heading text-base text-foreground">
-                  Warp color order complete
+                <p className="font-heading text-base font-semibold text-foreground">
+                  All warp color repeats complete
                 </p>
                 <p className="font-body text-xs text-muted-foreground tabular-nums">
-                  All {sections.length} sections ({totalWarpEnds} warp ends) completed.
+                  Completed all {passes.length} {passes.length === 1 ? 'repeat' : 'repeats'} ({totalWarpEnds} warp ends total).
                 </p>
               </div>
             </div>
@@ -281,7 +265,7 @@ export default function WarpColorRuns({
                 variant="outline"
                 size="sm"
                 className="rounded-full gap-1.5"
-                onClick={() => setStepIndex(Math.max(0, sections.length - 1))}
+                onClick={() => setRepeatStep(Math.max(0, passes.length - 1))}
               >
                 <ChevronLeft className="h-3.5 w-3.5" /> Previous
               </Button>
@@ -290,40 +274,27 @@ export default function WarpColorRuns({
                 variant="outline"
                 size="sm"
                 className="rounded-full gap-1.5"
-                onClick={() => setStepIndex(0)}
+                onClick={() => setRepeatStep(0)}
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Start over
               </Button>
             </div>
           </div>
-        ) : activeSection ? (
+        ) : activePass ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-primary tabular-nums">
-                  Section {safeStep + 1} of {sections.length} · {activeSection.passTitle}
+                  Step {safeRepeatStep + 1} of {passes.length}
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-                  <span
-                    className="h-6 w-6 shrink-0 rounded-md border border-border"
-                    style={{ background: activeSection.color }}
-                  />
-                  <span className="font-heading text-lg text-foreground">
-                    {labelForColor(activeSection.color)}
-                  </span>
-                  <span className="rounded-full bg-primary/15 px-2.5 py-0.5 font-body text-xs font-semibold text-primary tabular-nums">
-                    × {activeSection.count} {activeSection.count === 1 ? 'end' : 'ends'}
-                  </span>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <h3 className="font-heading text-lg font-bold text-foreground">
+                    {activePass.title}
+                  </h3>
                   <span className="font-body text-xs text-muted-foreground tabular-nums">
-                    {activeSection.startPos === activeSection.endPos
-                      ? `End ${activeSection.startPos}`
-                      : `Ends ${activeSection.startPos}–${activeSection.endPos}`}
+                    {activePass.subtitle} ({activePass.threadColors.length} ends)
                     {showRepeatCount
-                      ? ` (Warp #${activeSection.globalStart}${
-                          activeSection.globalEnd !== activeSection.globalStart
-                            ? `–${activeSection.globalEnd}`
-                            : ''
-                        })`
+                      ? ` · Warp #${activePass.passStartGlobal}–${activePass.passEndGlobal}`
                       : ''}
                   </span>
                 </div>
@@ -335,8 +306,8 @@ export default function WarpColorRuns({
                   variant="outline"
                   size="sm"
                   className="rounded-full gap-1"
-                  disabled={safeStep === 0}
-                  onClick={() => setStepIndex(Math.max(0, safeStep - 1))}
+                  disabled={safeRepeatStep === 0}
+                  onClick={() => setRepeatStep(Math.max(0, safeRepeatStep - 1))}
                 >
                   <ChevronLeft className="h-3.5 w-3.5" /> Previous
                 </Button>
@@ -344,30 +315,18 @@ export default function WarpColorRuns({
                   type="button"
                   size="sm"
                   className="rounded-full gap-1 font-semibold"
-                  onClick={() => setStepIndex(safeStep + 1)}
+                  onClick={() => setRepeatStep(safeRepeatStep + 1)}
                 >
-                  {safeStep < sections.length - 1 ? 'Next' : 'Finish'}
+                  {safeRepeatStep < passes.length - 1 ? 'Next repeat' : 'Finish'}
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
-                {nextPassStart !== null && nextPassStart > safeStep + 1 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10"
-                    onClick={() => setStepIndex(nextPassStart)}
-                    title="Jump to the next threading repeat"
-                  >
-                    <SkipForward className="h-3.5 w-3.5" /> Next repeat
-                  </Button>
-                )}
-                {safeStep > 0 && (
+                {safeRepeatStep > 0 && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     className="rounded-full gap-1 text-muted-foreground"
-                    onClick={() => setStepIndex(0)}
+                    onClick={() => setRepeatStep(0)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Start over
                   </Button>
@@ -375,36 +334,66 @@ export default function WarpColorRuns({
               </div>
             </div>
 
-            {activePass && (
-              <div className="space-y-1">
-                <p className="font-body text-[11px] text-muted-foreground">
-                  Exact threads in order ({activePass.title} · {activePass.subtitle}):
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {activePass.threadColors.map((threadColor, idx) => {
-                    const localEnd = (activePass.startOffset || 0) + idx + 1;
-                    const inActiveSection =
-                      localEnd >= activeSection.startPos && localEnd <= activeSection.endPos;
-                    return (
-                      <div
-                        key={idx}
-                        title={`End ${localEnd} (Warp #${activePass.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
-                        className={`flex h-6 min-w-[22px] items-center justify-center rounded border px-1 text-[10px] font-body font-semibold tabular-nums transition-all ${
-                          inActiveSection
-                            ? 'ring-2 ring-primary ring-offset-1 ring-offset-card border-primary'
-                            : 'border-border opacity-75'
-                        }`}
-                        style={{ background: threadColor }}
-                      >
-                        <span className="rounded bg-white/85 px-1 text-[9px] leading-tight text-[#1a1a1a]">
-                          {localEnd}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+            {/* Every warp end in this threading repeat set in exact order */}
+            <div className="space-y-1.5">
+              <p className="font-body text-[11px] font-medium text-muted-foreground">
+                Exact threads in order ({activePass.subtitle}):
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {activePass.threadColors.map((threadColor, idx) => {
+                  const localEnd = (activePass.startOffset || 0) + idx + 1;
+                  return (
+                    <div
+                      key={idx}
+                      title={`End ${localEnd} (Warp #${activePass.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
+                      className="flex h-6 min-w-[22px] items-center justify-center rounded border border-border px-1 text-[10px] font-body font-semibold tabular-nums"
+                      style={{ background: threadColor }}
+                    >
+                      <span className="rounded bg-white/85 px-1 text-[9px] leading-tight text-[#1a1a1a]">
+                        {localEnd}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
+
+            {/* All color groups within this threading repeat set in exact order */}
+            <div className="space-y-1.5">
+              <p className="font-body text-[11px] font-medium text-muted-foreground">
+                Warp color groups in this repeat:
+              </p>
+              <ol className="space-y-1.5">
+                {activePass.runs.map((run, runIdx) => (
+                  <li
+                    key={`${activePass.id}-${runIdx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-body text-foreground"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="w-4 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                        {runIdx + 1}.
+                      </span>
+                      <span
+                        className="h-4 w-4 shrink-0 rounded border border-border"
+                        style={{ background: run.color }}
+                      />
+                      <span className="font-semibold">{labelForColor(run.color)}</span>
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
+                        × {run.count} {run.count === 1 ? 'end' : 'ends'}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {run.startPos === run.endPos ? `End ${run.startPos}` : `Ends ${run.startPos}–${run.endPos}`}
+                      {showRepeatCount
+                        ? ` · Warp #${run.globalStart}${
+                            run.globalEnd !== run.globalStart ? `–${run.globalEnd}` : ''
+                          }`
+                        : ''}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </>
         ) : null}
 
@@ -416,115 +405,100 @@ export default function WarpColorRuns({
             />
           </div>
           <p className="text-[11px] text-muted-foreground tabular-nums">
-            {safeStep} of {sections.length} color sections complete · {woundEnds} of {totalWarpEnds} warp ends wound
+            {safeRepeatStep} of {passes.length} {passes.length === 1 ? 'repeat' : 'repeats'} complete · {woundEnds} of {totalWarpEnds} warp ends wound
           </p>
         </div>
       </div>
 
-      {/* Full repeat-by-repeat color order list in exact winding order */}
-      <div className="space-y-3">
-        {passes.map((pass) => {
-          const passDone = pass.runs.every((r) => r.sectionIndex < safeStep);
-          const passActive = activeSection?.passIndex === pass.passIndex;
+      {/* Full expanded overview of every repeat pass in order */}
+      {passes.length > 1 && (
+        <div className="space-y-2.5">
+          <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            All threading repeats in order ({passes.length} passes)
+          </p>
+          <div className="space-y-2.5">
+            {passes.map((pass) => {
+              const passDone = pass.passIndex < safeRepeatStep;
+              const passActive = !isComplete && pass.passIndex === safeRepeatStep;
 
-          return (
-            <div
-              key={pass.id}
-              className={`rounded-xl border p-3.5 space-y-2.5 transition-colors ${
-                passActive
-                  ? 'border-primary/50 bg-primary/5'
-                  : passDone
-                    ? 'border-border bg-muted/20 opacity-85'
-                    : 'border-border bg-muted/15'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-heading text-sm font-semibold text-foreground">{pass.title}</span>
-                  <span className="font-body text-[11px] text-muted-foreground tabular-nums">
-                    {pass.subtitle}
-                    {showRepeatCount
-                      ? ` · Warp #${pass.passStartGlobal}–${pass.passEndGlobal}`
-                      : ''}
-                  </span>
-                </div>
-                {passDone ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 font-body text-[10px] font-semibold text-primary">
-                    <Check className="h-3 w-3" /> Complete
-                  </span>
-                ) : passActive ? (
-                  <span className="rounded-full bg-primary px-2 py-0.5 font-body text-[10px] font-semibold text-primary-foreground">
-                    Current
-                  </span>
-                ) : null}
-              </div>
-
-              {/* Exact thread-by-thread order strip for this repeat */}
-              <div className="flex flex-wrap gap-1">
-                {pass.threadColors.map((threadColor, idx) => {
-                  const localEnd = (pass.startOffset || 0) + idx + 1;
-                  return (
-                    <span
-                      key={idx}
-                      title={`End ${localEnd} (Warp #${pass.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
-                      className="flex h-4 min-w-[16px] items-center justify-center rounded-[3px] border border-border/80 px-0.5 text-[8px] font-body font-semibold tabular-nums"
-                      style={{ background: threadColor }}
-                    >
-                      <span className="rounded-[2px] bg-white/80 px-0.5 leading-none text-[#1a1a1a]">
-                        {localEnd}
+              return (
+                <div
+                  key={pass.id}
+                  onClick={() => setRepeatStep(pass.passIndex)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setRepeatStep(pass.passIndex);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-xl border p-3.5 space-y-2 transition-colors ${
+                    passActive
+                      ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                      : passDone
+                        ? 'border-border bg-muted/20 opacity-85 hover:border-primary/30'
+                        : 'border-border bg-card hover:border-primary/40'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-heading text-sm font-semibold text-foreground">{pass.title}</span>
+                      <span className="font-body text-[11px] text-muted-foreground tabular-nums">
+                        {pass.subtitle} · Warp #{pass.passStartGlobal}–{pass.passEndGlobal}
                       </span>
-                    </span>
-                  );
-                })}
-              </div>
+                    </div>
+                    {passDone ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 font-body text-[10px] font-semibold text-primary">
+                        <Check className="h-3 w-3" /> Complete
+                      </span>
+                    ) : passActive ? (
+                      <span className="rounded-full bg-primary px-2 py-0.5 font-body text-[10px] font-semibold text-primary-foreground">
+                        Current
+                      </span>
+                    ) : null}
+                  </div>
 
-              {/* Exact ordered thread groups within this repeat */}
-              <ol className="space-y-1">
-                {pass.runs.map((run, runIdx) => {
-                  const done = run.sectionIndex < safeStep;
-                  const current = run.sectionIndex === safeStep;
-                  return (
-                    <li key={run.sectionIndex}>
-                      <button
-                        type="button"
-                        onClick={() => setStepIndex(run.sectionIndex)}
-                        className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-body transition-colors ${
-                          current
-                            ? 'border-primary bg-primary text-primary-foreground font-semibold'
-                            : done
-                              ? 'border-primary/30 bg-primary/10 text-foreground'
-                              : 'border-border bg-card text-foreground hover:border-primary/40'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="w-4 text-[11px] tabular-nums opacity-75">{runIdx + 1}.</span>
-                          {done && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                          <span
-                            className="h-4 w-4 shrink-0 rounded border border-border"
-                            style={{ background: run.color }}
-                          />
-                          <span className="font-semibold">{labelForColor(run.color)}</span>
-                          <span className="tabular-nums opacity-90">
-                            × {run.count} {run.count === 1 ? 'end' : 'ends'}
+                  <div className="flex flex-wrap gap-1">
+                    {pass.threadColors.map((threadColor, idx) => {
+                      const localEnd = (pass.startOffset || 0) + idx + 1;
+                      return (
+                        <span
+                          key={idx}
+                          title={`End ${localEnd} (Warp #${pass.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
+                          className="flex h-4 min-w-[16px] items-center justify-center rounded-[3px] border border-border/80 px-0.5 text-[8px] font-body font-semibold tabular-nums"
+                          style={{ background: threadColor }}
+                        >
+                          <span className="rounded-[2px] bg-white/80 px-0.5 leading-none text-[#1a1a1a]">
+                            {localEnd}
                           </span>
                         </span>
-                        <span className="text-[11px] tabular-nums opacity-80">
-                          {run.startPos === run.endPos ? `End ${run.startPos}` : `Ends ${run.startPos}–${run.endPos}`}
-                          {showRepeatCount
-                            ? ` · Warp #${run.globalStart}${
-                                run.globalEnd !== run.globalStart ? `–${run.globalEnd}` : ''
-                              }`
-                            : ''}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          );
-        })}
-      </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-body">
+                    {pass.runs.map((run, runIdx) => (
+                      <span
+                        key={runIdx}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2 py-0.5 text-foreground"
+                      >
+                        <span className="opacity-70 tabular-nums">{runIdx + 1}.</span>
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-sm border border-border"
+                          style={{ background: run.color }}
+                        />
+                        <span className="font-medium">{labelForColor(run.color)}</span>
+                        <span className="tabular-nums text-muted-foreground">× {run.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
