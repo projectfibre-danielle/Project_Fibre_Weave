@@ -243,7 +243,12 @@ export default function WeavingCompanion() {
           )}
         </div>
 
-        <PickSequence picks={picks} current={current} onJump={(index) => session.moveTo(index)} />
+        <PickSequence
+          picks={picks}
+          current={current}
+          brackets={draft.treadling_brackets || []}
+          onJump={(index) => session.moveTo(index)}
+        />
 
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3">
@@ -254,9 +259,14 @@ export default function WeavingCompanion() {
         </section>
 
         <WeftColorRuns
+          draftId={draftId}
           colors={weftColors}
+          picks={picks}
+          currentPick={current}
+          onJumpPick={(index) => session.moveTo(index)}
           yarnDetails={draft.yarn_details || []}
           brackets={draft.treadling_brackets || []}
+          treadlingPlan={plan}
           repeats={repeats}
           repeatsLabel={repeatsLabel}
           totalPicks={plannedTotalPicks}

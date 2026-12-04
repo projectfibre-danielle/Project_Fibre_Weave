@@ -240,9 +240,10 @@ export default function CompletedProject() {
     let objectUrl = '';
     setRenderingPng(true);
 
-    const threadingBrackets = threading?.brackets?.length
-      ? threading.brackets
-      : (draft.threading_brackets || []);
+    const threadingBrackets = [
+      ...(threading?.brackets || []),
+      ...(draft.threading_brackets || []),
+    ];
 
     exportDraftPng({
       draft: {

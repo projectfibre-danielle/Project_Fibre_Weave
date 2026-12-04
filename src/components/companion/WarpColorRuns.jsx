@@ -1,16 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Layers, RotateCcw } from 'lucide-react';
 import { colorRuns, detectRepeat, swatch, yarnNameFor } from '@/lib/companionPlans';
+import { expandBracketedSequence } from '@/lib/threadingRepeats';
 
 function storageKeyFor(draftId) {
   return draftId ? `pfw_warp_repeat_step_${draftId}` : '';
-}
-
-function formatFractionRepeat(fraction) {
-  const rounded = Math.round(fraction * 100) / 100;
-  if (rounded <= 0) return '';
-  return `${String(rounded).replace(/^0\./, '.')}x`;
 }
 
 export default function WarpColorRuns({
@@ -22,142 +17,44 @@ export default function WarpColorRuns({
   threadingBrackets = [],
 }) {
   const baseCount = colors.length;
-  const { sets, totalWarpEnds } = useMemo(() => {
-    if (!baseCount) {
-      return { sets: [], totalWarpEnds: 0 };
-    }
+  const { sets, totalItems: totalWarpEnds, hasNestedBrackets } = useMemo(() => {
+    const expanded = expandBracketedSequence({
+      length: baseCount,
+      colors,
+      brackets: threadingBrackets,
+      repeatPlan,
+      unit: 'end',
+      direction: 'rtl-btt',
+    });
 
-    const nextSets = [];
-    let globalCursor = 1;
-
-    const appendSet = ({ id, kind, title, subtitle, passColors, startOffset = 0 }) => {
-      if (!passColors.length) return;
-      const rawRuns = colorRuns(passColors);
-      let localCursor = startOffset + 1;
-      const passStartGlobal = globalCursor;
-      const enrichedRuns = rawRuns.map((run) => {
-        const startPos = localCursor;
-        const endPos = localCursor + run.count - 1;
-        const globalStart = globalCursor;
-        const globalEnd = globalCursor + run.count - 1;
-        localCursor += run.count;
-        globalCursor += run.count;
-
+    const enrichedSets = expanded.sets.map((s) => {
+      const rawRuns = colorRuns(s.threadColors);
+      let localPos = 0;
+      let globalPos = s.passStartGlobal;
+      const runs = rawRuns.map((run) => {
+        const sliceIndices = s.indices.slice(localPos, localPos + run.count);
+        const startEndNum = (sliceIndices[0] ?? 0) + 1;
+        const endEndNum = (sliceIndices[sliceIndices.length - 1] ?? 0) + 1;
+        const globalStart = globalPos;
+        const globalEnd = globalPos + run.count - 1;
+        localPos += run.count;
+        globalPos += run.count;
         return {
           color: run.color,
           count: run.count,
-          startPos,
-          endPos,
+          startPos: startEndNum,
+          endPos: endEndNum,
           globalStart,
           globalEnd,
         };
       });
-
-      nextSets.push({
-        id,
-        setIndex: nextSets.length,
-        kind,
-        title,
-        subtitle,
-        startOffset,
-        threadColors: passColors,
-        passStartGlobal,
-        passEndGlobal: globalCursor - 1,
-        runs: enrichedRuns,
-      });
-    };
-
-    if (repeatPlan) {
-      const fullSets = Math.max(0, repeatPlan.whole || 0);
-      const partialEnds = Math.max(0, Math.min(baseCount, repeatPlan.partialEnds || 0));
-      const effectiveFull = fullSets === 0 && partialEnds === 0 ? 1 : fullSets;
-
-      for (let i = 0; i < effectiveFull; i++) {
-        appendSet({
-          id: `full-${i}`,
-          kind: 'full',
-          title:
-            effectiveFull > 1 || partialEnds > 0
-              ? `Full repeat ${i + 1} of ${effectiveFull}`
-              : 'Full warp color order',
-          subtitle: `Ends 1–${baseCount}`,
-          passColors: colors,
-        });
-      }
-
-      if (partialEnds > 0) {
-        const frac = repeatPlan?.total ? repeatPlan.total - effectiveFull : partialEnds / baseCount;
-        const fracLabel = formatFractionRepeat(frac) || `${partialEnds}/${baseCount}`;
-        appendSet({
-          id: 'partial',
-          kind: 'partial',
-          title: `Partial repeat (${fracLabel})`,
-          subtitle: `Ends 1–${partialEnds}`,
-          passColors: colors.slice(0, partialEnds),
-        });
-      }
-    } else if (Array.isArray(threadingBrackets) && threadingBrackets.length > 0) {
-      const sorted = [...threadingBrackets]
-        .filter((b) => (b.end ?? -1) >= (b.start ?? 0) && (b.start ?? 0) < baseCount)
-        .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || (b.end ?? 0) - (a.end ?? 0));
-
-      let cursor = 0;
-      sorted.forEach((b, bIdx) => {
-        const bStart = Math.max(0, b.start ?? 0);
-        const bEnd = Math.min(baseCount - 1, b.end ?? baseCount - 1);
-        if (bEnd < cursor) return;
-        const effectiveStart = Math.max(cursor, bStart);
-        if (effectiveStart > cursor) {
-          appendSet({
-            id: `gap-${bIdx}`,
-            kind: 'section',
-            title: `Ends ${cursor + 1}–${effectiveStart}`,
-            subtitle: `Ends ${cursor + 1}–${effectiveStart}`,
-            startOffset: cursor,
-            passColors: colors.slice(cursor, effectiveStart),
-          });
-        }
-        const repeatCount = Math.max(1, Math.round(Number(b.count) || 1));
-        const slice = colors.slice(effectiveStart, bEnd + 1);
-        for (let r = 0; r < repeatCount; r++) {
-          appendSet({
-            id: `bracket-${bIdx}-${r}`,
-            kind: repeatCount > 1 ? 'full' : 'section',
-            title:
-              repeatCount > 1
-                ? `Repeat ${r + 1} of ${repeatCount} (Ends ${effectiveStart + 1}–${bEnd + 1})`
-                : `Ends ${effectiveStart + 1}–${bEnd + 1}`,
-            subtitle: `Ends ${effectiveStart + 1}–${bEnd + 1}`,
-            startOffset: effectiveStart,
-            passColors: slice,
-          });
-        }
-        cursor = bEnd + 1;
-      });
-
-      if (cursor < baseCount) {
-        appendSet({
-          id: 'tail',
-          kind: 'section',
-          title: `Ends ${cursor + 1}–${baseCount}`,
-          subtitle: `Ends ${cursor + 1}–${baseCount}`,
-          startOffset: cursor,
-          passColors: colors.slice(cursor),
-        });
-      }
-    } else {
-      appendSet({
-        id: 'full-0',
-        kind: 'full',
-        title: 'Full warp color order',
-        subtitle: `Ends 1–${baseCount}`,
-        passColors: colors,
-      });
-    }
+      return { ...s, runs };
+    });
 
     return {
-      sets: nextSets,
-      totalWarpEnds: globalCursor - 1,
+      sets: enrichedSets,
+      totalItems: expanded.totalItems,
+      hasNestedBrackets: expanded.hasNestedBrackets,
     };
   }, [colors, baseCount, repeatPlan, threadingBrackets]);
 
@@ -222,17 +119,30 @@ export default function WarpColorRuns({
 
   const labelForColor = (color) => yarnNameFor(yarnDetails, color) || swatch(color);
 
+  // Threading / warping strips read right-to-left from End 1 on the right.
+  const rtlEntries = (setItem) =>
+    setItem.indices
+      .map((endIdx, idx) => ({
+        endNumber: endIdx + 1,
+        color: setItem.threadColors[idx],
+        globalNumber: setItem.passStartGlobal + idx,
+      }))
+      .reverse();
+
   return (
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-heading text-lg font-bold text-foreground">Warp color order</h2>
           <p className="text-xs text-muted-foreground">
-            Warping board guide: wind each color-repeat set in order, then click Next set when moving to the next repeat.
+            Warping board guide: wind each repeat set from End 1 onward (right to left, bottom to top across nested repeats), then click Next set.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary">
+            Right → Left · Bottom → Top
+          </span>
           {repeatSummaryLabel ? (
             <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
               {repeatSummaryLabel} threading repeats · {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
@@ -240,6 +150,11 @@ export default function WarpColorRuns({
           ) : (
             <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
               {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
+            </span>
+          )}
+          {hasNestedBrackets && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
+              <Layers className="h-3 w-3" /> Nested repeats
             </span>
           )}
           {repeat.count > 1 && (
@@ -286,7 +201,7 @@ export default function WarpColorRuns({
         </div>
       </div>
 
-      {/* Active Set Box: shows ALL warp colors in this repeat set + Next warp color + Next set button */}
+      {/* Active Set Box */}
       <div className="rounded-xl border border-primary/35 bg-primary/5 p-3.5 space-y-3">
         {isComplete ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -325,7 +240,7 @@ export default function WarpColorRuns({
         ) : activeSet ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-primary tabular-nums">
                   Set {safeSetStep + 1} of {totalSets} · {doneSets} done · {stillNeededSets} still needed
                 </p>
@@ -340,6 +255,19 @@ export default function WarpColorRuns({
                       : ''}
                   </span>
                 </div>
+                {activeSet.tiers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    {activeSet.tiers.map((tier, tIdx) => (
+                      <React.Fragment key={tIdx}>
+                        {tIdx > 0 && <ArrowRight className="h-3 w-3 text-muted-foreground" />}
+                        <span className="rounded-md border border-primary/25 bg-card px-2 py-0.5 text-[10px] font-body font-semibold text-foreground tabular-nums">
+                          {activeSet.tiers.length > 1 ? `Tier ${tIdx + 1} (${tIdx === 0 ? 'Bottom' : 'Upper'}): ` : ''}
+                          {tier.rangeLabel} · {tier.tierLabel}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -376,34 +304,31 @@ export default function WarpColorRuns({
               </div>
             </div>
 
-            {/* Every warp end in this repeat set in exact order */}
+            {/* Every warp end in this repeat set shown right-to-left (End 1 at right) */}
             <div className="space-y-1.5">
               <p className="font-body text-[11px] font-medium text-muted-foreground">
-                Exact threads in winding order ({activeSet.subtitle}):
+                Exact threads in right-to-left order (← start at {activeSet.subtitle.split('–')[0]} on the right):
               </p>
-              <div className="flex flex-wrap gap-1">
-                {activeSet.threadColors.map((threadColor, idx) => {
-                  const localEnd = (activeSet.startOffset || 0) + idx + 1;
-                  return (
-                    <div
-                      key={idx}
-                      title={`End ${localEnd} (Warp #${activeSet.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
-                      className="flex h-6 min-w-[22px] items-center justify-center rounded border border-border px-1 text-[10px] font-body font-semibold tabular-nums"
-                      style={{ background: threadColor }}
-                    >
-                      <span className="rounded bg-white/85 px-1 text-[9px] leading-tight text-[#1a1a1a]">
-                        {localEnd}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap justify-end gap-1 rounded-lg border border-border/70 bg-card/60 p-2">
+                {rtlEntries(activeSet).map((entry, idx) => (
+                  <div
+                    key={idx}
+                    title={`End ${entry.endNumber} (Warp #${entry.globalNumber}): ${labelForColor(entry.color)}`}
+                    className="flex h-6 min-w-[22px] items-center justify-center rounded border border-border px-1 text-[10px] font-body font-semibold tabular-nums"
+                    style={{ background: entry.color }}
+                  >
+                    <span className="rounded bg-white/85 px-1 text-[9px] leading-tight text-[#1a1a1a]">
+                      {entry.endNumber}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* All warp color groups within this repeat set + what color comes next */}
+            {/* All warp color groups within this repeat set in winding order + what color comes next */}
             <div className="space-y-1.5">
               <p className="font-body text-[11px] font-medium text-muted-foreground">
-                Warp color sequence in Set {safeSetStep + 1}:
+                Warp color sequence in Set {safeSetStep + 1} (wind in order 1 → {activeSet.runs.length}):
               </p>
               <ol className="space-y-1.5">
                 {activeSet.runs.map((run, runIdx) => {
@@ -491,7 +416,7 @@ export default function WarpColorRuns({
       {totalSets > 1 && (
         <div className="space-y-2.5">
           <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            All sets in winding order ({totalSets} sets)
+            All sets in sequence ({totalSets} sets · Right → Left, Bottom → Top)
           </p>
           <div className="space-y-2.5">
             {sets.map((setItem) => {
@@ -543,22 +468,32 @@ export default function WarpColorRuns({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-1">
-                    {setItem.threadColors.map((threadColor, idx) => {
-                      const localEnd = (setItem.startOffset || 0) + idx + 1;
-                      return (
+                  {setItem.tiers.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {setItem.tiers.map((tier, tIdx) => (
                         <span
-                          key={idx}
-                          title={`End ${localEnd} (Warp #${setItem.passStartGlobal + idx}): ${labelForColor(threadColor)}`}
-                          className="flex h-4 min-w-[16px] items-center justify-center rounded-[3px] border border-border/80 px-0.5 text-[8px] font-body font-semibold tabular-nums"
-                          style={{ background: threadColor }}
+                          key={tIdx}
+                          className="rounded bg-muted/50 px-1.5 py-0.5 text-[10px] font-body text-muted-foreground tabular-nums"
                         >
-                          <span className="rounded-[2px] bg-white/80 px-0.5 leading-none text-[#1a1a1a]">
-                            {localEnd}
-                          </span>
+                          {tier.rangeLabel} · {tier.tierLabel}
                         </span>
-                      );
-                    })}
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {rtlEntries(setItem).map((entry, idx) => (
+                      <span
+                        key={idx}
+                        title={`End ${entry.endNumber} (Warp #${entry.globalNumber}): ${labelForColor(entry.color)}`}
+                        className="flex h-4 min-w-[16px] items-center justify-center rounded-[3px] border border-border/80 px-0.5 text-[8px] font-body font-semibold tabular-nums"
+                        style={{ background: entry.color }}
+                      >
+                        <span className="rounded-[2px] bg-white/80 px-0.5 leading-none text-[#1a1a1a]">
+                          {entry.endNumber}
+                        </span>
+                      </span>
+                    ))}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 text-[11px] font-body">
