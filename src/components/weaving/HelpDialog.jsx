@@ -141,7 +141,7 @@ const SECTIONS = [
         tips: [
           'Your Library shows every saved draft along with shaft/treadle counts and quick buttons to open in the Editor or launch either Companion.',
           'Click upload from .wif in the Library header to load a .wif (or draft .json) file straight into the Editor for editing, notes, or saving.',
-          'Free accounts hold up to 10 saved drafts at a time; delete older drafts anytime or upgrade to Pro for unlimited drafts.',
+          'Your library holds up to 40 saved drafts at a time; delete older drafts or export .wif files anytime to make room for new patterns.',
         ],
       },
       {

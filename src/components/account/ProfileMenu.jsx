@@ -20,7 +20,7 @@ function initialsFor(user) {
 }
 
 export default function ProfileMenu({ className = '' }) {
-  const { user, isPro, refreshProfile, logout } = useAuth();
+  const { user, refreshProfile, logout } = useAuth();
   const { theme, setTheme, uiStyle, setUiStyle } = useTheme();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -89,16 +89,6 @@ export default function ProfileMenu({ className = '' }) {
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2">
-            <span className="text-xs font-body font-semibold text-foreground flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              {isPro ? 'Pro Plan' : 'Free Plan'}
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {isPro ? 'Unlimited drafts' : 'Up to 10 saved drafts'}
-            </span>
-          </div>
-
           <div className="space-y-1.5">
             <Label htmlFor="profile-name" className="text-xs">Your name</Label>
             <Input

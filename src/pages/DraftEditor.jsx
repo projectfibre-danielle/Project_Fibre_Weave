@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { draftRevisionsApi, DraftLimitError, FREE_DRAFT_LIMIT, weavingDraftsApi } from '@/lib/supabaseDb';
-import { useAuth } from '@/lib/AuthContext';
+import { draftRevisionsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import useUndoRedo from '@/lib/useUndoRedo';
@@ -135,7 +134,6 @@ export default function DraftEditor() {
   const [limitMessage, setLimitMessage] = useState('');
   const draftRef = useRef(null);
   const queryClient = useQueryClient();
-  const { isPro } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   // Saved drafts and .wif imports hold the editor on a loading screen until laid out
@@ -193,7 +191,7 @@ export default function DraftEditor() {
     mutationFn: async (data) => {
       const saved = draftId
         ? await weavingDraftsApi.update(draftId, data)
-        : await weavingDraftsApi.create(data, { isPro });
+        : await weavingDraftsApi.create(data);
       // Snapshot every save into the draft's revision history
       await draftRevisionsApi.create({
         draft_id: saved.id,
@@ -226,8 +224,8 @@ export default function DraftEditor() {
       toast.success('Draft saved! ✨');
     },
     onError: (err) => {
-      if (err instanceof DraftLimitError || err?.code === 'FREE_DRAFT_LIMIT') {
-        const msg = err?.message || `Free accounts can save up to ${FREE_DRAFT_LIMIT} drafts. Delete an existing draft or upgrade to Pro to create more.`;
+      if (err instanceof DraftLimitError || err?.code === 'DRAFT_LIMIT_REACHED' || err?.code === 'FREE_DRAFT_LIMIT') {
+        const msg = err?.message || `You can save up to ${MAX_DRAFTS} drafts. Delete an existing draft to make room for a new one.`;
         setLimitMessage(msg);
         toast.error(msg, { duration: 6000 });
         return;
@@ -908,7 +906,7 @@ export default function DraftEditor() {
   // While a saved draft is being laid out, the blank starting draft is never shown
   if (loadingDraft !== null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="flex flex-1 items-center justify-center bg-background p-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
           <p className="font-heading text-sm font-semibold text-foreground">Opening {loadingDraft}</p>
@@ -919,7 +917,7 @@ export default function DraftEditor() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background p-3 md:p-6">
       <NewDraftModal
         open={newDraftOpen}
         onOpenChange={setNewDraftOpen}

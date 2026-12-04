@@ -193,7 +193,7 @@ create trigger trg_weaving_drafts_updated
   before update on public.weaving_drafts
   for each row execute function public.set_updated_date();
 
--- Server-side 10-draft free limit (when is_pro is false or null)
+-- Server-side 40-draft limit for all users
 create or replace function public.can_create_weaving_draft(target_user_id uuid)
 returns boolean
 language sql
@@ -201,9 +201,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select
-    coalesce((select p.is_pro from public.profiles p where p.id = target_user_id), false) = true
-    or (select count(*) from public.weaving_drafts d where d.user_id = target_user_id) < 10;
+  select (select count(*) from public.weaving_drafts d where d.user_id = target_user_id) < 40;
 $$;
 
 create or replace function public.enforce_free_draft_limit()
@@ -214,7 +212,7 @@ set search_path = public
 as $$
 begin
   if not public.can_create_weaving_draft(new.user_id) then
-    raise exception 'Free accounts can save up to 10 drafts. Delete an existing draft or upgrade to Pro to create more.'
+    raise exception 'You can save up to 40 drafts. Delete an existing draft to make room for a new one.'
       using errcode = 'P0001';
   end if;
 

@@ -9,6 +9,7 @@ export default function MiniGrid({
   offColor = 'transparent',
   cell = 10,
   selection = null,
+  borderClass = 'border-border',
 }) {
   const cols = data[0]?.length || 0;
   const rows = data.length;
@@ -24,7 +25,7 @@ export default function MiniGrid({
 
   return (
     <div
-      className="relative rounded-md overflow-hidden border border-border"
+      className={`relative rounded-md overflow-hidden border ${borderClass}`}
       style={{
         display: 'grid',
         gridTemplateColumns: `repeat(${cols}, ${cell}px)`,

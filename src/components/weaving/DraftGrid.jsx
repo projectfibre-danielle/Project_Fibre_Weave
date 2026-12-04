@@ -102,9 +102,14 @@ export default function DraftGrid({
   };
 
   return (
-    <div className={`flex flex-col items-center ${className}`}>
+    <div className={`flex flex-col items-start ${className}`}>
       {label && (
-        <span className="text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider">{label}</span>
+        <span
+          className="flex justify-center whitespace-nowrap text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider"
+          style={{ width: cols * CELL + 2 }}
+        >
+          {label}
+        </span>
       )}
       <div
         ref={containerRef}

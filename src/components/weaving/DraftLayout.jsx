@@ -49,7 +49,7 @@ export default function DraftLayout({
     <div className="inline-flex flex-col gap-1">
       <div className="flex gap-1 items-end">
         {/* The repeat brackets sit above the warp colors, which sit above the threading */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-start">
           <RepeatBrackets brackets={threadingBrackets} count={warpEnds} direction="horizontal"
             mirror flip forExport={forExport}
             onRemove={forExport || !onRemoveBracket ? undefined : (index) => onRemoveBracket('threading', index)} />
@@ -61,7 +61,7 @@ export default function DraftLayout({
             onToggle={(r, c, value) => onThreadingToggle(warpEnds - 1 - c, draft.shafts - 1 - r, value)}
             getColor={() => 'hsl(var(--thread-fill))'} {...patternProps('threading', onThreadingPaste)} />
         </div>
-        <div className="flex flex-col items-center gap-0.5">
+        <div className="flex flex-col items-start gap-0.5">
           <SinkingShaftToggle
             checked={sinkingShaft}
             onChange={onToggleSinkingShaft}

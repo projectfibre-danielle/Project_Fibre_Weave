@@ -253,23 +253,23 @@ function ExportsPreview() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-white p-3 space-y-2 text-[#2d1f3d]">
+      <div className="rounded-xl border border-[#e8d5e0] bg-white p-3 space-y-2 text-[#2d1f3d]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="font-heading text-sm font-bold">2/2 Twill Scarf</p>
-            <span className="inline-block rounded-full border border-[#e8b4c8] px-2 py-0.5 font-body text-[9px] font-semibold text-[#8a4a68]">
+            <p className="font-heading text-sm font-bold text-[#2d1f3d]">2/2 Twill Scarf</p>
+            <span className="inline-block rounded-full border border-[#e8b4c8] bg-white px-2 py-0.5 font-body text-[9px] font-semibold text-[#8a4a68]">
               Sinking Shaft Loom
             </span>
           </div>
           <span className="font-body text-[10px] text-[#8a7080]">EPI 12 · PPI 12 · Total Ends 240</span>
         </div>
 
-        <div className="overflow-x-auto">
-          <HelpDraftPreview highlight="overview" />
+        <div className="overflow-x-auto bg-white">
+          <HelpDraftPreview highlight="overview" paper />
         </div>
 
         <div className="border-t border-[#e8d5e0] pt-1.5 text-center font-body text-[9px] tracking-wide text-[#8a7080]">
-          Project Fibre: Weave — by a weaver, for weavers
+          Project Fibre: Weave · &copy; {new Date().getFullYear()} Project Fibre. All rights reserved.
         </div>
       </div>
     </div>

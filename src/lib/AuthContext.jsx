@@ -16,7 +16,6 @@ function mergeUserAndProfile(authUser, profile) {
       authUser.email?.split('@')[0] ||
       'Weaver',
     role: profile?.role || 'user',
-    is_pro: profile?.is_pro === true,
   };
 }
 
@@ -54,7 +53,6 @@ export const AuthProvider = ({ children }) => {
         email: authUser.email || '',
         full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Weaver',
         role: 'user',
-        is_pro: false,
       };
       setProfile(fallbackProfile);
       setUser(mergeUserAndProfile(authUser, fallbackProfile));
@@ -95,7 +93,7 @@ export const AuthProvider = ({ children }) => {
     const latest = await fetchUserProfile(user.id);
     if (latest) {
       setProfile(latest);
-      setUser((prev) => (prev ? { ...prev, ...latest, is_pro: latest.is_pro === true } : prev));
+      setUser((prev) => (prev ? { ...prev, ...latest } : prev));
     }
     return latest;
   }, [user?.id]);
@@ -135,7 +133,6 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         profile,
-        isPro: user?.is_pro === true,
         isAuthenticated,
         isLoadingAuth,
         isLoadingPublicSettings,

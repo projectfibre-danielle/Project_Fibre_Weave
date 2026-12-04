@@ -82,7 +82,7 @@ export default function YarnStash() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background p-3 md:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
