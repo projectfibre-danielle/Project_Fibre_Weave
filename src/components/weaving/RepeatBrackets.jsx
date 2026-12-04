@@ -30,14 +30,14 @@ export default function RepeatBrackets({
     <div
       className="relative select-none"
       style={horizontal
-        ? { width: count * CELL, height: LANE * lanes }
+        ? { width: count * CELL + 2, height: LANE * lanes }
         : { width: 34, height: count * CELL }}
     >
       {positionedBrackets.map((bracket, index) => {
         const span = Math.max(0, bracket.end - bracket.start + 1);
         const style = horizontal
           ? {
-            left: (mirror ? count - 1 - bracket.end : bracket.start) * CELL,
+            left: (mirror ? count - 1 - bracket.end : bracket.start) * CELL + 1,
             width: span * CELL,
             top: (bracket.lane || 0) * LANE,
           }
