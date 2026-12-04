@@ -27,11 +27,17 @@ function rotateThreeTimesCCW(matrix) {
 }
 
 function rotateBrackets(brackets = [], count = 0) {
-  return (brackets || []).map((b) => ({
-    ...b,
-    start: Math.max(0, Math.min(count - 1, b.start)),
-    end: Math.max(0, Math.min(count - 1, b.end)),
-  }));
+  return (brackets || []).map((b, idx) => {
+    const start = Math.max(0, Math.min(count - 1, Number(b.start ?? 0)));
+    const end = Math.max(start, Math.min(count - 1, Number(b.end ?? 0)));
+    return {
+      ...b,
+      id: b.id || `brk_turn_${Date.now()}_${idx}`,
+      start,
+      end,
+      count: Math.max(1, Math.round(Number(b.count) || 1)),
+    };
+  });
 }
 
 /**

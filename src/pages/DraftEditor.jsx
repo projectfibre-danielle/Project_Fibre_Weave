@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
 import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
-import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
 import DrawMenu from '@/components/weaving/DrawMenu';
 import DraftFileMenu from '@/components/weaving/DraftFileMenu';
@@ -717,10 +717,13 @@ export default function DraftEditor() {
   })();
 
   const handleApplyRepeat = (count) => {
-    if (!repeatRange || !Number.isFinite(count) || count < 2) {
+    const repeatCount = Math.round(Number(count));
+    if (!repeatRange || !Number.isFinite(repeatCount) || repeatCount < 2) {
       toast.error('Enter a repeat count of 2 or more');
       return;
     }
+    const start = Math.min(Number(repeatRange.start), Number(repeatRange.end));
+    const end = Math.max(Number(repeatRange.start), Number(repeatRange.end));
     const key = repeatRange.axis === 'threading' ? 'threadingBrackets' : 'treadlingBrackets';
     const existing = draft[key] || [];
     const nextOrder =
@@ -728,20 +731,31 @@ export default function DraftEditor() {
         (max, b, idx) => Math.max(max, Number.isFinite(Number(b.order)) ? Number(b.order) : idx),
         -1
       ) + 1;
+    // Append a standalone bracket with a unique ID and immutable numeric bounds
+    // so identical or overlapping ranges coexist without replacing earlier brackets.
+    const nextBracket = {
+      id: createBracketId(),
+      start,
+      end,
+      count: repeatCount,
+      order: nextOrder,
+    };
     pushState({
       ...draft,
-      [key]: [
-        ...existing,
-        { start: repeatRange.start, end: repeatRange.end, count, order: nextOrder },
-      ],
+      [key]: [...existing, nextBracket],
     });
     setRepeatOpen(false);
     cp.exitPaste();
   };
 
-  const handleRemoveBracket = (axis, index) => {
+  const handleRemoveBracket = (axis, index, bracket = null) => {
+    if (bracket?.auto) return;
     const key = axis === 'threading' ? 'threadingBrackets' : 'treadlingBrackets';
-    pushState({ ...draft, [key]: (draft[key] || []).filter((_, i) => i !== index) });
+    const list = draft[key] || [];
+    const nextList = bracket?.id
+      ? list.filter((b) => b.id !== bracket.id)
+      : list.filter((_, i) => i !== index);
+    pushState({ ...draft, [key]: nextList });
   };
 
   const turnedPreview = previewTurnedDimensions(draft);
@@ -923,15 +937,16 @@ export default function DraftEditor() {
     threadingBrackets,
     treadlingBrackets: draft.treadlingBrackets || [],
     treadlingRepeatParts: treadlingParts,
-    // Calculated threading repeats stay read-only; manual brackets remain removable by offset index.
-    onRemoveBracket: (axis, index) => {
+    // Calculated threading repeats stay read-only; manual brackets remove cleanly by unique ID or offset index.
+    onRemoveBracket: (axis, index, bracket = null) => {
+      if (bracket?.auto) return;
       if (axis === 'threading') {
         const manualIndex = index - autoThreadingBrackets.length;
-        if (manualIndex < 0) return;
-        handleRemoveBracket('threading', manualIndex);
+        if (!bracket?.id && manualIndex < 0) return;
+        handleRemoveBracket('threading', manualIndex, bracket);
         return;
       }
-      handleRemoveBracket(axis, index);
+      handleRemoveBracket(axis, index, bracket);
     },
     sinkingShaft,
     onToggleSinkingShaft: () => setSinkingShaft((v) => !v),

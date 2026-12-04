@@ -42,9 +42,10 @@ export default function useCopyPaste() {
     setMode('pasting');
   }, [selection]);
 
-  // Leave paste mode but keep the pattern on the clipboard for later
+  // Leave paste or selection mode while keeping any copied pattern on the clipboard
   const exitPaste = useCallback(() => {
     setMode(null);
+    setSource(null);
     setSelection(null);
   }, []);
 

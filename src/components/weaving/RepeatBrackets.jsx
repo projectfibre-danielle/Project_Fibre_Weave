@@ -50,9 +50,9 @@ export default function RepeatBrackets({
           };
         return (
           <button
-            key={`${bracket.start}-${bracket.end}-${index}`}
+            key={bracket.id || `${bracket.start}-${bracket.end}-${bracket.count}-${index}`}
             type="button"
-            onClick={removable ? () => onRemove(index) : undefined}
+            onClick={removable ? () => onRemove(index, bracket) : undefined}
             title={removable ? 'Tap to remove this bracket' : undefined}
             className={`absolute flex ${horizontal ? 'flex-col items-center' : 'flex-row items-center'} ${
               removable ? 'cursor-pointer' : 'cursor-default'
@@ -63,13 +63,13 @@ export default function RepeatBrackets({
               flip ? (
                 <>
                   <span className={`h-1.5 w-full rounded-t-sm border-l-2 border-r-2 border-t-2 ${edge}`} />
-                  <span className={`mt-0.5 font-body text-[9px] font-semibold leading-none ${ink}`}>
+                  <span className={`mt-0.5 whitespace-nowrap font-body text-[9px] font-semibold leading-none ${ink}`}>
                     {bracket.label || `${bracket.count}x`}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className={`font-body text-[9px] font-semibold leading-none ${ink}`}>
+                  <span className={`whitespace-nowrap font-body text-[9px] font-semibold leading-none ${ink}`}>
                     {bracket.label || `${bracket.count}x`}
                   </span>
                   <span className={`mt-0.5 h-1.5 w-full rounded-b-sm border-b-2 border-l-2 border-r-2 ${edge}`} />
@@ -79,7 +79,7 @@ export default function RepeatBrackets({
               <>
                 {/* The long side of the bracket faces the weft, with the count on its far side */}
                 <span className={`mr-0.5 h-full w-1.5 rounded-l-sm border-b-2 border-r-2 border-t-2 ${edge}`} />
-                <span className={`font-body text-[9px] font-semibold leading-none ${ink}`}>
+                <span className={`whitespace-nowrap font-body text-[9px] font-semibold leading-none ${ink}`}>
                   {bracket.label || `${bracket.count}x`}
                 </span>
               </>
