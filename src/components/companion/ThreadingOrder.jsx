@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { detectRepeat, threadingOrder } from '@/lib/companionPlans';
+import { assignBracketLanes } from '@/lib/threadingRepeats';
 
 export default function ThreadingOrder({ threading, warpEnds, currentEnd, brackets = [], threadingRepeats = '' }) {
   const [openBracket, setOpenBracket] = useState(null);
@@ -10,9 +11,14 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
   const activeIndex = order.length ? order.length - 1 - currentEnd : -1;
   // A count set by hand has no marked range yet, so the whole threading stands in for it.
   const counted = parseFloat(String(threadingRepeats).replace(/[^\d.]/g, ''));
-  const marks = brackets.length || !ends.length
+  const rawMarks = brackets.length || !ends.length
     ? brackets
     : [{ start: 0, end: ends.length - 1, count: Number.isFinite(counted) ? counted : 1, label: threadingRepeats }];
+  // Order bracket pills bottom-to-top (outer/bottom tier first -> inner/top tier next) and right-to-left.
+  const marks = assignBracketLanes(rawMarks).sort(
+    (a, b) => (b.lane || 0) - (a.lane || 0) || a.start - b.start
+  );
+  const maxLane = marks.length ? Math.max(...marks.map((m) => m.lane || 0)) : 0;
   const shown = openBracket !== null ? marks[openBracket] : null;
   const shownSpan = shown ? Math.max(0, shown.end - shown.start + 1) : 0;
 
@@ -21,7 +27,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Threading order</h2>
         <p className="text-xs text-muted-foreground">
-          The shaft each warp end goes through, read right to left from end 1.
+          The shaft each warp end goes through, read right to left from end 1 (bottom-to-top across nested repeats).
         </p>
       </div>
 
@@ -35,6 +41,9 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
         <div className="mb-3 flex flex-wrap gap-1.5">
           {marks.map((bracket, index) => {
             const open = openBracket === index;
+            const tierLabel = maxLane > 0
+              ? `Tier ${maxLane - (bracket.lane || 0) + 1}${bracket.lane === maxLane ? ' · Bottom' : bracket.lane === 0 ? ' · Top' : ''} · `
+              : '';
             return (
               <button
                 key={index}
@@ -47,7 +56,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
                     : 'bg-accent text-accent-foreground hover:bg-accent/70'
                 }`}
               >
-                Ends {bracket.start + 1}–{bracket.end + 1} · {bracket.label || `${bracket.count}x`}
+                {tierLabel}Ends {bracket.start + 1}–{bracket.end + 1} · {bracket.label || `${bracket.count}x`}
               </button>
             );
           })}

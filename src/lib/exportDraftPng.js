@@ -9,7 +9,7 @@ import {
   yarnSpec,
   yarnUsage,
 } from '@/lib/projectMath';
-import { assignHorizontalBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { assignBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 
 const CELL = 18;
@@ -393,19 +393,23 @@ export async function exportDraftPng({
   const drawdownW = threadingW;
   const drawdownH = weftPicks * CELL;
 
-  const positionedThreadingBrackets = assignHorizontalBracketLanes(threadingBrackets);
+  const positionedThreadingBrackets = assignBracketLanes(threadingBrackets);
   const hBracketLanes = positionedThreadingBrackets.length
     ? Math.max(...positionedThreadingBrackets.map((b) => b.lane || 0)) + 1
     : 0;
   const hBracketsH = hBracketLanes * 22;
 
-  const hasVBrackets = treadlingBrackets.length > 0;
+  const positionedTreadlingBrackets = assignBracketLanes(treadlingBrackets);
+  const vBracketLanes = positionedTreadlingBrackets.length
+    ? Math.max(...positionedTreadlingBrackets.map((b) => b.lane || 0)) + 1
+    : 0;
+  const hasVBrackets = positionedTreadlingBrackets.length > 0;
   const partialRows =
     treadlingRepeatParts && treadlingRepeatParts.full >= 1 && treadlingRepeatParts.partial > 0.01
       ? Math.max(1, Math.round(weftPicks * treadlingRepeatParts.partial))
       : 0;
   const hasAutoVBrackets = Boolean(treadlingRepeatParts && treadlingRepeatParts.full >= 1);
-  const rightBracketsW = (hasVBrackets ? 36 : 0) + (hasAutoVBrackets ? (partialRows > 0 ? 52 : 28) : 0);
+  const rightBracketsW = (hasVBrackets ? vBracketLanes * 34 + 2 : 0) + (hasAutoVBrackets ? (partialRows > 0 ? 52 : 28) : 0);
 
   const warpBarBlockH = 14 + CELL + 6; // label + bar + gap
   const threadingBlockH = threadingH + 16; // grid + label
@@ -715,20 +719,22 @@ export async function exportDraftPng({
 
   if (hasVBrackets) {
     ctx.textBaseline = 'middle';
-    treadlingBrackets.forEach((b) => {
+    positionedTreadlingBrackets.forEach((b) => {
       const span = Math.max(0, b.end - b.start + 1);
       if (!span) return;
+      const laneOffset = (vBracketLanes - 1 - (b.lane || 0)) * 34;
+      const bx = vBracketX + laneOffset;
       const by = gridStartY + b.start * CELL;
       const bh = span * CELL;
       ctx.beginPath();
-      ctx.moveTo(vBracketX, by + 1);
-      ctx.lineTo(vBracketX + 6, by + 1);
-      ctx.lineTo(vBracketX + 6, by + bh - 1);
-      ctx.lineTo(vBracketX, by + bh - 1);
+      ctx.moveTo(bx, by + 1);
+      ctx.lineTo(bx + 6, by + 1);
+      ctx.lineTo(bx + 6, by + bh - 1);
+      ctx.lineTo(bx, by + bh - 1);
       ctx.stroke();
-      ctx.fillText(b.label || `${b.count}x`, vBracketX + 9, by + bh / 2);
+      ctx.fillText(b.label || `${b.count}x`, bx + 9, by + bh / 2);
     });
-    vBracketX += 36;
+    vBracketX += vBracketLanes * 34 + 2;
   }
 
   if (hasAutoVBrackets) {

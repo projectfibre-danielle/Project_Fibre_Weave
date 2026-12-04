@@ -1,10 +1,11 @@
 import React from 'react';
-import { assignHorizontalBracketLanes } from '@/lib/threadingRepeats';
+import { assignBracketLanes } from '@/lib/threadingRepeats';
 
 const CELL = 18;
 const LANE = 22;
+const V_LANE = 34;
 
-// Draws the repeat marks over a bracketed range of ends or picks.
+// Draws repeat marks over a bracketed range of ends or picks, supporting nested/overlapping tiers.
 // `mirror` measures the range from the right, because the threading is read right to left.
 // `flip` turns a horizontal bracket upside down, legs up with its count underneath.
 export default function RepeatBrackets({
@@ -18,9 +19,7 @@ export default function RepeatBrackets({
 }) {
   if (!brackets.length || !count) return null;
   const horizontal = direction === 'horizontal';
-  const positionedBrackets = horizontal
-    ? assignHorizontalBracketLanes(brackets)
-    : brackets;
+  const positionedBrackets = assignBracketLanes(brackets);
   // A printed export needs the deep brand plum so the marks stay legible on paper.
   const edge = forExport ? 'border-bracket' : 'border-primary';
   const ink = forExport ? 'text-bracket' : 'text-primary';
@@ -31,29 +30,32 @@ export default function RepeatBrackets({
       className="relative select-none"
       style={horizontal
         ? { width: count * CELL + 2, height: LANE * lanes }
-        : { width: 34, height: count * CELL }}
+        : { width: V_LANE * lanes, height: count * CELL }}
     >
       {positionedBrackets.map((bracket, index) => {
         const span = Math.max(0, bracket.end - bracket.start + 1);
+        const lane = bracket.lane || 0;
+        const removable = Boolean(onRemove && !bracket.auto);
         const style = horizontal
           ? {
             left: (mirror ? count - 1 - bracket.end : bracket.start) * CELL + 1,
             width: span * CELL,
-            top: (bracket.lane || 0) * LANE,
+            top: lane * LANE,
           }
           : {
             top: bracket.start * CELL,
             height: span * CELL,
-            left: 0,
+            // Longest/earlier outer tier closest to weft (left: 0); shortest/newest furthest right.
+            left: (lanes - 1 - lane) * V_LANE,
           };
         return (
           <button
             key={`${bracket.start}-${bracket.end}-${index}`}
             type="button"
-            onClick={onRemove ? () => onRemove(index) : undefined}
-            title={onRemove ? 'Tap to remove this bracket' : undefined}
+            onClick={removable ? () => onRemove(index) : undefined}
+            title={removable ? 'Tap to remove this bracket' : undefined}
             className={`absolute flex ${horizontal ? 'flex-col items-center' : 'flex-row items-center'} ${
-              onRemove ? 'cursor-pointer' : 'cursor-default'
+              removable ? 'cursor-pointer' : 'cursor-default'
             }`}
             style={style}
           >

@@ -62,7 +62,7 @@ export default function WarpingCompanion() {
     mode: draft.threading_repeat_mode,
   });
   const fallbackRepeatNum = parseFloat(String(draft.threading_repeats || '').replace(/[^\d.]/g, ''));
-  const plan =
+  const basePlan =
     autoOrCustomPlan ||
     (Number.isFinite(fallbackRepeatNum) && fallbackRepeatNum > 0
       ? threadingRepeatPlan({
@@ -70,9 +70,13 @@ export default function WarpingCompanion() {
           customCount: fallbackRepeatNum,
           mode: 'custom',
         })
-      : null) ||
-    planFromThreadingBrackets(draft.threading_brackets || [], warpEnds);
-  const threadingBrackets = plan?.brackets.length ? plan.brackets : (draft.threading_brackets || []);
+      : null);
+  const bracketPlan = !basePlan
+    ? planFromThreadingBrackets(draft.threading_brackets || [], warpEnds)
+    : null;
+  const plan = basePlan || bracketPlan;
+  const manualBrackets = draft.threading_brackets || [];
+  const threadingBrackets = [...(basePlan?.brackets || []), ...manualBrackets];
   const color = colors[current] || '#2d1f3d';
   const shaft = order[current] || 0;
   const threaded = warpEnds ? Math.round(((current + 1) / warpEnds) * 100) : 0;
@@ -116,7 +120,7 @@ export default function WarpingCompanion() {
           yarnDetails={draft.yarn_details || []}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
           repeatPlan={plan}
-          threadingBrackets={threadingBrackets}
+          threadingBrackets={plan?.fromBrackets ? [] : manualBrackets}
         />
 
         <WarpEndPanel

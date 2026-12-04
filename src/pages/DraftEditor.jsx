@@ -722,10 +722,18 @@ export default function DraftEditor() {
       return;
     }
     const key = repeatRange.axis === 'threading' ? 'threadingBrackets' : 'treadlingBrackets';
-    const kept = (draft[key] || []).filter((b) => b.end < repeatRange.start || b.start > repeatRange.end);
+    const existing = draft[key] || [];
+    const nextOrder =
+      existing.reduce(
+        (max, b, idx) => Math.max(max, Number.isFinite(Number(b.order)) ? Number(b.order) : idx),
+        -1
+      ) + 1;
     pushState({
       ...draft,
-      [key]: [...kept, { start: repeatRange.start, end: repeatRange.end, count }].sort((a, b) => a.start - b.start),
+      [key]: [
+        ...existing,
+        { start: repeatRange.start, end: repeatRange.end, count, order: nextOrder },
+      ],
     });
     setRepeatOpen(false);
     cp.exitPaste();
@@ -906,19 +914,25 @@ export default function DraftEditor() {
     customCount: projectNotes.threading_repeats,
     mode: projectNotes.threading_repeat_mode,
   });
-  const threadingBrackets = threadingPlan?.brackets.length
-    ? threadingPlan.brackets
-    : (draft.threadingBrackets || []);
+  const autoThreadingBrackets = threadingPlan?.brackets || [];
+  const manualThreadingBrackets = draft.threadingBrackets || [];
+  const threadingBrackets = [...autoThreadingBrackets, ...manualThreadingBrackets];
 
   const layoutProps = {
     draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom, barMode,
     threadingBrackets,
     treadlingBrackets: draft.treadlingBrackets || [],
     treadlingRepeatParts: treadlingParts,
-    // Calculated threading repeats come from EPI and width, so they are not tapped away.
-    onRemoveBracket: threadingPlan?.brackets.length
-      ? (axis, index) => { if (axis !== 'threading') handleRemoveBracket(axis, index); }
-      : handleRemoveBracket,
+    // Calculated threading repeats stay read-only; manual brackets remain removable by offset index.
+    onRemoveBracket: (axis, index) => {
+      if (axis === 'threading') {
+        const manualIndex = index - autoThreadingBrackets.length;
+        if (manualIndex < 0) return;
+        handleRemoveBracket('threading', manualIndex);
+        return;
+      }
+      handleRemoveBracket(axis, index);
+    },
     sinkingShaft,
     onToggleSinkingShaft: () => setSinkingShaft((v) => !v),
     countermarch,
