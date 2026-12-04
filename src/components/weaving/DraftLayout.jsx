@@ -52,7 +52,7 @@ export default function DraftLayout({
         <div className="flex flex-col items-start">
           <RepeatBrackets brackets={threadingBrackets} count={warpEnds} direction="horizontal"
             mirror flip forExport={forExport}
-            onRemove={forExport || !onRemoveBracket ? undefined : (index) => onRemoveBracket('threading', index)} />
+            onRemove={forExport || !onRemoveBracket ? undefined : (index, bracket) => onRemoveBracket('threading', index, bracket)} />
           <ColorBar colors={mirroredWarpColors} direction="horizontal" label="Warp colors"
             mode={forExport ? 'paint' : barMode}
             onColorChange={(index, color) => onWarpColorChange(warpEnds - 1 - index, color)}
@@ -105,7 +105,7 @@ export default function DraftLayout({
         <div className="mt-5">
           <RepeatBrackets brackets={treadlingBrackets} count={draft.weftPicks} direction="vertical"
             forExport={forExport}
-            onRemove={forExport || !onRemoveBracket ? undefined : (index) => onRemoveBracket('treadling', index)} />
+            onRemove={forExport || !onRemoveBracket ? undefined : (index, bracket) => onRemoveBracket('treadling', index, bracket)} />
         </div>
         <div className="mt-5">
           <TreadlingRepeatBrackets parts={treadlingRepeatParts} weftPicks={draft.weftPicks} forExport={forExport} />

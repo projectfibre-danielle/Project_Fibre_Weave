@@ -23,17 +23,28 @@ export function formatFractionRepeat(fraction) {
   return `${String(rounded).replace(/^0\./, '.')}x`;
 }
 
+export function createBracketId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `brk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /**
- * Assign vertical/outward lanes (0 = furthest from warp/weft cells, higher = closer to cells).
- * Overlapping brackets stack shortest-at-top/outward first; for equal spans, newly added
- * brackets (higher `order` / later index) sit above/outward from earlier ones.
- * Original array order is preserved so bracket indices stay valid for removal.
+ * Assign vertical/outward lanes (0 = topmost / furthest from warp/weft cells, higher = closer to cells).
+ * - Automated project repeats stack longest closest to cells, shortest at the top.
+ * - Custom/manual brackets sit above automated repeats, with newly added overlapping
+ *   brackets placed in their own separate tier strictly above earlier overlapping brackets.
+ * - Non-overlapping brackets share lanes without wasting space, and original array order
+ *   is preserved so indices remain aligned with state.
  */
 export function assignBracketLanes(brackets = []) {
   if (!Array.isArray(brackets) || !brackets.length) return [];
   const indexed = brackets.map((b, idx) => {
-    const start = Number(b.start ?? 0);
-    const end = Number(b.end ?? 0);
+    const rawStart = Number(b.start ?? 0);
+    const rawEnd = Number(b.end ?? 0);
+    const start = Math.min(rawStart, rawEnd);
+    const end = Math.max(rawStart, rawEnd);
     const order = Number.isFinite(Number(b.order)) ? Number(b.order) : idx;
     return {
       ...b,
@@ -42,35 +53,44 @@ export function assignBracketLanes(brackets = []) {
       _idx: idx,
       _order: order,
       _span: Math.max(0, end - start + 1),
+      _auto: Boolean(b.auto),
     };
   });
 
-  // Shortest span goes to lane 0 (furthest away from cells).
-  // Equal spans put newer brackets (higher _order) above earlier brackets.
-  const ordered = [...indexed].sort(
-    (a, b) => a._span - b._span || b._order - a._order || a.start - b.start || b._idx - a._idx
-  );
+  // Process bottom-up from the cells outward:
+  // 1. Automated repeats first (longest span closest to cells, shortest upward).
+  // 2. Manual/custom repeats next in creation order (oldest closest to cells, newest strictly above).
+  const ordered = [...indexed].sort((a, b) => {
+    if (a._auto !== b._auto) return a._auto ? -1 : 1;
+    if (a._auto) {
+      return b._span - a._span || a._order - b._order || a.start - b.start || a._idx - b._idx;
+    }
+    return a._order - b._order || b._span - a._span || a.start - b.start || a._idx - b._idx;
+  });
 
-  const laneRanges = [];
-  const assigned = new Map();
+  const placed = [];
+  const bottomLanes = new Map();
+  let maxBottomLane = 0;
 
   for (const item of ordered) {
-    let lane = 0;
-    while (lane < laneRanges.length) {
-      const overlaps = laneRanges[lane].some(
-        (r) => !(item.end < r.start || item.start > r.end)
-      );
-      if (!overlaps) break;
-      lane += 1;
+    let bottomLane = 0;
+    for (const prev of placed) {
+      const overlaps = !(item.end < prev.start || item.start > prev.end);
+      if (overlaps) {
+        const prevBottomLane = bottomLanes.get(prev._idx) ?? 0;
+        if (prevBottomLane + 1 > bottomLane) {
+          bottomLane = prevBottomLane + 1;
+        }
+      }
     }
-    if (!laneRanges[lane]) laneRanges[lane] = [];
-    laneRanges[lane].push({ start: item.start, end: item.end });
-    assigned.set(item._idx, lane);
+    bottomLanes.set(item._idx, bottomLane);
+    if (bottomLane > maxBottomLane) maxBottomLane = bottomLane;
+    placed.push(item);
   }
 
-  return indexed.map(({ _idx, _span, _order, ...rest }) => ({
+  return indexed.map(({ _idx, _span, _order, _auto, ...rest }) => ({
     ...rest,
-    lane: assigned.get(_idx) ?? 0,
+    lane: maxBottomLane - (bottomLanes.get(_idx) ?? 0),
   }));
 }
 
