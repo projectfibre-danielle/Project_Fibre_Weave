@@ -2,7 +2,14 @@ import React from 'react';
 import { colorRuns, yarnNameFor } from '@/lib/companionPlans';
 
 // The weft as it sits in the draft, with any bracketed repeats marked beside it.
-export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets = [], repeats = null }) {
+export default function WeftColorRuns({
+  colors = [],
+  yarnDetails = [],
+  brackets = [],
+  repeats = null,
+  repeatsLabel = '',
+  totalPicks = null,
+}) {
   if (!colors.length) {
     return (
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -15,6 +22,7 @@ export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets 
   }
 
   const runs = colorRuns(colors);
+  const displayRepeat = repeatsLabel || (repeats ? `${repeats}x` : '');
 
   return (
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -50,9 +58,10 @@ export default function WeftColorRuns({ colors = [], yarnDetails = [], brackets 
         </div>
       )}
 
-      {repeats ? (
-        <p className="mt-3 rounded-lg bg-accent px-3 py-2 text-xs font-body font-semibold text-accent-foreground">
-          Weave the treadling {`${repeats}x`} to reach the length needed.
+      {displayRepeat ? (
+        <p className="mt-3 rounded-lg bg-accent px-3 py-2 text-xs font-body font-semibold text-accent-foreground tabular-nums">
+          Weave the treadling {displayRepeat}{displayRepeat.endsWith('x') ? '' : 'x'}
+          {totalPicks ? ` (${totalPicks.toLocaleString()} total picks)` : ''} to reach the length needed.
         </p>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">

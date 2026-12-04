@@ -11,7 +11,14 @@ import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
-import { formatLength, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnUsage } from '@/lib/projectMath';
+import {
+  formatLength,
+  lengthNeeded,
+  totalPicksNeeded,
+  treadlingRepeatPlan,
+  unitLabel,
+  yarnUsage,
+} from '@/lib/projectMath';
 import { formatRepeats, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
@@ -32,12 +39,16 @@ const REPEAT_MODES = [
   { value: 'custom', label: 'Custom' },
 ];
 
+// Arranged so Reed Length sits immediately to the right of Reed DPI,
+// and Fringe sits immediately to the right of Needed Finished Length.
 const INPUTS = [
   { key: 'epi', label: 'EPI (ends/in)', placeholder: () => '12' },
   { key: 'ppi', label: 'PPI (picks/in)', placeholder: () => '12' },
   { key: 'reed_dpi', label: 'Reed DPI (dents/in)', placeholder: () => '10' },
-  { key: 'planned_width', label: 'Planned Weaving Width', placeholder: (u) => `20 ${u}` },
+  { key: 'reed_length', label: 'Reed Length', placeholder: (u) => `10 ${u}` },
   { key: 'planned_length', label: 'Needed Finished Length', placeholder: (u) => `20 ${u}` },
+  { key: 'fringe', label: 'Fringe (each end)', placeholder: (u) => `3 ${u}` },
+  { key: 'planned_width', label: 'Planned Weaving Width', placeholder: (u) => `20 ${u}` },
   { key: 'loom_waste', label: 'Estimated Loom Waste', placeholder: (u) => `22 ${u}` },
 ];
 
@@ -82,6 +93,7 @@ export default function ProjectNotesPanel({
 
   const length = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode,
@@ -95,6 +107,10 @@ export default function ProjectNotesPanel({
     mode: treadlingMode,
   });
   const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+  const totalPicks = totalPicksNeeded({
+    weftPicks,
+    treadlingRepeats: treadling?.total,
+  });
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
@@ -103,7 +119,12 @@ export default function ProjectNotesPanel({
     customCount: projectNotes.threading_repeats,
     mode: repeatMode,
   });
-  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi);
+  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
+    reedLength: projectNotes.reed_length,
+    plannedWidth: projectNotes.planned_width,
+    totalEnds: threading?.endsNeeded,
+    units,
+  });
   const yarnRows = yarnUsage({
     warpColors,
     weftColors,
@@ -114,7 +135,7 @@ export default function ProjectNotesPanel({
     lengthNeededInches: length?.inches,
     wovenLengthInches: length?.wovenWithTakeUpInches,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: repeats,
+    treadlingRepeats: treadling?.total ?? repeats,
   });
 
   const yarnColorsSignature = yarnRows.map((row) => normalizeYarnColor(row.color)).join('|');
@@ -145,7 +166,7 @@ export default function ProjectNotesPanel({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {INPUTS.map((field) => (
           <div key={field.key} className="space-y-1">
             <Label htmlFor={`pn-${field.key}`} className="text-xs font-medium">
@@ -161,7 +182,9 @@ export default function ProjectNotesPanel({
             />
           </div>
         ))}
+      </div>
 
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
           <div className="flex items-center gap-1.5">
@@ -204,9 +227,17 @@ export default function ProjectNotesPanel({
         </div>
 
         <Calculated
+          label="Total Ends"
+          value={threading?.endsNeeded ? `${threading.endsNeeded} ends` : ''}
+          hint={repeatMode === 'custom'
+            ? 'Your custom repeat count × warp ends in the draft'
+            : 'EPI × planned weaving width across the threading'}
+        />
+
+        <Calculated
           label="Length Needed"
           value={length ? formatLength(length.value, units) : ''}
-          hint="Needed finished length + loom waste + take up"
+          hint="Needed finished length + (fringe × 2) + loom waste + take up"
         />
 
         <div className="space-y-1">
@@ -232,11 +263,9 @@ export default function ProjectNotesPanel({
         </div>
 
         <Calculated
-          label="Total Ends"
-          value={threading?.endsNeeded ? `${threading.endsNeeded} ends` : ''}
-          hint={repeatMode === 'custom'
-            ? 'Your custom repeat count × warp ends in the draft'
-            : 'EPI × planned weaving width across the threading'}
+          label="Total Picks"
+          value={totalPicks ? `${totalPicks.toLocaleString()} picks` : ''}
+          hint="Treadling rows × treadling repeats"
         />
       </div>
 
@@ -250,7 +279,7 @@ export default function ProjectNotesPanel({
               This reed is too fine for {projectNotes.epi} ends per inch (less than one end per dent).
             </p>
           ) : (
-            <div className="space-y-0.5 tabular-nums">
+            <div className="space-y-1 tabular-nums">
               <p className="font-heading text-base text-foreground">
                 {sley.repeat.period === 1
                   ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
@@ -260,6 +289,27 @@ export default function ProjectNotesPanel({
                 <p className="text-xs text-muted-foreground">
                   Repeats every {sley.repeat.period} dents · {sley.repeat.count} times per inch
                 </p>
+              )}
+              {sley.centering && (
+                <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
+                  <p>
+                    Total reed dents: <strong className="text-foreground">{sley.centering.totalReedDents}</strong> dents
+                    {sley.centering.usedDents !== null && (
+                      <> · Sleyed width: <strong className="text-foreground">{sley.centering.usedDents}</strong> dents</>
+                    )}
+                  </p>
+                  {sley.centering.reedTooShort ? (
+                    <p className="font-semibold text-destructive">
+                      Weaving width needs {sley.centering.usedDents} dents, which exceeds this {sley.centering.totalReedDents}-dent reed.
+                    </p>
+                  ) : sley.centering.leftEmptyDents !== null ? (
+                    <p>
+                      Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedInchesEachSide.toFixed(2)} in each side).
+                    </p>
+                  ) : (
+                    <p>Add Planned Weaving Width to calculate centered empty dents on each side.</p>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -284,7 +334,7 @@ export default function ProjectNotesPanel({
           onChange={onYarnChange}
         />
         <p className="text-[11px] leading-tight text-muted-foreground">
-          EPI, PPI, and Reed DPI stay per inch even when dimensions are set to cm. Yardage uses your width, length, and repeats; grams are estimated from WPI, fiber, and ply.
+          EPI, PPI, and Reed DPI stay per inch even when dimensions are set to cm. Yardage uses your width, length, and repeats; grams are calculated only for stash yarns from their yards-to-grams ratio.
         </p>
       </div>
 

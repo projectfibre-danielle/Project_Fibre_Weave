@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
-import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { weavingDraftsApi } from '@/lib/supabaseDb';
+import React, { useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import confetti from 'canvas-confetti';
+import { toast } from 'sonner';
+import { completedProjectsApi, weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
 import DraftMissing from '@/components/companion/DraftMissing';
 import PickPanel from '@/components/companion/PickPanel';
@@ -13,15 +15,21 @@ import useCompanionSession from '@/hooks/useCompanionSession';
 import { detectRepeat, pickSequence, yarnNameFor } from '@/lib/companionPlans';
 import DraftImage from '@/components/companion/DraftImage';
 import WeftColorRuns from '@/components/companion/WeftColorRuns';
-import { formatLength, lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
+import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
+import { formatRepeats } from '@/lib/threadingRepeats';
 
 export default function WeavingCompanion() {
   const { draftId } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [completing, setCompleting] = useState(false);
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
     queryFn: () => weavingDraftsApi.get(draftId),
     enabled: !!draftId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const picks = useMemo(
@@ -48,6 +56,7 @@ export default function WeavingCompanion() {
   const woven = total ? Math.round((current / total) * 100) : 0;
   const lengthInfo = lengthNeeded({
     plannedLength: draft.planned_length,
+    fringe: draft.fringe,
     loomWaste: draft.loom_waste,
     takeUp: draft.take_up,
     takeUpMode: draft.take_up_mode,
@@ -58,11 +67,64 @@ export default function WeavingCompanion() {
   const plan = treadlingRepeatPlan({
     ppi: draft.ppi,
     lengthInches: lengthInfo?.wovenWithTakeUpInches,
-    weftPicks: draft.weft_picks,
+    weftPicks: draft.weft_picks || total,
     customCount: draft.treadling_repeats,
     mode: draft.treadling_repeat_mode,
   });
   const repeats = plan ? Math.max(1, Math.ceil(plan.total)) : null;
+  const repeatsLabel = plan ? `${formatRepeats(plan.total)}x` : '';
+  const plannedTotalPicks = totalPicksNeeded({
+    weftPicks: draft.weft_picks || total,
+    treadlingRepeats: plan?.total,
+  });
+
+  const handleWeaveComplete = async () => {
+    if (completing) return;
+    setCompleting(true);
+    try {
+      try {
+        confetti({
+          particleCount: 95,
+          spread: 75,
+          origin: { y: 0.7 },
+        });
+      } catch {
+        // Confetti is decorative; ignore canvas errors
+      }
+
+      let record = await completedProjectsApi.getByDraftId(draft.id);
+      if (!record) {
+        record = await completedProjectsApi.create({
+          draft_id: draft.id,
+          draft_title: draft.title || 'Untitled Draft',
+          units: draft.units || 'in',
+          weaving_width: draft.planned_width || null,
+          planned_length: draft.planned_length || null,
+          fringe: draft.fringe || null,
+          ppi: draft.ppi || null,
+          epi: draft.epi || null,
+          reed_dpi: draft.reed_dpi || null,
+          reed_length: draft.reed_length || null,
+          total_picks: plannedTotalPicks || null,
+          yarn_details: draft.yarn_details || [],
+          draft_snapshot: draft,
+          yarn_deducted: false,
+          notes: '',
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['completed-projects'] });
+      navigate(`/completed/${record.id}`, {
+        state: {
+          justCompleted: true,
+          completedProject: record,
+          draft,
+        },
+      });
+    } catch (err) {
+      toast.error(err?.message || 'Could not save completed project.');
+      setCompleting(false);
+    }
+  };
 
   return (
     <div className="flex-1 bg-background p-3 md:p-6">
@@ -127,9 +189,10 @@ export default function WeavingCompanion() {
               Treadling repeats every {repeat.period} picks · {repeat.count} times
             </p>
           )}
-          {repeats && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Weave the treadling {`${repeats}x`} to reach {lengthInfo ? formatLength(lengthInfo.wovenWithTakeUp, lengthInfo.units) : 'the length needed'}.
+          {repeatsLabel && (
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+              Weave the treadling {repeatsLabel}
+              {plannedTotalPicks ? ` (${plannedTotalPicks.toLocaleString()} total picks)` : ''} to reach {lengthInfo ? formatLength(lengthInfo.wovenWithTakeUp, lengthInfo.units) : 'the length needed'}.
             </p>
           )}
         </div>
@@ -149,6 +212,8 @@ export default function WeavingCompanion() {
           yarnDetails={draft.yarn_details || []}
           brackets={draft.treadling_brackets || []}
           repeats={repeats}
+          repeatsLabel={repeatsLabel}
+          totalPicks={plannedTotalPicks}
         />
 
         <TieUpPlan
@@ -167,6 +232,29 @@ export default function WeavingCompanion() {
             <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{draft.notes}</p>
           </section>
         )}
+
+        <section className="rounded-2xl border border-primary/30 bg-card p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-heading text-lg font-bold text-foreground">Finished weaving?</h2>
+            <p className="text-xs text-muted-foreground font-body">
+              Record finished wet-finishing measurements, shrinkage, total take-up, and subtract used yarn from your stash.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="lg"
+            disabled={completing}
+            onClick={handleWeaveComplete}
+            className="rounded-full gap-2 font-body font-semibold whitespace-nowrap shrink-0"
+          >
+            {completing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            Weave Complete
+          </Button>
+        </section>
       </div>
     </div>
   );

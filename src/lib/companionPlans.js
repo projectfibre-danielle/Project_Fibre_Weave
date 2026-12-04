@@ -82,8 +82,9 @@ export function detectRepeat(sequence = []) {
   return { unit: sequence, period: total, count: 1 };
 }
 
-// Ends per dent for one inch of warp, spread as evenly as the reed allows.
-export function sleyingPlan(epi, reedSize) {
+// Ends per dent for one inch of warp, spread as evenly as the reed allows,
+// plus centered empty-dent spacing when reedLength is supplied.
+export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds, units = 'in' } = {}) {
   const ends = parseFloat(epi);
   const reed = Math.round(parseFloat(reedSize));
   if (!Number.isFinite(ends) || ends <= 0 || !Number.isFinite(reed) || reed <= 0) return null;
@@ -102,7 +103,53 @@ export function sleyingPlan(epi, reedSize) {
     }
   }
   const repeat = detectRepeat(dents);
-  return { even: true, dents, repeat, perDent: ends / reed, base };
+
+  const rawReedLength = parseFloat(reedLength);
+  const rawWidth = parseFloat(plannedWidth);
+  const rawTotalEnds = parseFloat(totalEnds);
+
+  let centering = null;
+  if (Number.isFinite(rawReedLength) && rawReedLength > 0) {
+    const reedInches = units === 'cm' ? rawReedLength / 2.54 : rawReedLength;
+    const totalReedDents = Math.round(reedInches * reed);
+    const widthInches = Number.isFinite(rawWidth) && rawWidth > 0
+      ? (units === 'cm' ? rawWidth / 2.54 : rawWidth)
+      : (Number.isFinite(rawTotalEnds) && rawTotalEnds > 0 ? rawTotalEnds / ends : null);
+
+    if (widthInches !== null && widthInches > 0) {
+      const usedDents = Math.round(widthInches * reed);
+      const reedTooShort = usedDents > totalReedDents;
+      const unusedDents = Math.max(0, totalReedDents - usedDents);
+      const leftEmptyDents = Math.floor(unusedDents / 2);
+      const rightEmptyDents = unusedDents - leftEmptyDents;
+      const unusedInchesEachSide = Math.max(0, (reedInches - widthInches) / 2);
+      centering = {
+        reedInches,
+        widthInches,
+        totalReedDents,
+        usedDents,
+        unusedDents,
+        leftEmptyDents,
+        rightEmptyDents,
+        unusedInchesEachSide,
+        reedTooShort,
+      };
+    } else {
+      centering = {
+        reedInches,
+        widthInches: null,
+        totalReedDents,
+        usedDents: null,
+        unusedDents: null,
+        leftEmptyDents: null,
+        rightEmptyDents: null,
+        unusedInchesEachSide: null,
+        reedTooShort: false,
+      };
+    }
+  }
+
+  return { even: true, dents, repeat, perDent: ends / reed, base, centering };
 }
 
 export function hexOf(value, fallback = '#2d1f3d') {

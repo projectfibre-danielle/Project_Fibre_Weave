@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { draftRevisionsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { draftRevisionsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi, yarnStashApi } from '@/lib/supabaseDb';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/lib/AuthContext';
 import { toast } from 'sonner';
 import useUndoRedo from '@/lib/useUndoRedo';
 import useCopyPaste from '@/lib/useCopyPaste';
@@ -34,8 +35,10 @@ const EMPTY_PROJECT_NOTES = {
   epi: '',
   ppi: '',
   reed_dpi: '',
+  reed_length: '',
   planned_width: '',
   planned_length: '',
+  fringe: '',
   loom_waste: '',
   take_up: '',
   threading_repeats: '',
@@ -52,8 +55,10 @@ function projectNotesFromDraft(d) {
     epi: d.epi || '',
     ppi: d.ppi || '',
     reed_dpi: d.reed_dpi || '',
+    reed_length: d.reed_length != null ? String(d.reed_length) : '',
     planned_width: d.planned_width || '',
     planned_length: d.planned_length || '',
+    fringe: d.fringe != null ? String(d.fringe) : '',
     loom_waste: d.loom_waste || '',
     take_up: d.take_up || '',
     threading_repeats: d.threading_repeats || '',
@@ -136,6 +141,13 @@ export default function DraftEditor() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
+  const canLoadStash = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
+  const { data: stashItems = [] } = useQuery({
+    queryKey: ['yarn-stash', user?.id],
+    queryFn: () => yarnStashApi.list(),
+    enabled: canLoadStash,
+  });
   // Saved drafts and .wif imports hold the editor on a loading screen until laid out
   const [loadingDraft, setLoadingDraft] = useState(
     location.state?.draft
@@ -192,35 +204,43 @@ export default function DraftEditor() {
       const saved = draftId
         ? await weavingDraftsApi.update(draftId, data)
         : await weavingDraftsApi.create(data);
-      // Snapshot every save into the draft's revision history
-      await draftRevisionsApi.create({
-        draft_id: saved.id,
-        title: data.title,
-        shafts: data.shafts,
-        treadles: data.treadles,
-        warp_ends: data.warp_ends,
-        weft_picks: data.weft_picks,
-        threading: data.threading,
-        tie_up: data.tie_up,
-        countermarch_tie_up: data.countermarch_tie_up,
-        treadling: data.treadling,
-        warp_colors: data.warp_colors,
-        weft_colors: data.weft_colors,
-        notes: data.notes,
-        threading_brackets: data.threading_brackets,
-        treadling_brackets: data.treadling_brackets,
-        ...projectNotesFromDraft(data),
-        sinking_shaft: data.sinking_shaft,
-        countermarch: data.countermarch,
-        multiple_treadles: data.multiple_treadles,
-      });
+      // Snapshot every save into the draft's revision history (non-fatal if revision columns differ)
+      try {
+        await draftRevisionsApi.create({
+          draft_id: saved.id,
+          title: data.title,
+          shafts: data.shafts,
+          treadles: data.treadles,
+          warp_ends: data.warp_ends,
+          weft_picks: data.weft_picks,
+          threading: data.threading,
+          tie_up: data.tie_up,
+          countermarch_tie_up: data.countermarch_tie_up,
+          treadling: data.treadling,
+          warp_colors: data.warp_colors,
+          weft_colors: data.weft_colors,
+          notes: data.notes,
+          threading_brackets: data.threading_brackets,
+          treadling_brackets: data.treadling_brackets,
+          ...projectNotesFromDraft(data),
+          sinking_shaft: data.sinking_shaft,
+          countermarch: data.countermarch,
+          multiple_treadles: data.multiple_treadles,
+        });
+      } catch {
+        // Primary draft save succeeded; skip blocking on optional revision logging
+      }
       return saved;
     },
     onSuccess: (result) => {
       setLimitMessage('');
-      if (!draftId && result?.id) setDraftId(result.id);
+      if (result?.id) {
+        if (!draftId) setDraftId(result.id);
+        queryClient.setQueryData(['draft', result.id], result);
+        queryClient.invalidateQueries({ queryKey: ['draft', result.id] });
+        queryClient.invalidateQueries({ queryKey: ['draft-revisions', result.id] });
+      }
       queryClient.invalidateQueries({ queryKey: ['drafts'] });
-      queryClient.invalidateQueries({ queryKey: ['draft-revisions', result?.id || draftId] });
       toast.success('Draft saved! ✨');
     },
     onError: (err) => {
@@ -266,6 +286,7 @@ export default function DraftEditor() {
         title,
         notes,
         projectNotes,
+        stash: stashItems,
         sinkingShaft,
         countermarch,
         multipleTreadles,
@@ -501,6 +522,7 @@ export default function DraftEditor() {
   };
 
   const handleLoadDraft = (d) => {
+    setLimitMessage('');
     setTitle(d.title || 'Untitled Draft');
     setNotes(d.notes || '');
     setProjectNotes(projectNotesFromDraft(d));
@@ -527,6 +549,7 @@ export default function DraftEditor() {
   };
 
   const handleCreateDraft = ({ shafts, treadles, warpEnds, weftPicks, sinkingShaft, countermarch, multipleTreadles }) => {
+    setLimitMessage('');
     setDraftId(null);
     setTitle('Untitled Draft');
     setNotes('');
@@ -555,6 +578,7 @@ export default function DraftEditor() {
   };
 
   const handleImport = ({ title: t, notes: n, state, multipleTreadles: multi }) => {
+    setLimitMessage('');
     setDraftId(null);
     setTitle(t);
     setNotes(n);
@@ -763,6 +787,8 @@ export default function DraftEditor() {
           ...(existing || {}),
           color: row.color,
           stash_id: chosen.id,
+          stash_grams: chosen.grams ?? '',
+          stash_yards: chosen.yards ?? '',
           name: chosen.name || '',
           wpi: chosen.wpi || '',
           fiber: chosen.fiber || '',
@@ -839,6 +865,7 @@ export default function DraftEditor() {
   // The length the warp has to be, then how many treadling repeats fill it.
   const lengthInfo = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode: projectNotes.take_up_mode,

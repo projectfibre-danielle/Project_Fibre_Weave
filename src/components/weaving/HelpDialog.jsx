@@ -88,18 +88,18 @@ const SECTIONS = [
     caption: 'Project Notes panel inside the Editor: live calculations for Length Needed, Total Ends, Reed Sley Plan, and Yarns Used.',
     groups: [
       {
-        title: 'Sett, dimensions, waste & take-up',
+        title: 'Sett, dimensions, fringe, waste & take-up',
         tips: [
           'Choose inches (in) or centimeters (cm) at the top right of Project Notes. EPI, PPI, and Reed DPI always stay per inch.',
-          'Enter Planned Weaving Width, Needed Finished Length, Estimated Loom Waste, and Estimated Take Up (either % or a length in in/cm) to calculate Length Needed and Total Ends.',
-          'Once EPI and Reed DPI are entered, the Reed Sley Plan tells you exactly how many ends to sley per dent (including alternating repeats like 1-2 ends per dent).',
+          'Enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
+          'Once EPI, Reed DPI, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
         ],
       },
       {
         title: 'Repeats, yarns used, stash check & more notes',
         tips: [
           'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and EPI/PPI) or switch to Custom to enter your own repeat count.',
-          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage. Add WPI, Fiber, and Ply to calculate yarn count and estimated grams.',
+          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage; grams are calculated automatically for yarns linked from your Yarn Stash using their yards-to-grams ratio.',
           'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
           'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',
         ],
@@ -117,15 +117,15 @@ const SECTIONS = [
         tips: [
           'Save your draft first, then click Warping in the Editor toolbar or Warping Companion on any card in your Library.',
           'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and track overall progress.',
-          'Review Warp Color Runs, full Threading Order with bracketed repeats, Tie-up chart, and an editable Reed Sleying Plan that saves your reed size.',
+          'Review Warp Color Runs, full Threading Order with bracketed repeats, Tie-up chart, and an editable centered Reed Sleying Plan.',
         ],
       },
       {
-        title: 'Weaving Companion (loom-side pick tracker)',
+        title: 'Weaving Companion & Weave Complete',
         tips: [
           'Open Weaving in the Editor toolbar or Weaving Companion from your Library to follow picks at the loom.',
-          'Each step highlights which treadles to press, which shafts lift or sink, and which weft color to throw — your progress saves automatically as you advance.',
-          'Tap any row in the Pick Sequence list to jump straight to that pick, or view Weft Color Runs and repeat totals for your planned woven length.',
+          'Each step highlights which treadles to press, which shafts lift or sink, and which weft color to throw — saved draft changes sync automatically.',
+          'Click Weave Complete at the bottom of the Weaving Companion when finished to open a Completed Project note card with finished dimensions, shrinkage, total take-up, and one-click Yarn Stash deduction.',
         ],
       },
     ],

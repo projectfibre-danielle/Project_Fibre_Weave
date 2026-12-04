@@ -11,6 +11,8 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
     queryKey,
     queryFn: () => companionSessionsApi.listForDraft(draftId, kind),
     enabled: !!draftId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const existing = sessions[0] || null;
@@ -18,6 +20,13 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
   const [reedSize, setReedSize] = useState(null);
   const [recordId, setRecordId] = useState(null);
   const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setReady(false);
+    setPosition(0);
+    setReedSize(null);
+    setRecordId(null);
+  }, [draftId, kind]);
 
   useEffect(() => {
     if (isLoading || ready) return;

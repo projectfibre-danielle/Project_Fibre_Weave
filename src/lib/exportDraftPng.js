@@ -1,8 +1,9 @@
-import { parseYarnEffect } from '@/lib/yarnEffects';
+import { normalizeYarnColor, parseYarnEffect } from '@/lib/yarnEffects';
 import {
   formatLength,
-  gramsFor,
   lengthNeeded,
+  stashGramsNeeded,
+  totalPicksNeeded,
   treadlingRepeatPlan,
   unitLabel,
   yarnSpec,
@@ -250,12 +251,13 @@ function computeDrawdown(draft, sinkingShaft, countermarch) {
   return rows;
 }
 
-function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, warpColors, weftColors }) {
+function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, warpColors, weftColors, stash = [] }) {
   const units = projectNotes.units || 'in';
   const takeUpMode = projectNotes.take_up_mode || 'percent';
 
   const length = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode,
@@ -269,6 +271,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     mode: projectNotes.treadling_repeat_mode,
   });
   const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+  const totalPicks = totalPicksNeeded({ weftPicks, treadlingRepeats: treadling?.total });
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
@@ -287,15 +290,17 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     lengthNeededInches: length?.inches,
     wovenLengthInches: length?.wovenWithTakeUpInches,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: repeats,
+    treadlingRepeats: treadling?.total ?? repeats,
   });
 
   const defs = [
     { key: 'epi', label: 'EPI' },
     { key: 'ppi', label: 'PPI' },
     { key: 'reed_dpi', label: 'Reed DPI' },
+    { key: 'reed_length', label: 'Reed length', length: true },
     { key: 'planned_width', label: 'Planned weaving width', length: true },
     { key: 'planned_length', label: 'Needed finished length', length: true },
+    { key: 'fringe', label: 'Fringe (each end)', length: true },
     { key: 'loom_waste', label: 'Estimated loom waste', length: true },
     { key: 'take_up', label: 'Estimated take up' },
   ];
@@ -314,17 +319,27 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
       return { label: row.label, value };
     });
 
-  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi);
+  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
+    reedLength: projectNotes.reed_length,
+    plannedWidth: projectNotes.planned_width,
+    totalEnds: threading?.endsNeeded,
+    units,
+  });
   if (sley) {
+    const baseText = sley.tooFine
+      ? `Reed too fine (${projectNotes.epi} EPI)`
+      : sley.repeat.period === 1
+        ? `${sley.base} end${sley.base === 1 ? '' : 's'}/dent`
+        : `${sley.repeat.unit.join('-')} ends/dent`;
+    const centerText =
+      sley.centering && sley.centering.leftEmptyDents !== null && !sley.centering.reedTooShort
+        ? ` · ${sley.centering.leftEmptyDents}L / ${sley.centering.rightEmptyDents}R empty`
+        : '';
     const sleyRow = {
       label: 'Reed sley plan',
-      value: sley.tooFine
-        ? `Reed too fine for ${projectNotes.epi} EPI`
-        : sley.repeat.period === 1
-          ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
-          : `Sley ${sley.repeat.unit.join('-')} ends per dent · repeats every ${sley.repeat.period} dents`,
+      value: `${baseText}${centerText}`,
     };
-    const reedIndex = rows.findIndex((r) => r.label === 'Reed DPI');
+    const reedIndex = rows.findIndex((r) => r.label === 'Reed length' || r.label === 'Reed DPI');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);
     else rows.push(sleyRow);
   }
@@ -333,8 +348,9 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
   if (threading) rows.push({ label: 'Threading repeats', value: threading.label });
   if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends` });
   if (repeats) rows.push({ label: 'Treadling repeats', value: `${repeats}x` });
+  if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
 
-  return { rows, yarns, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
+  return { rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
 }
 
 /**
@@ -347,6 +363,7 @@ export async function exportDraftPng({
   title = 'Untitled Draft',
   notes = '',
   projectNotes = {},
+  stash = [],
   sinkingShaft = false,
   countermarch = false,
   multipleTreadles = false,
@@ -415,6 +432,7 @@ export async function exportDraftPng({
     weftPicks,
     warpColors: draft.warpColors,
     weftColors: draft.weftColors,
+    stash,
   });
   const hasNotes = notesData.rows.length > 0 || notesData.yarns.length > 0 || notesData.notes.length > 0;
 
@@ -769,15 +787,21 @@ export async function exportDraftPng({
       cursorY += 18;
 
       notesData.yarns.forEach((row) => {
-        const detail = notesData.details.find((item) => item.color === row.color) || {};
+        const targetColor = normalizeYarnColor(row.color);
+        const detail =
+          notesData.details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
         const spec = yarnSpec({
           wpi: detail.wpi,
           fiber: detail.fiber,
           construction: detail.construction,
         });
+        const stashItem = detail.stash_id
+          ? (notesData.stash || []).find((entry) => entry.id === detail.stash_id)
+          : null;
+        const stashSource = stashItem || (detail.stash_id ? detail : null);
         const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
-        const warpGrams = gramsFor(row.warpYards, spec);
-        const weftGrams = gramsFor(row.weftYards, spec);
+        const warpGrams = stashGramsNeeded(row.warpYards, stashSource);
+        const weftGrams = stashGramsNeeded(row.weftYards, stashSource);
 
         drawYarnCell(ctx, PAD, cursorY + 2, 10, 10, row.color);
         ctx.strokeStyle = theme.border;

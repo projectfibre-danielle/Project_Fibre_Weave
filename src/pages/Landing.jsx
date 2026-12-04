@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Heart } from 'lucide-react';
 import SampleDraftPreview from '@/components/landing/SampleDraftPreview';
 import { useAuth } from '@/lib/AuthContext';
 import ProfileMenu from '@/components/account/ProfileMenu';
@@ -12,19 +12,53 @@ export default function Landing() {
 
   return (
     <div className="flex-1 bg-background">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-5 py-5">
-        <Link
-          to="/"
-          className="font-heading text-base tracking-tight text-foreground whitespace-nowrap shrink-0 hover:text-primary transition-colors"
-        >
-          Project Fibre: Weave
-        </Link>
-        <div className="flex items-center gap-3 shrink-0">
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
+        <div className="flex flex-wrap items-center gap-5">
+          <Link
+            to="/"
+            className="font-heading text-base tracking-tight text-foreground whitespace-nowrap shrink-0 hover:text-primary transition-colors"
+          >
+            Project Fibre: Weave
+          </Link>
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4">
+            <Link
+              to="/about"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              About
+            </Link>
+            <Link
+              to="/contact"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Contact
+            </Link>
+            <Link
+              to="/privacy"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Privacy Policy
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-full font-body font-semibold gap-1.5 border-primary/40 bg-card/90 text-foreground hover:bg-card whitespace-nowrap shrink-0"
+          >
+            <a href="https://ko-fi.com/projectfibre" target="_blank" rel="noopener noreferrer">
+              <Heart className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+              Giving Fibre
+            </a>
+          </Button>
           {isAuthenticated ? (
             <>
               <Link
                 to="/library"
-                className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+                className="font-body text-sm font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors px-1"
               >
                 My library
               </Link>
@@ -39,7 +73,7 @@ export default function Landing() {
             <>
               <Link
                 to="/login"
-                className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+                className="font-body text-sm font-medium text-foreground/80 hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors px-1"
               >
                 Sign in
               </Link>
