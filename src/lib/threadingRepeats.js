@@ -15,6 +15,43 @@ export const formatRepeats = (value) => {
   return `${Math.round(n * 10) / 10}x`;
 };
 
+/**
+ * Assign vertical lanes (0 = top, higher = bottom) to horizontal brackets so
+ * overlapping brackets always stack shortest-at-top to longest-at-bottom.
+ */
+export function assignHorizontalBracketLanes(brackets = []) {
+  if (!Array.isArray(brackets) || !brackets.length) return [];
+  const indexed = brackets.map((b, idx) => ({
+    ...b,
+    _idx: idx,
+    _span: Math.max(0, (b.end ?? 0) - (b.start ?? 0) + 1),
+  }));
+  const ordered = [...indexed].sort(
+    (a, b) => a._span - b._span || (a.start ?? 0) - (b.start ?? 0) || a._idx - b._idx
+  );
+  const laneRanges = [];
+  const assigned = new Map();
+
+  for (const item of ordered) {
+    let lane = 0;
+    while (lane < laneRanges.length) {
+      const overlaps = laneRanges[lane].some(
+        (r) => !((item.end ?? 0) < r.start || (item.start ?? 0) > r.end)
+      );
+      if (!overlaps) break;
+      lane += 1;
+    }
+    if (!laneRanges[lane]) laneRanges[lane] = [];
+    laneRanges[lane].push({ start: item.start ?? 0, end: item.end ?? 0 });
+    assigned.set(item._idx, lane);
+  }
+
+  return indexed.map(({ _idx, _span, ...rest }) => ({
+    ...rest,
+    lane: assigned.get(_idx) ?? 0,
+  }));
+}
+
 export function threadingRepeatPlan({
   epi,
   plannedWidth,
@@ -44,19 +81,52 @@ export function threadingRepeatPlan({
 
   const whole = Math.floor(total);
   const partialEnds = Math.max(0, Math.round((total - whole) * count));
-  const brackets = [];
+  const rawBrackets = [];
   const hasWhole = whole >= 2;
   const hasPartial = partialEnds > 0;
-  // A single pass over the threading is no repeat at all, so it stays unmarked.
-  // Visually place the smallest (partial) bracket at the top (lane 0) and the
-  // longest (full) bracket at the bottom (lane 1), while keeping the partial
-  // bracket last in the array so the Warping Companion still reads it last.
+  // Keep whole first and partial second so the Warping Companion reads partial last.
   if (hasWhole) {
-    brackets.push({ start: 0, end: count - 1, count: whole, lane: hasPartial ? 1 : 0 });
+    rawBrackets.push({ start: 0, end: count - 1, count: whole, lane: hasPartial ? 1 : 0 });
   }
   if (hasPartial) {
-    brackets.push({ start: 0, end: partialEnds - 1, count: 1, lane: 0 });
+    rawBrackets.push({ start: 0, end: partialEnds - 1, count: 1, lane: 0 });
   }
+  const brackets = assignHorizontalBracketLanes(rawBrackets);
 
   return { total, whole, partialEnds, endsNeeded, brackets, label: formatRepeats(total) };
+}
+
+export function planFromThreadingBrackets(brackets = [], threadCount = 0) {
+  const count = Math.max(0, Math.round(num(threadCount) || 0));
+  if (!count || !Array.isArray(brackets) || !brackets.length) return null;
+
+  const full = brackets.find(
+    (b) => (b.start ?? 0) === 0 && (b.end ?? 0) === count - 1 && (Number(b.count) || 0) >= 1
+  );
+  if (!full) return null;
+
+  const partial = brackets.find(
+    (b) => b !== full && (b.start ?? 0) === 0 && (b.end ?? 0) >= 0 && (b.end ?? 0) < count - 1
+  );
+  const whole = Math.max(0, Math.round(Number(full.count) || 0));
+  const partialEnds = partial
+    ? Math.max(
+        0,
+        Math.min(
+          count,
+          ((partial.end ?? 0) - (partial.start ?? 0) + 1) * Math.max(1, Math.round(Number(partial.count) || 1))
+        )
+      )
+    : 0;
+  const total = whole + partialEnds / count;
+  if (total <= 0) return null;
+
+  return {
+    total,
+    whole,
+    partialEnds,
+    endsNeeded: whole * count + partialEnds,
+    brackets: assignHorizontalBracketLanes(brackets),
+    label: formatRepeats(total),
+  };
 }

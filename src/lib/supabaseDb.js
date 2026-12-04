@@ -179,11 +179,21 @@ export const weavingDraftsApi = {
       );
     } catch (error) {
       const msg = String(error?.message || '');
-      if (
-        /40\s*saved?\s*drafts|40[- ]draft|draft\s*limit/i.test(msg) ||
-        (error?.code === 'P0001' && /draft|limit/i.test(msg))
-      ) {
+      const mentions40 = /\b40\b/.test(msg);
+      const isTriggerOrRlsLimit =
+        error?.code === 'P0001' ||
+        error?.code === '42501' ||
+        /draft\s*limit|can_create_weaving_draft|row-level security/i.test(msg);
+
+      if (mentions40) {
         throw new DraftLimitError();
+      }
+      if (isTriggerOrRlsLimit && existingCount < MAX_DRAFTS) {
+        const dbErr = new Error(
+          `Your Supabase database blocked saving at ${existingCount} drafts because a database trigger or RLS policy still enforces the old 10-draft limit. Update can_create_weaving_draft and enforce_free_draft_limit to 40 in your Supabase SQL Editor.`
+        );
+        dbErr.code = 'DB_DRAFT_LIMIT_OUTDATED';
+        throw dbErr;
       }
       throw error;
     }
