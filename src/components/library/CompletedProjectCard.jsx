@@ -55,7 +55,10 @@ export default function CompletedProjectCard({ project, onDelete }) {
         </div>
 
         <p className="text-[11px] text-muted-foreground font-body">
-          Completed {project.updated_date ? moment(project.updated_date).fromNow() : project.created_date ? moment(project.created_date).fromNow() : 'recently'}
+          Completed{' '}
+          {project.completed_at || project.updated_at || project.created_at
+            ? moment(project.completed_at || project.updated_at || project.created_at).fromNow()
+            : 'recently'}
         </p>
 
         <div className="space-y-0.5 pt-1 font-body text-xs tabular-nums text-muted-foreground">
