@@ -53,7 +53,7 @@ export default function WarpingCompanion() {
   const current = Math.min(session.position, Math.max(warpEnds - 1, 0));
   const order = threadingOrder(draft.threading, warpEnds);
   // The threading repeats worked out for the draft, or the ones marked by hand.
-  const plan = threadingRepeatPlan({
+  const autoOrCustomPlan = threadingRepeatPlan({
     epi: draft.epi,
     plannedWidth: draft.planned_width,
     units: draft.units,
@@ -61,6 +61,16 @@ export default function WarpingCompanion() {
     customCount: draft.threading_repeats,
     mode: draft.threading_repeat_mode,
   });
+  const fallbackRepeatNum = parseFloat(String(draft.threading_repeats || '').replace(/[^\d.]/g, ''));
+  const plan =
+    autoOrCustomPlan ||
+    (Number.isFinite(fallbackRepeatNum) && fallbackRepeatNum > 0
+      ? threadingRepeatPlan({
+          threadCount: warpEnds,
+          customCount: fallbackRepeatNum,
+          mode: 'custom',
+        })
+      : null);
   const threadingBrackets = plan?.brackets.length ? plan.brackets : (draft.threading_brackets || []);
   const color = colors[current] || '#2d1f3d';
   const shaft = order[current] || 0;
@@ -100,9 +110,11 @@ export default function WarpingCompanion() {
         <CompanionHeader kind="warping" draftId={draftId} draftTitle={draft.title} draft={draft} />
 
         <WarpColorRuns
-          colors={colors}
+          draftId={draftId}
+          colors={colors.slice(0, warpEnds || colors.length)}
           yarnDetails={draft.yarn_details || []}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
+          repeatPlan={plan}
         />
 
         <WarpEndPanel

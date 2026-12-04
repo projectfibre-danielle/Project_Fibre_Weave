@@ -45,10 +45,17 @@ export function threadingRepeatPlan({
   const whole = Math.floor(total);
   const partialEnds = Math.max(0, Math.round((total - whole) * count));
   const brackets = [];
+  const hasWhole = whole >= 2;
+  const hasPartial = partialEnds > 0;
   // A single pass over the threading is no repeat at all, so it stays unmarked.
-  if (whole >= 2) brackets.push({ start: 0, end: count - 1, count: whole, lane: 0 });
-  if (partialEnds > 0) {
-    brackets.push({ start: 0, end: partialEnds - 1, count: 1, lane: whole >= 2 ? 1 : 0 });
+  // Visually place the smallest (partial) bracket at the top (lane 0) and the
+  // longest (full) bracket at the bottom (lane 1), while keeping the partial
+  // bracket last in the array so the Warping Companion still reads it last.
+  if (hasWhole) {
+    brackets.push({ start: 0, end: count - 1, count: whole, lane: hasPartial ? 1 : 0 });
+  }
+  if (hasPartial) {
+    brackets.push({ start: 0, end: partialEnds - 1, count: 1, lane: 0 });
   }
 
   return { total, whole, partialEnds, endsNeeded, brackets, label: formatRepeats(total) };
