@@ -9,7 +9,7 @@ import {
   yarnSpec,
   yarnUsage,
 } from '@/lib/projectMath';
-import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { assignHorizontalBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 
 const CELL = 18;
@@ -393,8 +393,9 @@ export async function exportDraftPng({
   const drawdownW = threadingW;
   const drawdownH = weftPicks * CELL;
 
-  const hBracketLanes = threadingBrackets.length
-    ? Math.max(...threadingBrackets.map((b) => b.lane || 0)) + 1
+  const positionedThreadingBrackets = assignHorizontalBracketLanes(threadingBrackets);
+  const hBracketLanes = positionedThreadingBrackets.length
+    ? Math.max(...positionedThreadingBrackets.map((b) => b.lane || 0)) + 1
     : 0;
   const hBracketsH = hBracketLanes * 22;
 
@@ -517,7 +518,7 @@ export async function exportDraftPng({
   const warpLabelY = warpBarY - 13;
 
   // Repeat brackets above warp colors (mirrored right-to-left, flipped)
-  if (threadingBrackets.length) {
+  if (positionedThreadingBrackets.length) {
     const bracketsTop = warpLabelY - 6 - hBracketsH;
     ctx.strokeStyle = theme.bracket;
     ctx.fillStyle = theme.bracket;
@@ -526,7 +527,7 @@ export async function exportDraftPng({
     ctx.textBaseline = 'top';
     ctx.textAlign = 'center';
 
-    threadingBrackets.forEach((b) => {
+    positionedThreadingBrackets.forEach((b) => {
       const span = Math.max(0, b.end - b.start + 1);
       if (!span) return;
       const bx = leftX + (warpEnds - 1 - b.end) * CELL;

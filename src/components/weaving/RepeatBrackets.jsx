@@ -1,4 +1,5 @@
 import React from 'react';
+import { assignHorizontalBracketLanes } from '@/lib/threadingRepeats';
 
 const CELL = 18;
 const LANE = 22;
@@ -17,10 +18,13 @@ export default function RepeatBrackets({
 }) {
   if (!brackets.length || !count) return null;
   const horizontal = direction === 'horizontal';
+  const positionedBrackets = horizontal
+    ? assignHorizontalBracketLanes(brackets)
+    : brackets;
   // A printed export needs the deep brand plum so the marks stay legible on paper.
   const edge = forExport ? 'border-bracket' : 'border-primary';
   const ink = forExport ? 'text-bracket' : 'text-primary';
-  const lanes = Math.max(...brackets.map((bracket) => bracket.lane || 0)) + 1;
+  const lanes = Math.max(...positionedBrackets.map((bracket) => bracket.lane || 0)) + 1;
 
   return (
     <div
@@ -29,7 +33,7 @@ export default function RepeatBrackets({
         ? { width: count * CELL, height: LANE * lanes }
         : { width: 34, height: count * CELL }}
     >
-      {brackets.map((bracket, index) => {
+      {positionedBrackets.map((bracket, index) => {
         const span = Math.max(0, bracket.end - bracket.start + 1);
         const style = horizontal
           ? {

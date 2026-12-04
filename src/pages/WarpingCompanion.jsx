@@ -13,7 +13,7 @@ import TieUpPlan from '@/components/companion/TieUpPlan';
 import SleyingPlan from '@/components/companion/SleyingPlan';
 import useCompanionSession from '@/hooks/useCompanionSession';
 import { threadingOrder, yarnNameFor } from '@/lib/companionPlans';
-import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import DraftImage from '@/components/companion/DraftImage';
 
 export default function WarpingCompanion() {
@@ -70,7 +70,8 @@ export default function WarpingCompanion() {
           customCount: fallbackRepeatNum,
           mode: 'custom',
         })
-      : null);
+      : null) ||
+    planFromThreadingBrackets(draft.threading_brackets || [], warpEnds);
   const threadingBrackets = plan?.brackets.length ? plan.brackets : (draft.threading_brackets || []);
   const color = colors[current] || '#2d1f3d';
   const shaft = order[current] || 0;
@@ -115,6 +116,7 @@ export default function WarpingCompanion() {
           yarnDetails={draft.yarn_details || []}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
           repeatPlan={plan}
+          threadingBrackets={threadingBrackets}
         />
 
         <WarpEndPanel
