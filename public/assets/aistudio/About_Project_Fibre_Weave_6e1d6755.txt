@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE abiword PUBLIC "-//ABISOURCE//DTD AWML 1.0 Strict//EN" "http://www.abisource.com/awml.dtd">
+<abiword template="false" xmlns:ct="http://www.abisource.com/changetracking.dtd" xmlns:fo="http://www.w3.org/1999/XSL/Format" xmlns:math="http://www.w3.org/1998/Math/MathML" xid-max="4" xmlns:dc="http://purl.org/dc/elements/1.1/" styles="unlocked" fileformat="1.0" xmlns:svg="http://www.w3.org/2000/svg" xmlns:awml="http://www.abisource.com/awml.dtd" xmlns="http://www.abisource.com/awml.dtd" xmlns:xlink="http://www.w3.org/1999/xlink" version="0.99.2" xml:space="preserve" props="dom-dir:ltr; document-footnote-restart-section:0; document-endnote-type:numeric; document-endnote-place-enddoc:1; document-endnote-initial:1; lang:en-US; document-endnote-restart-section:0; document-footnote-restart-page:0; document-footnote-type:numeric; document-footnote-initial:1; document-endnote-place-endsection:0">
+<!-- ======================================================================== -->
+<!-- This file is an AbiWord document.                                        -->
+<!-- AbiWord is a free, Open Source word processor.                           -->
+<!-- More information about AbiWord is available at http://www.abisource.com/ -->
+<!-- You should not edit this file by hand.                                   -->
+<!-- ======================================================================== -->
+
+<metadata>
+<m key="abiword.date_last_changed">Thu Dec  3 21:58:41 2026
+</m>
+<m key="abiword.generator">AbiWord</m>
+<m key="dc.creator">Minty</m>
+<m key="dc.date">Thu Dec  3 21:58:41 2026
+</m>
+<m key="dc.format">application/x-abiword</m>
+</metadata>
+<rdf>
+</rdf>
+<history version="1" edit-time="3088" last-saved="1796360321" uid="2e62b1f6-ef98-11f1-99cc-b1046c3d1343">
+<version id="1" started="1796360321" uid="5fd4a56c-ef9f-11f1-99cc-b1046c3d1343" auto="0" top-xid="4"/>
+</history>
+<styles>
+<s type="P" name="Normal" followedby="Current Settings" props="font-family:Times New Roman; margin-top:0pt; color:000000; margin-left:0pt; text-position:normal; widows:2; font-style:normal; text-indent:0in; font-variant:normal; font-weight:normal; margin-right:0pt; font-size:12pt; text-decoration:none; margin-bottom:0pt; line-height:1.0; bgcolor:transparent; text-align:left; font-stretch:normal"/>
+</styles>
+<pagesize pagetype="Letter" orientation="portrait" width="8.500000" height="11.000000" units="in" page-scale="1.000000"/>
+<section xid="3" props="page-margin-footer:0.5in; page-margin-header:0.5in">
+<p style="Normal" xid="4"><c>About Project Fibre: Weave</c></p>
+<p style="Normal" xid="1"><c></c></p>
+<p style="Normal" xid="2"><c>	Project Fibre: Weave is more than just a weaving draft making application, it’s a companion there with you every step of the way. What begins as either a draft or your yarns stash also has the notes weavers need to make a draft become a pattern. Project Fibre: Weave uses EPI and DPI to calculate a reed sleying plan for you. Enter your loom waste, projected take-up, fringe length, and length needed and it will calculate the total yardage needed for your warp. In notes you can enter in the weaving width and it will calculate the yardage you need based on PPI, weaving width, length needed, and projected take-up (that is the shrinking in length once taken off the loom).  Based on your weaving width and EPI Project Fibre: Weave will calculate for you your total ends and also how many threading repeats will be needed. Based on your needed weaving length (once wet finished), projected take up, and PPI (picks per inch) Project Fibre: Weave will calculate for you how many treadling repeats you’ll need to do. That being said you can also choose to do custom threading and treadling repeats, either by entering it in notes or by selecting it in the draft. There in your notes the warp and weft colors you chose creates “Yarns Used.” There you can enter the yarn you’ll be using for the project and Project Fibre: Weave will tell you the yardage needed for warp and for weft and also grand total. If you already included your yarn stash in Project Fibre: Weave you can choose your yarn stash’s colors as your color palette by going to palettes and selecting “use” on the “Stash” palette generated from your yarn stash. If you’ve chosen yarns from your stash Project Fibre: Weave will helpfully tell you if you have enough yardage for your project. Once your draft is made and you have your yarn prepared, you can use the warping companion to help you keep track of the thread color order, and also the threading order as you’re threading the warp. There in the warping companion is also your reed sleying plan and your tie-up plan. If you have a countermarch loom the countermarch setting will keep track of what you need to lift and what you need to sink. Once you’re done with warping, threading, sleying the reed, and tying up your treadle peddles you can use the Weaving Companion of Project Fibre: Weave. The weaving companion is with you each pick, helpfully tell you which yarn and which treadle is needed for each pick, and also how many treadling repeats will be needed for your weave. If you have a tabletop loom you can choose to select “tabletop loom/multiple treadle peddles” and do a direct tie up (treadle one to shaft one, treadle two to shaft two, etc) and fill out your treadling as you would usually do the tie up of the draft, this way the Project Fibre: Weave will tell you which shafts need to be lifted pick by pick in larger print for ease of reading as your weaving. If you chose to do a tie-up and treadling the way it would be drafted ordinarily for a multishaft loom with the assumption of rising shafts with treadle peddles the great news is that each pick does say which shafts are lifted with the corresponding treadle peddle.</c></p>
+</section>
+</abiword>

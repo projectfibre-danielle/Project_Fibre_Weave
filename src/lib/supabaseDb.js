@@ -26,6 +26,44 @@ async function currentUserId() {
   return data.user.id;
 }
 
+function extractMissingColumn(error) {
+  const msg = String(error?.message || '');
+  const pgrstMatch = msg.match(/Could not find the '([^']+)' column/i);
+  if (pgrstMatch) return pgrstMatch[1];
+  const pgMatch = msg.match(/column "([^"]+)"(?: of relation "[^"]+")? does not exist/i);
+  if (pgMatch) return pgMatch[1];
+  return null;
+}
+
+function sanitizeDraftPayload(payload = {}) {
+  const next = { ...payload };
+  if ('fringe' in next && (next.fringe === '' || next.fringe === undefined)) {
+    next.fringe = null;
+  }
+  if ('reed_length' in next && (next.reed_length === '' || next.reed_length === undefined)) {
+    next.reed_length = null;
+  }
+  return next;
+}
+
+async function mutateWithColumnFallback(payload, runner) {
+  let candidate = { ...payload };
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { data, error } = await runner(candidate);
+    if (!error) return data;
+    const missing = extractMissingColumn(error);
+    if (missing && Object.prototype.hasOwnProperty.call(candidate, missing)) {
+      const { [missing]: _omitted, ...rest } = candidate;
+      candidate = rest;
+      continue;
+    }
+    throw error;
+  }
+  const { data, error } = await runner(candidate);
+  if (error) throw error;
+  return data;
+}
+
 export async function fetchUserProfile(userId) {
   const sb = requireSupabase();
   const { data, error } = await sb
@@ -130,41 +168,31 @@ export const weavingDraftsApi = {
       throw new DraftLimitError();
     }
 
-    const { data, error } = await sb
-      .from('weaving_drafts')
-      .insert({
-        ...payload,
-        user_id: userId,
-      })
-      .select('*')
-      .single();
-
-    if (error) {
+    const clean = sanitizeDraftPayload(payload);
+    try {
+      return await mutateWithColumnFallback(
+        { ...clean, user_id: userId },
+        (row) => sb.from('weaving_drafts').insert(row).select('*').single()
+      );
+    } catch (error) {
+      const msg = String(error?.message || '');
       if (
-        error.code === 'P0001' ||
-        /(?:10|40)\s*saved?\s*drafts|free\s*(plan|limit)|draft\s*limit/i.test(error.message || '')
+        /40\s*saved?\s*drafts|40[- ]draft|draft\s*limit/i.test(msg) ||
+        (error?.code === 'P0001' && /draft|limit/i.test(msg))
       ) {
         throw new DraftLimitError();
       }
       throw error;
     }
-    return data;
   },
 
   async update(id, payload) {
     const sb = requireSupabase();
-    const { data, error } = await sb
-      .from('weaving_drafts')
-      .update({
-        ...payload,
-        updated_date: new Date().toISOString(),
-      })
-      .eq('id', id)
-      .select('*')
-      .single();
-
-    if (error) throw error;
-    return data;
+    const clean = sanitizeDraftPayload(payload);
+    return mutateWithColumnFallback(
+      { ...clean, updated_date: new Date().toISOString() },
+      (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
+    );
   },
 
   async delete(id) {
@@ -196,17 +224,11 @@ export const draftRevisionsApi = {
   async create(payload) {
     const sb = requireSupabase();
     const userId = await currentUserId();
-    const { data, error } = await sb
-      .from('draft_revisions')
-      .insert({
-        ...payload,
-        user_id: userId,
-      })
-      .select('*')
-      .single();
-
-    if (error) throw error;
-    return data;
+    const clean = sanitizeDraftPayload(payload);
+    return mutateWithColumnFallback(
+      { ...clean, user_id: userId },
+      (row) => sb.from('draft_revisions').insert(row).select('*').single()
+    );
   },
 };
 
@@ -485,3 +507,86 @@ export const companionSessionsApi = {
     return data;
   },
 };
+
+function sanitizeCompletedPayload(payload = {}) {
+  const next = { ...payload };
+  for (const key of ['width_after_finishing', 'length_after_finishing', 'shrinkage_pct', 'take_up_pct']) {
+    if (key in next && (next[key] === '' || next[key] === undefined)) {
+      next[key] = null;
+    }
+  }
+  return next;
+}
+
+export const completedProjectsApi = {
+  async list() {
+    const sb = requireSupabase();
+    const userId = await currentUserId();
+    for (const orderCol of ['updated_date', 'created_date', 'created_at', null]) {
+      let query = sb.from('completed_projects').select('*').eq('user_id', userId);
+      if (orderCol) query = query.order(orderCol, { ascending: false });
+      const { data, error } = await query;
+      if (!error) return data || [];
+      if (!extractMissingColumn(error)) throw error;
+    }
+    return [];
+  },
+
+  async get(id) {
+    const sb = requireSupabase();
+    const { data, error } = await sb
+      .from('completed_projects')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) throw error;
+    return data;
+  },
+
+  async getByDraftId(draftId) {
+    const sb = requireSupabase();
+    const userId = await currentUserId();
+    const { data, error } = await sb
+      .from('completed_projects')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('draft_id', draftId)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data || null;
+  },
+
+  async create(payload) {
+    const sb = requireSupabase();
+    const userId = await currentUserId();
+    const clean = sanitizeCompletedPayload(payload);
+    return mutateWithColumnFallback(
+      { ...clean, user_id: userId },
+      (row) => sb.from('completed_projects').insert(row).select('*').single()
+    );
+  },
+
+  async update(id, payload) {
+    const sb = requireSupabase();
+    const clean = sanitizeCompletedPayload(payload);
+    return mutateWithColumnFallback(
+      { ...clean, updated_date: new Date().toISOString() },
+      (row) => sb.from('completed_projects').update(row).eq('id', id).select('*').single()
+    );
+  },
+
+  async delete(id) {
+    const sb = requireSupabase();
+    const { error } = await sb
+      .from('completed_projects')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+    return { ok: true };
+  },
+};
+

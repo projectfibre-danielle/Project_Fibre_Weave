@@ -2,13 +2,14 @@ import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
+import { completedProjectsApi, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Loader2, Plus, Upload } from 'lucide-react';
+import { BookOpen, CheckCircle2, Heart, Loader2, Plus, Upload } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import DraftCard from '@/components/library/DraftCard';
+import CompletedProjectCard from '@/components/library/CompletedProjectCard';
 import LoomSettingsSection from '@/components/library/LoomSettingsSection';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
@@ -32,6 +33,15 @@ export default function Library() {
     enabled: canLoadUserData,
   });
 
+  const {
+    data: completedProjects = [],
+    isLoading: loadingCompleted,
+  } = useQuery({
+    queryKey: ['completed-projects', user?.id],
+    queryFn: () => completedProjectsApi.list(),
+    enabled: canLoadUserData,
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id) => weavingDraftsApi.delete(id),
     onSuccess: () => {
@@ -39,6 +49,15 @@ export default function Library() {
       toast.success('Draft deleted');
     },
     onError: (err) => toast.error('Could not delete draft: ' + (err?.message || 'Unknown error')),
+  });
+
+  const deleteCompletedMutation = useMutation({
+    mutationFn: (id) => completedProjectsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['completed-projects'] });
+      toast.success('Completed project removed');
+    },
+    onError: (err) => toast.error('Could not remove completed project: ' + (err?.message || 'Unknown error')),
   });
 
   const handleOpenDraft = (draft) => {
@@ -82,10 +101,21 @@ export default function Library() {
           <div className="min-w-0">
             <h1 className="font-heading text-2xl text-foreground">Your weaving library</h1>
             <p className="text-xs text-muted-foreground tabular-nums">
-              Saved drafts, companions, loom settings, and yarn stash · {drafts.length} of {MAX_DRAFTS} drafts saved
+              Saved drafts, companions, completed projects, loom settings, and yarn stash · {drafts.length} of {MAX_DRAFTS} drafts saved
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-full gap-1.5 whitespace-nowrap border-primary/40 text-foreground hover:bg-primary/10 font-semibold"
+            >
+              <a href="https://ko-fi.com/projectfibre" target="_blank" rel="noopener noreferrer">
+                <Heart className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Giving Fibre
+              </a>
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -166,6 +196,41 @@ export default function Library() {
                   draft={draft}
                   onOpen={handleOpenDraft}
                   onDelete={(item) => deleteMutation.mutate(item.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-lg text-foreground">Completed projects</h2>
+              <p className="text-xs text-muted-foreground">
+                Finished weaves with wet-finishing note cards, shrinkage, total take-up, and yarn stash deductions.
+              </p>
+            </div>
+          </div>
+
+          {loadingCompleted || !canLoadUserData ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading completed projects...
+            </div>
+          ) : completedProjects.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border py-6 text-center">
+              <CheckCircle2 className="mx-auto mb-2 h-5 w-5 text-primary/50" />
+              <p className="font-heading text-base text-foreground">No completed projects yet</p>
+              <p className="text-xs text-muted-foreground">
+                Finish weaving a draft in your Weaving Companion and click Weave Complete to save a note card here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {completedProjects.map((project) => (
+                <CompletedProjectCard
+                  key={project.id}
+                  project={project}
+                  onDelete={(item) => deleteCompletedMutation.mutate(item.id)}
                 />
               ))}
             </div>

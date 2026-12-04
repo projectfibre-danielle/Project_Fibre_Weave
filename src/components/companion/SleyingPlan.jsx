@@ -2,14 +2,25 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { sleyingPlan } from '@/lib/companionPlans';
 
-export default function SleyingPlan({ epi, reed, onReedChange, onReedCommit }) {
-  const plan = sleyingPlan(epi, reed);
+export default function SleyingPlan({
+  epi,
+  reed,
+  onReedChange,
+  onReedCommit,
+  reedLength = '',
+  onReedLengthChange,
+  onReedLengthCommit,
+  plannedWidth,
+  totalEnds,
+  units = 'in',
+}) {
+  const plan = sleyingPlan(epi, reed, { reedLength, plannedWidth, totalEnds, units });
 
   return (
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Reed sleying plan</h2>
-        <p className="text-xs text-muted-foreground">How many ends to pull through each dent of your reed.</p>
+        <p className="text-xs text-muted-foreground">How many ends to pull through each dent, centered in your reed.</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -36,6 +47,24 @@ export default function SleyingPlan({ epi, reed, onReedChange, onReedCommit }) {
             className="h-9 w-24"
           />
         </label>
+        {onReedLengthChange && (
+          <label className="flex flex-col gap-1">
+            <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Reed length ({units === 'cm' ? 'cm' : 'in'})
+            </span>
+            <Input
+              type="number"
+              min="1"
+              step="any"
+              inputMode="decimal"
+              value={reedLength}
+              onChange={(event) => onReedLengthChange(event.target.value)}
+              onBlur={onReedLengthCommit}
+              placeholder="10"
+              className="h-9 w-24"
+            />
+          </label>
+        )}
       </div>
 
       <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
@@ -51,7 +80,7 @@ export default function SleyingPlan({ epi, reed, onReedChange, onReedCommit }) {
             coarser reed.
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-1 tabular-nums">
             <p className="font-heading text-base font-bold text-foreground">
               {plan.repeat.period === 1
                 ? `${plan.base} end${plan.base === 1 ? '' : 's'} per dent`
@@ -65,6 +94,25 @@ export default function SleyingPlan({ epi, reed, onReedChange, onReedCommit }) {
             <p className="text-xs text-muted-foreground">
               Average {plan.perDent.toFixed(2)} ends per dent.
             </p>
+            {plan.centering && (
+              <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
+                <p>
+                  Total reed dents: <strong className="text-foreground">{plan.centering.totalReedDents}</strong> dents
+                  {plan.centering.usedDents !== null && (
+                    <> · Sleyed width: <strong className="text-foreground">{plan.centering.usedDents}</strong> dents</>
+                  )}
+                </p>
+                {plan.centering.reedTooShort ? (
+                  <p className="font-semibold text-destructive">
+                    Weaving width needs {plan.centering.usedDents} dents, which exceeds this {plan.centering.totalReedDents}-dent reed.
+                  </p>
+                ) : plan.centering.leftEmptyDents !== null ? (
+                  <p>
+                    Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedInchesEachSide.toFixed(2)} in each side).
+                  </p>
+                ) : null}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
@@ -18,22 +18,25 @@ import DraftImage from '@/components/companion/DraftImage';
 
 export default function WarpingCompanion() {
   const { draftId } = useParams();
+  const queryClient = useQueryClient();
   const [reed, setReed] = useState('');
+  const [reedLength, setReedLength] = useState('');
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
     queryFn: () => weavingDraftsApi.get(draftId),
     enabled: !!draftId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const session = useCompanionSession({ draftId, kind: 'warping', draftTitle: draft?.title });
 
   useEffect(() => {
     if (!session.ready) return;
-    // Fall back to the Reed DPI saved in the draft's Project Notes.
-    setReed(session.reedSize ? String(session.reedSize) : draft?.reed_dpi ? String(draft.reed_dpi) : '');
-    // Only seed the reed once the saved session has loaded.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.ready, draft?.id]);
+    // Sync from latest saved draft notes first, falling back to companion session reed size.
+    setReed(draft?.reed_dpi ? String(draft.reed_dpi) : session.reedSize ? String(session.reedSize) : '');
+    setReedLength(draft?.reed_length ? String(draft.reed_length) : '');
+  }, [session.ready, session.reedSize, draft?.id, draft?.reed_dpi, draft?.reed_length, draft?.updated_date]);
 
   if (isLoading || !session.ready) {
     return (
@@ -63,12 +66,32 @@ export default function WarpingCompanion() {
   const shaft = order[current] || 0;
   const threaded = warpEnds ? Math.round(((current + 1) / warpEnds) * 100) : 0;
 
-  const commitReed = () => {
+  const commitReed = async () => {
     const value = Number(reed);
-    session.save({
+    await session.save({
       position: session.position,
       reed_size: Number.isFinite(value) && value > 0 ? value : null,
     });
+    if (String(reed || '') !== String(draft.reed_dpi || '')) {
+      try {
+        const updated = await weavingDraftsApi.update(draftId, { reed_dpi: reed || '' });
+        queryClient.setQueryData(['draft', draftId], updated);
+        queryClient.invalidateQueries({ queryKey: ['drafts'] });
+      } catch {
+        // Session still remembers the reed DPI locally.
+      }
+    }
+  };
+
+  const commitReedLength = async () => {
+    if (String(reedLength || '') === String(draft.reed_length || '')) return;
+    try {
+      const updated = await weavingDraftsApi.update(draftId, { reed_length: reedLength || null });
+      queryClient.setQueryData(['draft', draftId], updated);
+      queryClient.invalidateQueries({ queryKey: ['drafts'] });
+    } catch {
+      // Ignore if offline
+    }
   };
 
   return (
@@ -161,9 +184,15 @@ export default function WarpingCompanion() {
           reed={reed}
           onReedChange={setReed}
           onReedCommit={commitReed}
+          reedLength={reedLength}
+          onReedLengthChange={setReedLength}
+          onReedLengthCommit={commitReedLength}
+          plannedWidth={draft.planned_width}
+          totalEnds={plan?.endsNeeded}
+          units={draft.units || 'in'}
         />
 
-        {(draft.planned_width || draft.planned_length) && (
+        {(draft.planned_width || draft.planned_length || draft.fringe) && (
           <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <h2 className="font-heading text-lg font-bold text-foreground">Project details</h2>
             <div className="mt-2 space-y-1 text-sm text-muted-foreground">
@@ -172,6 +201,9 @@ export default function WarpingCompanion() {
               )}
               {draft.planned_length && (
                 <p>Needed finished length: {draft.planned_length} {draft.units === 'cm' ? 'cm' : 'in'}</p>
+              )}
+              {draft.fringe && (
+                <p>Fringe (each end): {draft.fringe} {draft.units === 'cm' ? 'cm' : 'in'}</p>
               )}
             </div>
           </section>

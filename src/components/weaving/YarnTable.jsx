@@ -1,18 +1,24 @@
 import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CONSTRUCTIONS, FIBERS, gramsFor, yarnSpec } from '@/lib/projectMath';
+import {
+  CONSTRUCTIONS,
+  FIBERS,
+  stashGramsNeeded,
+  stashYardsPerGram,
+  yarnSpec,
+} from '@/lib/projectMath';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
 
-function Amount({ label, yards, grams, emphasis = false }) {
+function Amount({ label, yards, grams, showGrams = false, emphasis = false }) {
   return (
     <div className={`rounded-lg px-2 py-1 tabular-nums ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="font-body text-sm font-semibold text-foreground">
-        {grams ? `≈ ${Math.round(grams)} g` : '—'}
+        {showGrams && grams ? `≈ ${Math.round(grams).toLocaleString()} g` : '—'}
       </p>
       <p className={`font-body text-sm font-semibold ${yards ? 'text-foreground' : 'text-muted-foreground'}`}>
-        {yards ? `≈ ${Math.round(yards).toLocaleString()} yd` : 'add WPI and sizes'}
+        {yards ? `≈ ${Math.round(yards).toLocaleString()} yd` : 'add sizes & sett'}
       </p>
     </div>
   );
@@ -39,6 +45,10 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
           construction: detail.construction,
         });
         const stashItem = detail.stash_id ? stash.find((item) => item.id === detail.stash_id) : null;
+        const stashRatioSource = stashItem || (detail.stash_id ? detail : null);
+        const yardsPerGram = stashYardsPerGram(stashRatioSource);
+        const hasStashGrams = Boolean(yardsPerGram);
+
         const matchingStash = stash.filter(
           (item) => normalizeYarnColor(item.color_hex) === targetColor
         );
@@ -57,16 +67,19 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
 
         // The whole need for this color, checked against this one stash entry.
         const needYards = row.yards || 0;
-        // Everything this colour needs, warp and weft together.
         const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
-        const needGrams = gramsFor(row.yards, spec) || 0;
-        const gramsShort = stashItem?.grams ? Math.round(needGrams - stashItem.grams) : 0;
+        const warpGrams = stashGramsNeeded(row.warpYards, stashRatioSource);
+        const weftGrams = stashGramsNeeded(row.weftYards, stashRatioSource);
+        const needGrams = stashGramsNeeded(totalYards, stashRatioSource) || 0;
+        const gramsShort = stashItem?.grams && hasStashGrams ? Math.round(needGrams - stashItem.grams) : 0;
         const yardsShort = stashItem?.yards ? Math.round(needYards - stashItem.yards) : 0;
         const short = gramsShort > 0 || yardsShort > 0;
 
         const pickStash = (value) => {
           if (value === 'none') {
             onChange(row.color, 'stash_id', '');
+            onChange(row.color, 'stash_grams', '');
+            onChange(row.color, 'stash_yards', '');
             onChange(row.color, 'stash_opt_out', true);
             return;
           }
@@ -74,6 +87,8 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
           if (!item) return;
           onChange(row.color, 'stash_opt_out', false);
           onChange(row.color, 'stash_id', item.id);
+          onChange(row.color, 'stash_grams', item.grams ?? '');
+          onChange(row.color, 'stash_yards', item.yards ?? '');
           onChange(row.color, 'name', item.name || '');
           onChange(row.color, 'wpi', item.wpi || '');
           onChange(row.color, 'fiber', item.fiber || '');
@@ -117,7 +132,8 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
                             <span>
                               {item.name}
                               {item.color_name ? ` · ${item.color_name}` : ''}
-                              {item.yards ? ` (${Math.round(item.yards).toLocaleString()} yd)` : ''}
+                              {item.yards ? ` (${Math.round(item.yards).toLocaleString()} yd` : ''}
+                              {item.yards && item.grams ? ` / ${Math.round(item.grams)} g)` : item.yards ? ')' : ''}
                             </span>
                           </span>
                         </SelectItem>
@@ -181,18 +197,18 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
                 <p className="font-body text-sm font-semibold text-foreground">
                   {spec ? spec.label : '—'}
                 </p>
-                {spec ? (
+                {yardsPerGram ? (
                   <p className="text-[10px] text-muted-foreground">
-                    ≈ {Math.round(spec.yardsPerPound).toLocaleString()} yd/lb
+                    {yardsPerGram.toFixed(2)} yd/g (stash)
                   </p>
                 ) : null}
               </div>
             </div>
 
             <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-              <Amount label="Warp needed" yards={row.warpYards} grams={gramsFor(row.warpYards, spec)} />
-              <Amount label="Weft needed" yards={row.weftYards} grams={gramsFor(row.weftYards, spec)} />
-              <Amount label="Total needed" yards={totalYards} grams={gramsFor(totalYards, spec)} emphasis />
+              <Amount label="Warp needed" yards={row.warpYards} grams={warpGrams} showGrams={hasStashGrams} />
+              <Amount label="Weft needed" yards={row.weftYards} grams={weftGrams} showGrams={hasStashGrams} />
+              <Amount label="Total needed" yards={totalYards} grams={needGrams} showGrams={hasStashGrams} emphasis />
             </div>
 
             {stashItem && (

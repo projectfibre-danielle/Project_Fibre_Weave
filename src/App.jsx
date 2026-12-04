@@ -20,6 +20,9 @@ import WeavingCompanion from '@/pages/WeavingCompanion';
 import WarpingCompanion from '@/pages/WarpingCompanion';
 import YarnStash from '@/pages/YarnStash';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
+import About from '@/pages/About';
+import Contact from '@/pages/Contact';
+import CompletedProject from '@/pages/CompletedProject';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -51,6 +54,8 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/contact" element={<Contact />} />
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/editor" element={<DraftEditor />} />
@@ -58,6 +63,7 @@ const AuthenticatedApp = () => {
         <Route path="/stash" element={<YarnStash />} />
         <Route path="/companion/weaving/:draftId" element={<WeavingCompanion />} />
         <Route path="/companion/warping/:draftId" element={<WarpingCompanion />} />
+        <Route path="/completed/:projectId" element={<CompletedProject />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

@@ -27,24 +27,28 @@ export function formatLength(value, units = 'in', digits = 1) {
   return `${n.toFixed(digits)} ${unitLabel(units)}`;
 }
 
-// Needed Woven Length plus loom waste, plus take up applied to both of them.
-export function lengthNeeded({ plannedLength, loomWaste, takeUp, takeUpMode = 'percent', units = 'in' }) {
+// Needed Finished Length plus (Fringe * 2) plus loom waste, plus take up applied to woven length + waste.
+export function lengthNeeded({ plannedLength, fringe, loomWaste, takeUp, takeUpMode = 'percent', units = 'in' }) {
   const woven = num(plannedLength);
   if (woven === null || woven <= 0) return null;
   const waste = num(loomWaste) || 0;
+  const fringeEach = Math.max(0, num(fringe) || 0);
+  const fringeTotal = fringeEach * 2;
   const base = woven + waste;
   const entered = num(takeUp) || 0;
   // A percentage grows with the length; a fixed take up is entered in inches or cm.
   const takeUpAmount = takeUpMode === 'percent'
     ? base * (entered / 100)
     : (convertLength(entered, takeUpMode, units) || 0);
-  const total = base + takeUpAmount;
+  const total = base + takeUpAmount + fringeTotal;
   const wovenWithTakeUp = woven + takeUpAmount;
   return {
     units,
     value: total,
     inches: toInches(total, units),
     woven,
+    fringeEach,
+    fringeTotal,
     waste,
     takeUp: takeUpAmount,
     wovenWithTakeUp,
@@ -52,8 +56,16 @@ export function lengthNeeded({ plannedLength, loomWaste, takeUp, takeUpMode = 'p
   };
 }
 
+// Total Picks = (treadling row count) * (treadling repeats)
+export function totalPicksNeeded({ weftPicks, treadlingRepeats }) {
+  const picks = num(weftPicks);
+  const repeats = num(treadlingRepeats);
+  if (!picks || picks <= 0 || !repeats || repeats <= 0) return null;
+  return Math.round(picks * repeats);
+}
+
 // How many times the treadling repeats to weave the woven length plus its take up.
-// Loom waste is not woven, so it stays out of the pick count.
+// Loom waste and fringe are not woven, so they stay out of the pick count.
 export function treadlingRepeats({ ppi, lengthInches, weftPicks }) {
   const picksPerInch = num(ppi);
   const length = num(lengthInches);
@@ -126,6 +138,76 @@ export function yarnSpec({ wpi, fiber = 'other', construction = '2-ply' }) {
 }
 
 export const gramsFor = (yards, spec) => (yards && spec ? yards * spec.gramsPerYard : null);
+
+// Exact stash ratio: Yards per Gram = stash_yards / stash_grams
+export function stashYardsPerGram(stashSource) {
+  if (!stashSource) return null;
+  const yards = num(stashSource.yards ?? stashSource.stash_yards);
+  const grams = num(stashSource.grams ?? stashSource.stash_grams);
+  if (!yards || yards <= 0 || !grams || grams <= 0) return null;
+  return yards / grams;
+}
+
+// Grams Needed = Yards Needed / (stash_yards / stash_grams)
+export function stashGramsNeeded(yardsNeeded, stashSource) {
+  const yards = num(yardsNeeded);
+  const ypg = stashYardsPerGram(stashSource);
+  if (yards === null || yards <= 0 || !ypg) return null;
+  return yards / ypg;
+}
+
+// Wet-finishing shrinkage and take-up percentages (both loss % and retained %).
+export function wetFinishingMetrics({
+  weavingWidth,
+  widthAfterWetFinishing,
+  totalPicks,
+  ppi,
+  lengthAfterWetFinishing,
+  units = 'in',
+}) {
+  const wBefore = num(weavingWidth);
+  const wAfter = num(widthAfterWetFinishing);
+  let shrinkage = null;
+  if (wBefore && wBefore > 0 && wAfter !== null && wAfter >= 0) {
+    const retainedPct = (wAfter / wBefore) * 100;
+    const lossPct = ((wBefore - wAfter) / wBefore) * 100;
+    shrinkage = {
+      before: wBefore,
+      after: wAfter,
+      retainedPct,
+      lossPct,
+    };
+  }
+
+  const picksTotal = num(totalPicks);
+  const picksPerInch = num(ppi);
+  const lAfter = num(lengthAfterWetFinishing);
+  let takeUp = null;
+  if (picksTotal && picksTotal > 0 && picksPerInch && picksPerInch > 0) {
+    const onLoomInches = picksTotal / picksPerInch;
+    const onLoomInUnits = convertLength(onLoomInches, 'in', units);
+    if (lAfter !== null && lAfter >= 0 && onLoomInUnits && onLoomInUnits > 0) {
+      const lAfterInches = toInches(lAfter, units);
+      const retainedPct = (lAfterInches / onLoomInches) * 100;
+      const lossPct = ((onLoomInches - lAfterInches) / onLoomInches) * 100;
+      takeUp = {
+        onLoomLength: onLoomInUnits,
+        after: lAfter,
+        retainedPct,
+        lossPct,
+      };
+    } else {
+      takeUp = {
+        onLoomLength: onLoomInUnits,
+        after: null,
+        retainedPct: null,
+        lossPct: null,
+      };
+    }
+  }
+
+  return { shrinkage, takeUp };
+}
 
 const swatchOf = (value) => {
   const match = String(value || '').match(/#[0-9a-fA-F]{3,8}/);
