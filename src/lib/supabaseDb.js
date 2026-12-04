@@ -518,15 +518,24 @@ function sanitizeCompletedPayload(payload = {}) {
   return next;
 }
 
+function completedTimestampMs(row) {
+  const raw = row?.updated_date || row?.created_date || row?.created_at || row?.created;
+  if (!raw) return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 export const completedProjectsApi = {
   async list() {
     const sb = requireSupabase();
     const userId = await currentUserId();
     for (const orderCol of ['updated_date', 'created_date', 'created_at', null]) {
       let query = sb.from('completed_projects').select('*').eq('user_id', userId);
-      if (orderCol) query = query.order(orderCol, { ascending: false });
+      if (orderCol) query = query.order(orderCol, { ascending: false, nullsFirst: false });
       const { data, error } = await query;
-      if (!error) return data || [];
+      if (!error) {
+        return [...(data || [])].sort((a, b) => completedTimestampMs(b) - completedTimestampMs(a));
+      }
       if (!extractMissingColumn(error)) throw error;
     }
     return [];
@@ -547,24 +556,27 @@ export const completedProjectsApi = {
   async getByDraftId(draftId) {
     const sb = requireSupabase();
     const userId = await currentUserId();
-    const { data, error } = await sb
-      .from('completed_projects')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('draft_id', draftId)
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
-    return data || null;
+    for (const orderCol of ['updated_date', 'created_date', 'created_at', null]) {
+      let query = sb
+        .from('completed_projects')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('draft_id', draftId);
+      if (orderCol) query = query.order(orderCol, { ascending: false, nullsFirst: false });
+      const { data, error } = await query.limit(1).maybeSingle();
+      if (!error) return data || null;
+      if (!extractMissingColumn(error)) throw error;
+    }
+    return null;
   },
 
   async create(payload) {
     const sb = requireSupabase();
     const userId = await currentUserId();
+    const now = new Date().toISOString();
     const clean = sanitizeCompletedPayload(payload);
     return mutateWithColumnFallback(
-      { ...clean, user_id: userId },
+      { ...clean, user_id: userId, created_date: now, updated_date: now },
       (row) => sb.from('completed_projects').insert(row).select('*').single()
     );
   },

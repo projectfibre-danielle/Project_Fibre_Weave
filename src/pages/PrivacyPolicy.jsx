@@ -6,7 +6,6 @@ import { useAuth } from '@/lib/AuthContext';
 
 export default function PrivacyPolicy() {
   const { isAuthenticated } = useAuth();
-  const year = new Date().getFullYear();
 
   return (
     <div className="flex-1 bg-background p-4 md:p-8">
@@ -192,10 +191,6 @@ export default function PrivacyPolicy() {
               .
             </p>
           </section>
-
-          <footer className="border-t border-border/70 pt-4 font-body text-xs text-muted-foreground">
-            &copy; {year} Project Fibre. All rights reserved.
-          </footer>
         </article>
       </div>
     </div>

@@ -6,7 +6,7 @@ import { completedProjectsApi, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supaba
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
-import { BookOpen, CheckCircle2, Heart, Loader2, Plus, Upload } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Heart, Loader2, Plus, Upload } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import DraftCard from '@/components/library/DraftCard';
 import CompletedProjectCard from '@/components/library/CompletedProjectCard';
@@ -31,6 +31,8 @@ export default function Library() {
     queryKey: ['drafts', user?.id],
     queryFn: () => weavingDraftsApi.list(),
     enabled: canLoadUserData,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const {
@@ -40,6 +42,8 @@ export default function Library() {
     queryKey: ['completed-projects', user?.id],
     queryFn: () => completedProjectsApi.list(),
     enabled: canLoadUserData,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const deleteMutation = useMutation({
@@ -88,7 +92,7 @@ export default function Library() {
   const atDraftLimit = drafts.length >= MAX_DRAFTS;
 
   return (
-    <div className="flex-1 bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background">
       <input
         ref={wifInputRef}
         type="file"
@@ -96,26 +100,69 @@ export default function Library() {
         className="hidden"
         onChange={handleUploadWif}
       />
-      <div className="mx-auto max-w-5xl space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="min-w-0">
-            <h1 className="font-heading text-2xl text-foreground">Your weaving library</h1>
-            <p className="text-xs text-muted-foreground tabular-nums">
+
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
+        <div className="flex flex-wrap items-center gap-5">
+          <Link
+            to="/"
+            className="font-heading text-base tracking-tight text-foreground whitespace-nowrap shrink-0 hover:text-primary transition-colors"
+          >
+            Project Fibre: Weave
+          </Link>
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4">
+            <Link
+              to="/about"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              About
+            </Link>
+            <Link
+              to="/contact"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Contact
+            </Link>
+            <Link
+              to="/privacy"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Privacy Policy
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-full font-body font-semibold gap-1.5 border-primary/40 bg-card/90 text-foreground hover:bg-card whitespace-nowrap shrink-0"
+          >
+            <a href="https://ko-fi.com/projectfibre" target="_blank" rel="noopener noreferrer">
+              <Heart className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+              Giving Fibre
+            </a>
+          </Button>
+          <Button asChild size="sm" className="rounded-full font-body font-medium gap-1.5 whitespace-nowrap shrink-0">
+            <Link to="/editor" state={{ newDraft: true }}>
+              New Draft <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+          <ProfileMenu />
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-5 pb-16 space-y-6">
+        <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5 pt-2">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-heading text-3xl tracking-tight text-foreground md:text-4xl">
+              Your weaving library
+            </h1>
+            <p className="font-body text-sm text-muted-foreground tabular-nums">
               Saved drafts, companions, completed projects, loom settings, and yarn stash · {drafts.length} of {MAX_DRAFTS} drafts saved
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="rounded-full gap-1.5 whitespace-nowrap border-primary/40 text-foreground hover:bg-primary/10 font-semibold"
-            >
-              <a href="https://ko-fi.com/projectfibre" target="_blank" rel="noopener noreferrer">
-                <Heart className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                Giving Fibre
-              </a>
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -125,20 +172,19 @@ export default function Library() {
             >
               <Upload className="h-3.5 w-3.5" /> upload from .wif
             </Button>
-            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10"
+            >
               <Link to="/stash">
                 <YarnBallIcon className="h-3.5 w-3.5" /> Yarn stash
               </Link>
             </Button>
-            <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">
-              <Link to="/editor" state={{ newDraft: true }}>
-                <Plus className="h-3.5 w-3.5" /> New Draft
-              </Link>
-            </Button>
             <HelpDialog defaultTab="library" />
-            <ProfileMenu />
           </div>
-        </header>
+        </section>
 
         {atDraftLimit && (
           <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-foreground">
@@ -238,7 +284,7 @@ export default function Library() {
         </section>
 
         <LoomSettingsSection onUse={handleUseLoom} />
-      </div>
+      </main>
     </div>
   );
 }

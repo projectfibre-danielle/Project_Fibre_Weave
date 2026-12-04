@@ -16,7 +16,6 @@ const ABOUT_PARAGRAPHS = [
 
 export default function About() {
   const { isAuthenticated } = useAuth();
-  const year = new Date().getFullYear();
 
   return (
     <div className="flex-1 bg-background p-4 md:p-8">
@@ -83,10 +82,6 @@ export default function About() {
               <Link to="/contact">Contact</Link>
             </Button>
           </div>
-
-          <footer className="border-t border-border/70 pt-4 font-body text-xs text-muted-foreground">
-            &copy; {year} Project Fibre. All rights reserved.
-          </footer>
         </article>
       </div>
     </div>
