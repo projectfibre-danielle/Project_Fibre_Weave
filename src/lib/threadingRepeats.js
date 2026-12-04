@@ -21,13 +21,19 @@ export const formatRepeats = (value) => {
  */
 export function assignHorizontalBracketLanes(brackets = []) {
   if (!Array.isArray(brackets) || !brackets.length) return [];
-  const indexed = brackets.map((b, idx) => ({
-    ...b,
-    _idx: idx,
-    _span: Math.max(0, (b.end ?? 0) - (b.start ?? 0) + 1),
-  }));
+  const indexed = brackets.map((b, idx) => {
+    const start = Number(b.start ?? 0);
+    const end = Number(b.end ?? 0);
+    return {
+      ...b,
+      start,
+      end,
+      _idx: idx,
+      _span: Math.max(0, end - start + 1),
+    };
+  });
   const ordered = [...indexed].sort(
-    (a, b) => a._span - b._span || (a.start ?? 0) - (b.start ?? 0) || a._idx - b._idx
+    (a, b) => a._span - b._span || a.start - b.start || a._idx - b._idx
   );
   const laneRanges = [];
   const assigned = new Map();
@@ -36,13 +42,13 @@ export function assignHorizontalBracketLanes(brackets = []) {
     let lane = 0;
     while (lane < laneRanges.length) {
       const overlaps = laneRanges[lane].some(
-        (r) => !((item.end ?? 0) < r.start || (item.start ?? 0) > r.end)
+        (r) => !(item.end < r.start || item.start > r.end)
       );
       if (!overlaps) break;
       lane += 1;
     }
     if (!laneRanges[lane]) laneRanges[lane] = [];
-    laneRanges[lane].push({ start: item.start ?? 0, end: item.end ?? 0 });
+    laneRanges[lane].push({ start: item.start, end: item.end });
     assigned.set(item._idx, lane);
   }
 
@@ -82,8 +88,8 @@ export function threadingRepeatPlan({
   const whole = Math.floor(total);
   const partialEnds = Math.max(0, Math.round((total - whole) * count));
   const rawBrackets = [];
-  const hasWhole = whole >= 2;
   const hasPartial = partialEnds > 0;
+  const hasWhole = whole >= 2 || (whole === 1 && hasPartial);
   // Keep whole first and partial second so the Warping Companion reads partial last.
   if (hasWhole) {
     rawBrackets.push({ start: 0, end: count - 1, count: whole, lane: hasPartial ? 1 : 0 });
