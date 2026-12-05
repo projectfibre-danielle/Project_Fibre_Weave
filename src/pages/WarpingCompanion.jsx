@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Loader2, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
 import DraftMissing from '@/components/companion/DraftMissing';
 import WarpEndPanel from '@/components/companion/WarpEndPanel';
@@ -15,6 +15,7 @@ import useCompanionSession from '@/hooks/useCompanionSession';
 import { threadingOrder, yarnNameFor } from '@/lib/companionPlans';
 import { planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import DraftImage from '@/components/companion/DraftImage';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function WarpingCompanion() {
   const { draftId } = useParams();
@@ -40,8 +41,8 @@ export default function WarpingCompanion() {
 
   if (isLoading || !session.ready) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading your companion...
+      <div className="flex flex-1 items-center justify-center bg-background p-6">
+        <LoomSquirrelLoader size="lg" label="Loading your companion..." />
       </div>
     );
   }

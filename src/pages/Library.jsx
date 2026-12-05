@@ -6,13 +6,14 @@ import { completedProjectsApi, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supaba
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookOpen, CheckCircle2, Heart, Loader2, Plus, Upload } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Heart, Plus, Upload } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import DraftCard from '@/components/library/DraftCard';
 import CompletedProjectCard from '@/components/library/CompletedProjectCard';
 import LoomSettingsSection from '@/components/library/LoomSettingsSection';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function Library() {
   const navigate = useNavigate();
@@ -211,8 +212,8 @@ export default function Library() {
           </div>
 
           {isLoading || !canLoadUserData ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading your drafts...
+            <div className="py-6">
+              <LoomSquirrelLoader size="md" label="Loading your drafts..." />
             </div>
           ) : isError ? (
             <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
@@ -259,8 +260,8 @@ export default function Library() {
           </div>
 
           {loadingCompleted || !canLoadUserData ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading completed projects...
+            <div className="py-6">
+              <LoomSquirrelLoader size="md" label="Loading completed projects..." />
             </div>
           ) : completedProjects.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-6 text-center">

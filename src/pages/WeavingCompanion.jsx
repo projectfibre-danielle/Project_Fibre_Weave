@@ -18,6 +18,7 @@ import DraftImage from '@/components/companion/DraftImage';
 import WeftColorRuns from '@/components/companion/WeftColorRuns';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { formatRepeats } from '@/lib/threadingRepeats';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function WeavingCompanion() {
   const { draftId } = useParams();
@@ -42,8 +43,8 @@ export default function WeavingCompanion() {
 
   if (isLoading || !session.ready) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading your companion...
+      <div className="flex flex-1 items-center justify-center bg-background p-6">
+        <LoomSquirrelLoader size="lg" label="Loading your companion..." />
       </div>
     );
   }
@@ -166,7 +167,7 @@ export default function WeavingCompanion() {
               Saving your completed project note card...
             </p>
           </div>
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <LoomSquirrelLoader size="md" label="" />
         </div>
       </div>
     );
