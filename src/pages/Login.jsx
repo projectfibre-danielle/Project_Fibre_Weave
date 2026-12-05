@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { safeReturnTo } from '@/lib/authReturnTo';
@@ -70,7 +70,7 @@ export default function Login() {
           <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
             Project Fibre: Weave
           </p>
-          <CardTitle className="font-heading text-2xl font-bold">Welcome back</CardTitle>
+          <h1 className="font-heading text-2xl font-bold leading-none tracking-tight">Welcome back</h1>
           <CardDescription>Sign in to open your drafts and loom presets</CardDescription>
         </CardHeader>
         <CardContent>

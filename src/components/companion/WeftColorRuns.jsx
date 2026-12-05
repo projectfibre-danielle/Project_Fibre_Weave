@@ -103,7 +103,7 @@ export default function WeftColorRuns({
 
   if (!baseCount) {
     return (
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
         <h2 className="font-heading text-lg font-bold text-foreground">Weft &amp; treadling repeat sets</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           This draft has no weft picks yet. Add them in the editor and save.
@@ -137,7 +137,7 @@ export default function WeftColorRuns({
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm space-y-4">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-heading text-lg font-bold text-foreground">Weft &amp; treadling repeat sets</h2>
@@ -204,7 +204,7 @@ export default function WeftColorRuns({
       </div>
 
       {/* Active Set Box */}
-      <div className="rounded-xl border border-primary/35 bg-primary/5 p-3.5 space-y-3">
+      <div className="manila-folder-compact rounded-xl border border-primary/35 bg-primary/5 p-3.5 space-y-3">
         {isComplete ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -425,7 +425,7 @@ export default function WeftColorRuns({
                       selectSet(setItem.setIndex);
                     }
                   }}
-                  className={`cursor-pointer rounded-xl border p-3 space-y-1.5 transition-colors ${
+                  className={`manila-folder-compact cursor-pointer rounded-xl border p-3 space-y-1.5 transition-colors ${
                     setActive
                       ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
                       : setDone

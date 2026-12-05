@@ -216,6 +216,7 @@ export default function PaletteManager({ currentPalette, activePaletteKey = '__d
                           variant="ghost"
                           className="h-7 w-7 shrink-0"
                           title="Edit palette"
+                          aria-label={`Edit ${p.name || 'palette'}`}
                           onClick={() => setEditing({ id: p.id, name: p.name || '', colors: p.colors || [] })}
                         >
                           <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
@@ -225,6 +226,7 @@ export default function PaletteManager({ currentPalette, activePaletteKey = '__d
                           variant="ghost"
                           className="h-7 w-7 shrink-0"
                           title="Delete palette"
+                          aria-label={`Delete ${p.name || 'palette'}`}
                           onClick={() => deleteMutation.mutate(p.id)}
                         >
                           <Trash2 className="w-3.5 h-3.5 text-destructive" />

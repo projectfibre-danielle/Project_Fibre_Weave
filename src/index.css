@@ -267,3 +267,122 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.45),
     0 6px 16px -6px hsla(var(--primary) / 0.55);
 }
+
+/* Manila folder silhouettes — strictly preserve active theme colors across Classic Day/Night & Kraken */
+.manila-folder,
+.manila-folder-compact {
+  position: relative;
+  border-top-left-radius: 0;
+  border-top-right-radius: 1rem;
+  border-bottom-right-radius: 1rem;
+  border-bottom-left-radius: 1rem;
+}
+
+.manila-folder {
+  margin-top: 12px;
+  box-shadow:
+    inset 0 1px 0 0 hsla(var(--card-foreground) / 0.06),
+    3px 3px 0 -1px hsl(var(--muted)),
+    3px 3px 0 0 hsl(var(--border) / 0.85),
+    6px 6px 0 -2px hsl(var(--secondary) / 0.72),
+    6px 6px 0 -1px hsl(var(--border) / 0.55),
+    0 12px 24px -12px rgba(0, 0, 0, 0.16);
+}
+
+:root:not([data-ui="kraken"]) .manila-folder.bg-card {
+  background-color: hsla(var(--card) / 0.92);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.72),
+    3px 3px 0 -1px hsl(var(--muted)),
+    3px 3px 0 0 hsl(var(--border) / 0.85),
+    6px 6px 0 -2px hsl(var(--secondary) / 0.72),
+    6px 6px 0 -1px hsl(var(--border) / 0.55),
+    0 12px 26px -12px rgba(45, 31, 61, 0.22);
+}
+
+:root:not([data-ui="kraken"]).dark .manila-folder.bg-card {
+  background-color: hsla(var(--card) / 0.9);
+  box-shadow:
+    inset 0 1px 0 0 rgba(232, 180, 200, 0.18),
+    3px 3px 0 -1px hsl(var(--muted)),
+    3px 3px 0 0 hsl(var(--border) / 0.85),
+    6px 6px 0 -2px hsl(var(--secondary) / 0.72),
+    6px 6px 0 -1px hsl(var(--border) / 0.55),
+    0 14px 28px -12px rgba(0, 0, 0, 0.5);
+}
+
+.manila-folder-compact {
+  margin-top: 9px;
+  box-shadow:
+    inset 0 1px 0 0 hsla(var(--card-foreground) / 0.05),
+    2px 2px 0 -1px hsl(var(--muted)),
+    2px 2px 0 0 hsl(var(--border) / 0.8),
+    0 6px 14px -8px rgba(0, 0, 0, 0.12);
+}
+
+:root:not([data-ui="kraken"]) .manila-folder-compact.bg-card {
+  background-color: hsla(var(--card) / 0.92);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.65),
+    2px 2px 0 -1px hsl(var(--muted)),
+    2px 2px 0 0 hsl(var(--border) / 0.8),
+    0 8px 18px -10px rgba(45, 31, 61, 0.18);
+}
+
+:root:not([data-ui="kraken"]).dark .manila-folder-compact.bg-card {
+  background-color: hsla(var(--card) / 0.88);
+  box-shadow:
+    inset 0 1px 0 0 rgba(232, 180, 200, 0.16),
+    2px 2px 0 -1px hsl(var(--muted)),
+    2px 2px 0 0 hsl(var(--border) / 0.8),
+    0 8px 18px -10px rgba(0, 0, 0, 0.48);
+}
+
+.manila-folder::before,
+.manila-folder-compact::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  pointer-events: none;
+  background-image: linear-gradient(
+    180deg,
+    hsla(var(--primary) / 0.18) 0%,
+    hsla(var(--primary) / 0.18) 2.5px,
+    transparent 2.5px
+  );
+  border: 1px solid hsl(var(--border));
+  border-bottom: 0;
+}
+
+.manila-folder::before {
+  width: clamp(78px, 24%, 152px);
+  height: 11px;
+  border-radius: 10px 14px 0 0;
+  background-color: hsl(var(--card));
+  box-shadow: 0 2px 0 0 hsl(var(--card));
+}
+
+:root:not([data-ui="kraken"]) .manila-folder.bg-card::before {
+  background-color: hsla(var(--card) / 0.92);
+  box-shadow: 0 2px 0 0 hsla(var(--card) / 0.92);
+}
+
+:root:not([data-ui="kraken"]).dark .manila-folder.bg-card::before {
+  background-color: hsla(var(--card) / 0.9);
+  box-shadow: 0 2px 0 0 hsla(var(--card) / 0.9);
+}
+
+.manila-folder-compact::before {
+  width: clamp(54px, 32%, 94px);
+  height: 8px;
+  border-radius: 7px 11px 0 0;
+  background-color: hsl(var(--muted));
+  box-shadow: 0 2px 0 0 hsl(var(--muted));
+}
+
+.manila-folder-compact.bg-card::before {
+  background-color: hsl(var(--card));
+  box-shadow: 0 2px 0 0 hsl(var(--card));
+}
+

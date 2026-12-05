@@ -14,7 +14,7 @@ export default function DraftMissing() {
 
   return (
     <div className="flex-1 bg-background p-3 md:p-6">
-      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+      <div className="manila-folder mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
         <FolderOpen className="mx-auto mb-3 h-6 w-6 text-primary/50" />
         <h1 className="font-heading text-xl font-bold text-foreground">Draft not found</h1>
         <p className="mt-1 text-sm text-muted-foreground">This draft is no longer in your library.</p>

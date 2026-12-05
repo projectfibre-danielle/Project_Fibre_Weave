@@ -13,7 +13,7 @@ export default function StashCard({ item, onEdit, onDelete }) {
   const effectLabel = effect.mode === 'ombre' ? 'Ombré' : effect.mode === 'marled' ? 'Marled' : null;
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+    <div className="manila-folder-compact rounded-2xl border border-border bg-card p-3 shadow-sm">
       <div className="flex items-start gap-2">
         <span
           className="mt-0.5 h-6 w-6 shrink-0 rounded-md border border-border"

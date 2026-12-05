@@ -22,7 +22,7 @@ export default function TieUpPlan({
   );
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Tie-up plan</h2>
         <p className="text-xs text-muted-foreground">
@@ -40,7 +40,7 @@ export default function TieUpPlan({
           return (
             <div
               key={treadle}
-              className={`rounded-xl border p-3 ${
+              className={`manila-folder-compact rounded-xl border p-3 ${
                 active ? 'border-primary/50 bg-primary/10' : 'border-border bg-muted/30'
               }`}
             >

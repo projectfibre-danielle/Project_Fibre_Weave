@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 
 export default function ForgotPassword() {
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
     <div className="flex-1 flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
         <CardHeader className="text-center">
-          <CardTitle className="font-heading text-2xl">Reset Password</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold leading-none tracking-tight">Reset Password</h1>
           <CardDescription>{sent ? 'Check your email for a reset link' : 'Enter your email address'}</CardDescription>
         </CardHeader>
         <CardContent>

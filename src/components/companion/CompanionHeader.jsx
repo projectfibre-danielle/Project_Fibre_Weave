@@ -14,7 +14,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
   const OtherIcon = other.Icon;
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <header className="manila-folder flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="min-w-0">
         <h1 className="font-heading text-2xl text-foreground">
           {kind === 'weaving' ? 'Weaving companion' : 'Warping companion'}

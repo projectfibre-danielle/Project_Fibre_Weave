@@ -1050,6 +1050,7 @@ export default function DraftEditor() {
       </Dialog>
 
       <div className="max-w-7xl mx-auto space-y-4">
+        <h1 className="sr-only">Project Fibre: Weave — Multi-Shaft Weaving Draft Editor</h1>
         {/* Toolbar */}
         <DraftToolbar
           title={title}
@@ -1095,7 +1096,7 @@ export default function DraftEditor() {
         )}
 
         {/* Color + tool controls */}
-        <div className="flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
+        <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
           <ColorPicker
             color={activeWarpColor}
             onChange={setActiveWarpColor}
@@ -1122,7 +1123,7 @@ export default function DraftEditor() {
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
               <Sparkles className="w-3.5 h-3.5 text-primary" />
               Drag across {yarnBrush.target === 'warp' ? 'warp ends' : 'weft picks'} to place {yarnBrush.mode === 'ombre' ? 'ombré' : 'marled'}
-              <button onClick={() => setYarnBrush(null)} className="ml-1 text-destructive hover:underline">
+              <button type="button" aria-label="Cancel yarn effect brush" onClick={() => setYarnBrush(null)} className="ml-1 text-destructive hover:underline">
                 <X className="w-3 h-3 inline" />
               </button>
             </span>
@@ -1213,7 +1214,7 @@ export default function DraftEditor() {
                   <Repeat className="w-3 h-3" /> Repeat
                 </Button>
               )}
-              <button onClick={cp.cancel} className="ml-1 text-destructive hover:underline">
+              <button type="button" aria-label="Cancel selection" onClick={cp.cancel} className="ml-1 text-destructive hover:underline">
                 <X className="w-3 h-3 inline" />
               </button>
             </span>
@@ -1223,7 +1224,7 @@ export default function DraftEditor() {
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
               <ClipboardPaste className="w-3.5 h-3.5 text-primary" />
               {cp.clipboard.assignments.length} {copied?.unit} copied — tap the starting {copied?.start} ({copied?.where})
-              <button onClick={cp.exitPaste} className="ml-1 text-destructive hover:underline">
+              <button type="button" aria-label="Cancel paste" onClick={cp.exitPaste} className="ml-1 text-destructive hover:underline">
                 <X className="w-3 h-3 inline" />
               </button>
             </span>
@@ -1233,13 +1234,13 @@ export default function DraftEditor() {
 
           {/* Zoom controls */}
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={zoomOut} disabled={zoom === ZOOM_LEVELS[0]} className="h-7 w-7">
+            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out" onClick={zoomOut} disabled={zoom === ZOOM_LEVELS[0]} className="h-7 w-7">
               <ZoomOut className="w-3.5 h-3.5" />
             </Button>
             <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground w-11 text-center">
               {Math.round(zoom * 100)}%
             </span>
-            <Button variant="ghost" size="icon" onClick={zoomIn} disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
+            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in" onClick={zoomIn} disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
               <ZoomIn className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -1291,26 +1292,28 @@ export default function DraftEditor() {
           <HelpDialog />
         </div>
 
-        {/* Draft area — scrollable + zoomable */}
-        <div
-          ref={scrollRef}
-          className="bg-card rounded-2xl border border-border shadow-sm overflow-auto"
-          style={{ touchAction: 'pan-x pan-y' }}
-        >
+        {/* Draft area — scrollable + zoomable inside manila-folder wrapper so top tab is never clipped */}
+        <div className="manila-folder bg-card rounded-2xl border border-border shadow-sm">
           <div
-            ref={draftRef}
-            style={{
-              transform: `scale(${zoom})`,
-              transformOrigin: 'top left',
-              padding: '24px',
-              width: 'max-content',
-              minHeight: '100px',
-            }}
+            ref={scrollRef}
+            className="overflow-auto rounded-2xl"
+            style={{ touchAction: 'pan-x pan-y' }}
           >
-            <DraftLayout {...layoutProps} />
+            <div
+              ref={draftRef}
+              style={{
+                transform: `scale(${zoom})`,
+                transformOrigin: 'top left',
+                padding: '24px',
+                width: 'max-content',
+                minHeight: '100px',
+              }}
+            >
+              <DraftLayout {...layoutProps} />
+            </div>
+            {/* Spacer so scroll container recognises the scaled size */}
+            <div style={{ height: 0, width: 0 }} aria-hidden />
           </div>
-          {/* Spacer so scroll container recognises the scaled size */}
-          <div style={{ height: 0, width: 0 }} aria-hidden />
         </div>
 
         {/* Notes */}

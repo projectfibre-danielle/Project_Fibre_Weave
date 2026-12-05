@@ -41,7 +41,7 @@ export default function CompletedProjectCard({ project, onDelete }) {
   });
 
   return (
-    <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50">
+    <div className="manila-folder-compact flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50">
       <div className="space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <p className="truncate font-heading text-sm font-semibold text-foreground">

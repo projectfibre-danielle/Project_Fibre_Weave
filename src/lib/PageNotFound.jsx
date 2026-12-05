@@ -8,7 +8,7 @@ export default function PageNotFound() {
 
   return (
     <div className="flex-1 flex items-center justify-center p-6 bg-background">
-      <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm space-y-5">
+      <div className="manila-folder max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm space-y-5">
         <div className="space-y-2">
           <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
             Project Fibre: Weave

@@ -17,7 +17,7 @@ export default function SleyingPlan({
   const plan = sleyingPlan(epi, reed, { reedLength, plannedWidth, totalEnds, units });
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Reed sleying plan</h2>
         <p className="text-xs text-muted-foreground">How many ends to pull through each dent, centered in your reed.</p>

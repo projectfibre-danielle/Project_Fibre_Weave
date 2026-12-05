@@ -153,7 +153,7 @@ export default function WeavingCompanion() {
         <div
           role="status"
           aria-live="polite"
-          className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-primary/30 bg-card p-8 text-center shadow-sm"
+          className="manila-folder mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-primary/30 bg-card p-8 text-center shadow-sm"
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
             <Sparkles className="h-6 w-6" />
@@ -191,7 +191,7 @@ export default function WeavingCompanion() {
           yarnName={yarnNameFor(draft.yarn_details || [], weftColor)}
         />
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -250,7 +250,7 @@ export default function WeavingCompanion() {
           onJump={(index) => session.moveTo(index)}
         />
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3">
             <h2 className="font-heading text-lg font-bold text-foreground">Drawdown and treadling</h2>
             <p className="text-xs text-muted-foreground">The draft as it sits in your editor, with any bracketed repeats.</p>
@@ -283,13 +283,13 @@ export default function WeavingCompanion() {
         />
 
         {draft.notes && (
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
             <h2 className="font-heading text-lg font-bold text-foreground">Draft notes</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{draft.notes}</p>
           </section>
         )}
 
-        <section className="rounded-2xl border border-primary/30 bg-card p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <section className="manila-folder rounded-2xl border border-primary/30 bg-card p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-heading text-lg font-bold text-foreground">Finished weaving?</h2>
             <p className="text-xs text-muted-foreground font-body">
