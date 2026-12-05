@@ -84,7 +84,7 @@ export default function YarnStash() {
   return (
     <div className="flex-1 bg-background p-3 md:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <header className="manila-folder flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
             <h1 className="font-heading text-2xl text-foreground">Your yarn stash</h1>
             <p className="font-body text-xs text-muted-foreground">
@@ -105,7 +105,7 @@ export default function YarnStash() {
           </div>
         </header>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg text-foreground">On your shelf</h2>

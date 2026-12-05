@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 
@@ -102,9 +102,9 @@ export default function Register() {
           <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary">
             Project Fibre: Weave
           </p>
-          <CardTitle className="font-heading text-2xl font-bold">
+          <h1 className="font-heading text-2xl font-bold leading-none tracking-tight">
             {step === 'register' ? 'Create your account' : 'Confirm your email'}
-          </CardTitle>
+          </h1>
           <CardDescription>
             {step === 'register'
               ? 'Save drafts, palettes, and loom presets'

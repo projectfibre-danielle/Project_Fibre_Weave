@@ -150,7 +150,7 @@ export default function ProjectNotesPanel({
   const takeUpPlaceholder = takeUpMode === 'percent' ? '10' : takeUpMode === 'cm' ? '5' : '2';
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <StickyNote className="h-4 w-4 text-primary" />

@@ -392,7 +392,7 @@ export default function CompletedProject() {
   if (projectError || !project) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-6">
-        <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center space-y-3 shadow-sm">
+        <div className="manila-folder max-w-md rounded-2xl border border-border bg-card p-6 text-center space-y-3 shadow-sm">
           <h1 className="font-heading text-xl text-foreground">Completed project not found</h1>
           <p className="font-body text-sm text-muted-foreground">
             This project may have been deleted from your library.
@@ -408,7 +408,7 @@ export default function CompletedProject() {
   return (
     <div className="flex-1 bg-background p-3 md:p-6">
       <div className="mx-auto max-w-5xl space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <header className="manila-folder flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary shrink-0" />
@@ -447,7 +447,7 @@ export default function CompletedProject() {
           </div>
         </header>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
             <div>
               <h2 className="font-heading text-lg text-foreground">Draft Pattern Sheet</h2>
@@ -486,7 +486,7 @@ export default function CompletedProject() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
             <div>
               <h2 className="font-heading text-lg text-foreground">Wet-Finishing Note Card</h2>
@@ -553,7 +553,7 @@ export default function CompletedProject() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
+            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
               <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Shrinkage (%)
               </span>
@@ -573,7 +573,7 @@ export default function CompletedProject() {
               )}
             </div>
 
-            <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
+            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
               <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Total Take-Up (%)
               </span>
@@ -608,7 +608,7 @@ export default function CompletedProject() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
             <div>
               <h2 className="font-heading text-lg text-foreground flex items-center gap-2">

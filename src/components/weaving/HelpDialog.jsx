@@ -294,6 +294,21 @@ export default function HelpDialog({
             </figure>
           )}
 
+          {current.id === 'drafting' && (
+            <div className="manila-folder-compact rounded-xl border border-primary/35 bg-primary/5 p-3.5">
+              <a
+                href="https://blog.projectfibre.com/#/post/how-to-read-a-weaving-draft"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-body text-xs leading-relaxed font-bold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary block"
+              >
+                <strong>
+                  Do you need help learning how to read a weaving draft? Try reading this post and interacting with our interactive learning draft! Happy learning, weavers!
+                </strong>
+              </a>
+            </div>
+          )}
+
           {current.groups.map((group) => (
             <div key={group.title} className="space-y-2">
               <h3 className="font-heading text-base text-foreground">{group.title}</h3>

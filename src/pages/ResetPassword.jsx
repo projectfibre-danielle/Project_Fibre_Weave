@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { supabase } from '@/lib/supabaseClient';
 
 export default function ResetPassword() {
@@ -62,7 +62,7 @@ export default function ResetPassword() {
     <div className="flex-1 flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm rounded-3xl shadow-lg border-primary/20">
         <CardHeader className="text-center">
-          <CardTitle className="font-heading text-2xl">Set New Password</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold leading-none tracking-tight">Set New Password</h1>
           {!hasSession && (
             <CardDescription>Open this page from your password reset email link.</CardDescription>
           )}

@@ -42,7 +42,7 @@ export default function LoomSettingsSection({ onUse }) {
   });
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading text-lg text-foreground">Loom settings</h2>
@@ -81,7 +81,7 @@ export default function LoomSettingsSection({ onUse }) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {settings.map((s) => (
-            <div key={s.id} className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
+            <div key={s.id} className="manila-folder-compact flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
               <div className="min-w-0">
                 <p className="truncate font-heading text-base">{s.name || 'My loom'}</p>
                 <p className="text-[11px] tabular-nums text-muted-foreground">
@@ -120,6 +120,7 @@ export default function LoomSettingsSection({ onUse }) {
                   variant="ghost"
                   className="h-7 w-7"
                   title="Delete loom setting"
+                  aria-label={`Delete ${s.name || 'loom setting'}`}
                   onClick={() => deleteMutation.mutate(s.id)}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-destructive" />

@@ -16,7 +16,7 @@ export default function PickPanel({
   yarnName = '',
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -61,7 +61,7 @@ export default function PickPanel({
                 sinkingShaft,
               });
               return (
-                <div key={treadle} className="rounded-xl border border-border bg-muted/30 p-3">
+                <div key={treadle} className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-primary px-3 py-1 font-body text-sm font-semibold text-primary-foreground">
                       Treadle {treadle}

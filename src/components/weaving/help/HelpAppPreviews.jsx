@@ -21,7 +21,7 @@ import HelpDraftPreview from './HelpDraftPreview';
 
 function ProjectNotesPreview() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
       <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
         <div className="flex items-center gap-1.5">
           <StickyNote className="h-3.5 w-3.5 text-primary" />
@@ -94,7 +94,7 @@ function ProjectNotesPreview() {
 function CompanionsPreview() {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+      <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
         <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
           <div className="flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5 text-primary" />
@@ -126,7 +126,7 @@ function CompanionsPreview() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+      <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
         <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
           <div className="flex items-center gap-1.5">
             <Play className="h-3.5 w-3.5 text-primary" />
@@ -174,7 +174,7 @@ function CompanionsPreview() {
 
 function LibraryStashPreview() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
         <span className="font-heading text-sm text-foreground">Your weaving library</span>
         <div className="flex flex-wrap items-center gap-1.5 font-body text-[10px]">
@@ -236,7 +236,7 @@ function LibraryStashPreview() {
 
 function ExportsPreview() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border/70 pb-2.5 font-body text-[10px]">
         <span className="font-heading text-sm text-foreground">Editor toolbar &amp; PNG sheet</span>
         <div className="flex flex-wrap items-center gap-1">
@@ -280,7 +280,7 @@ function ExportsPreview() {
 
 function ProjectCompletePreview() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 text-primary" />

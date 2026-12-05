@@ -192,7 +192,7 @@ export default function Library() {
           </div>
         )}
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg text-foreground">Saved drafts</h2>
@@ -248,7 +248,7 @@ export default function Library() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg text-foreground">Completed projects</h2>

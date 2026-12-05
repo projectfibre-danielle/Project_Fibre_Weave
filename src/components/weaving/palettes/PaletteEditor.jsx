@@ -110,6 +110,8 @@ export default function PaletteEditor({ initial, onSave, onCancel, saving }) {
                           <Button
                             size="icon"
                             variant="ghost"
+                            aria-label={`Remove color ${index + 1}`}
+                            title="Remove color"
                             className="h-7 w-7 shrink-0"
                             onClick={() => removeColor(index)}
                             disabled={colors.length === 1}

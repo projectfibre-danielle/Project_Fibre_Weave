@@ -54,7 +54,7 @@ export default function SavedDrafts({ onLoad }) {
               <Button size="sm" variant="ghost" className="rounded-full text-xs h-7" onClick={() => { onLoad(d); setOpen(false); }}>
                 Open
               </Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => deleteMutation.mutate(d.id)}>
+              <Button size="icon" variant="ghost" aria-label={`Delete ${d.title || 'draft'}`} title="Delete draft" className="h-7 w-7" onClick={() => deleteMutation.mutate(d.id)}>
                 <Trash2 className="w-3 h-3 text-destructive" />
               </Button>
             </div>

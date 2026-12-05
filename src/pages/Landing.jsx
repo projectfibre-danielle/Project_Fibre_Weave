@@ -116,7 +116,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="rounded-[2rem] border border-border bg-card p-5 shadow-sm md:p-8">
+        <section className="manila-folder rounded-[2rem] border border-border bg-card p-5 shadow-sm md:p-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
             <div>
               <h2 className="font-heading text-base text-foreground">
@@ -132,6 +132,63 @@ export default function Landing() {
             <div className="pointer-events-none inline-block select-none">
               <SampleDraftPreview />
             </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="workspace-guide-heading"
+          className="mt-10 grid gap-5 md:grid-cols-3"
+        >
+          <h2 id="workspace-guide-heading" className="sr-only">
+            Multi-shaft weaving draft tools and loom companions
+          </h2>
+
+          <article className="manila-folder rounded-2xl border border-border bg-card p-5 shadow-sm space-y-2">
+            <h3 className="font-heading text-lg text-foreground">
+              Interactive Draft Editor
+            </h3>
+            <p className="font-body text-sm leading-relaxed text-muted-foreground">
+              Draft 2 to 16 shafts and treadles with right-to-left threading, rising or sinking shaft looms, countermarch tie-ups, nested repeat brackets, Turn Draft, and live drawdown previews.
+            </p>
+          </article>
+
+          <article className="manila-folder rounded-2xl border border-border bg-card p-5 shadow-sm space-y-2">
+            <h3 className="font-heading text-lg text-foreground">
+              Project Notes, WIF &amp; PNG
+            </h3>
+            <p className="font-body text-sm leading-relaxed text-muted-foreground">
+              Calculate EPI/PPI sett, centered reed sleying plans, warp and weft yardage, and link solid, ombr&eacute;, or marled Yarn Stash colors. Import or export standard <code>.wif</code> and printable PNG sheets anytime.
+            </p>
+          </article>
+
+          <article className="manila-folder rounded-2xl border border-border bg-card p-5 shadow-sm space-y-2">
+            <h3 className="font-heading text-lg text-foreground">
+              Warping &amp; Weaving Companions
+            </h3>
+            <p className="font-body text-sm leading-relaxed text-muted-foreground">
+              Step through warp color repeat sets on your warping board, track every pick and treadle at the loom, and record wet-finishing shrinkage and take-up on Completed Project note cards.
+            </p>
+          </article>
+        </section>
+
+        <section className="manila-folder mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-heading text-lg text-foreground">
+                New to reading weaving drafts?
+              </h2>
+              <p className="font-body text-sm leading-relaxed text-muted-foreground">
+                <a
+                  href="https://blog.projectfibre.com/#/post/how-to-read-a-weaving-draft"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+                >
+                  Do you need help learning how to read a weaving draft? Try reading this post and interacting with our interactive learning draft! Happy learning, weavers!
+                </a>
+              </p>
+            </div>
+            <HelpDialog defaultTab="drafting" label="Open drafting help" />
           </div>
         </section>
       </main>

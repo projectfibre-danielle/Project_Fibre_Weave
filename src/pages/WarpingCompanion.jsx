@@ -131,7 +131,7 @@ export default function WarpingCompanion() {
           yarnName={yarnNameFor(draft.yarn_details || [], color)}
         />
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -180,7 +180,7 @@ export default function WarpingCompanion() {
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
         />
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3">
             <h2 className="font-heading text-lg font-bold text-foreground">Threading and tie-up</h2>
             <p className="text-xs text-muted-foreground">The draft as it sits in your editor, with any bracketed repeats.</p>
@@ -211,7 +211,7 @@ export default function WarpingCompanion() {
         />
 
         {(draft.planned_width || draft.planned_length || draft.fringe) && (
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
             <h2 className="font-heading text-lg font-bold text-foreground">Project details</h2>
             <div className="mt-2 space-y-1 text-sm text-muted-foreground">
               {draft.planned_width && (

@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function WarpEndPanel({ endNumber, totalEnds, color, shaft, yarnName = '' }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         Now warping
       </p>

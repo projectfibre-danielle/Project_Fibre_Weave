@@ -45,7 +45,7 @@ export default function Contact() {
           </Link>
         </div>
 
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5 md:p-8">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5 md:p-8">
           <header className="space-y-2 border-b border-border/70 pb-4">
             <p className="font-body text-xs font-semibold uppercase tracking-wider text-primary">
               Get in touch
@@ -58,7 +58,7 @@ export default function Contact() {
             </p>
           </header>
 
-          <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+          <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-4 space-y-3">
             <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Email
             </p>

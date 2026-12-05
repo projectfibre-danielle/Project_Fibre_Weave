@@ -6,7 +6,7 @@ export default function PickSequence({ picks, current, brackets = [], onJump }) 
 
   if (!picks.length) {
     return (
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
         <h2 className="font-heading text-lg font-bold text-foreground">Treadling sequence</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           This draft has no treadling yet. Add it in the editor and save, then come back.
@@ -24,7 +24,7 @@ export default function PickSequence({ picks, current, brackets = [], onJump }) 
   const shownSpan = shown ? Math.max(0, shown.end - shown.start + 1) : 0;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Treadling sequence</h2>
         <p className="text-xs text-muted-foreground">

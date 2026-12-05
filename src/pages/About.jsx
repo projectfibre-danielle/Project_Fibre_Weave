@@ -40,7 +40,7 @@ export default function About() {
           </Link>
         </div>
 
-        <article className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">
+        <article className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">
           <header className="space-y-2 border-b border-border/70 pb-4">
             <p className="font-body text-xs font-semibold uppercase tracking-wider text-primary">
               Made by a weaver, for weavers

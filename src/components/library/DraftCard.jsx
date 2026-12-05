@@ -6,7 +6,7 @@ import moment from 'moment';
 
 export default function DraftCard({ draft, onOpen, onDelete }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3 transition-colors hover:bg-muted/50">
+    <div className="manila-folder-compact flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3 transition-colors hover:bg-muted/50">
       <div className="flex items-start gap-2">
         <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-primary/60" />
         <div className="min-w-0 flex-1">

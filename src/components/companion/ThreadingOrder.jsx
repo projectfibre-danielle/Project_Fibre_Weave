@@ -23,7 +23,7 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
   const shownSpan = shown ? Math.max(0, shown.end - shown.start + 1) : 0;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3">
         <h2 className="font-heading text-lg font-bold text-foreground">Threading order</h2>
         <p className="text-xs text-muted-foreground">

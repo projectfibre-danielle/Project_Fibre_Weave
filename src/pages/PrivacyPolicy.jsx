@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
           <span className="font-heading text-sm text-foreground">Project Fibre: Weave</span>
         </div>
 
-        <article className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">
+        <article className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">
           <header className="space-y-2 border-b border-border/70 pb-4">
             <div className="inline-flex items-center gap-2 text-primary">
               <ShieldCheck className="h-5 w-5" />

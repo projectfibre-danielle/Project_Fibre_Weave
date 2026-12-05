@@ -64,10 +64,10 @@ export default function DraftToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
+    <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
       <div className="flex items-center gap-2.5 mr-auto min-w-0">
         <Button asChild variant="ghost" size="icon" title="Home" className="rounded-full h-8 w-8 shrink-0 text-primary hover:bg-primary/10">
-          <Link to="/">
+          <Link to="/" aria-label="Home">
             <House className="w-4 h-4" />
           </Link>
         </Button>
@@ -87,10 +87,10 @@ export default function DraftToolbar({
       </div>
 
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={onUndo} disabled={!canUndo} title="Undo" className="rounded-full h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Undo" onClick={onUndo} disabled={!canUndo} title="Undo" className="rounded-full h-8 w-8">
           <Undo2 className="w-4 h-4" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={onRedo} disabled={!canRedo} title="Redo" className="rounded-full h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Redo" onClick={onRedo} disabled={!canRedo} title="Redo" className="rounded-full h-8 w-8">
           <Redo2 className="w-4 h-4" />
         </Button>
       </div>
