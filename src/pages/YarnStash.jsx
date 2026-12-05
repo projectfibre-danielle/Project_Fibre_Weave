@@ -5,12 +5,13 @@ import { toast } from 'sonner';
 import { syncStashPalette, yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function YarnStash() {
   const queryClient = useQueryClient();
@@ -119,8 +120,8 @@ export default function YarnStash() {
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading your stash...
+            <div className="py-6">
+              <LoomSquirrelLoader size="md" label="Loading your stash..." />
             </div>
           ) : stash.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-8 text-center">

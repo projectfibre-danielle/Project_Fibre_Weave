@@ -28,6 +28,7 @@ import DrawMenu from '@/components/weaving/DrawMenu';
 import DraftFileMenu from '@/components/weaving/DraftFileMenu';
 import DraftHistory from '@/components/weaving/DraftHistory';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
@@ -981,11 +982,11 @@ export default function DraftEditor() {
   if (loadingDraft !== null) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
-          <p className="font-heading text-sm font-semibold text-foreground">Opening {loadingDraft}</p>
-          <p className="font-body text-xs text-muted-foreground">Laying out your threading, tie-up and treadling…</p>
-        </div>
+        <LoomSquirrelLoader
+          size="lg"
+          label={`Opening ${loadingDraft}`}
+          subtitle="Laying out your threading, tie-up and treadling…"
+        />
       </div>
     );
   }

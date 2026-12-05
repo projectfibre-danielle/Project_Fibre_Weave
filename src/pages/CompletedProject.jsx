@@ -21,6 +21,7 @@ import {
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import { exportDraftPng } from '@/lib/exportDraftPng';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import {
   formatLength,
   lengthNeeded,
@@ -373,18 +374,14 @@ export default function CompletedProject() {
   if (loadingProject && !project) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-6">
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-col items-center gap-3 text-center"
-        >
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <p className="font-heading text-lg text-foreground">
-            {location.state?.justCompleted
+        <LoomSquirrelLoader
+          size="lg"
+          label={
+            location.state?.justCompleted
               ? 'Congratulations weaver; project complete'
-              : 'Loading completed project...'}
-          </p>
-        </div>
+              : 'Loading completed project...'
+          }
+        />
       </div>
     );
   }
@@ -468,8 +465,8 @@ export default function CompletedProject() {
           </div>
 
           {renderingPng && !pngUrl ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Rendering draft PNG preview...
+            <div className="py-6">
+              <LoomSquirrelLoader size="md" label="Rendering draft PNG preview..." />
             </div>
           ) : pngUrl ? (
             <div className="overflow-auto rounded-xl border border-border bg-white p-3">

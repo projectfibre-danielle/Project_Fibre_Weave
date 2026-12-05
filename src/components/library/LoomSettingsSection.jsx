@@ -4,9 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Plus, Trash2, ArrowUpRight, Loader2, Layers } from 'lucide-react';
+import { Plus, Trash2, ArrowUpRight, Layers } from 'lucide-react';
 import LoomSettingForm from '@/components/library/LoomSettingForm';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function LoomSettingsSection({ onUse }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -57,8 +58,8 @@ export default function LoomSettingsSection({ onUse }) {
       </div>
 
       {isLoading || !canLoadUserData ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading your looms...
+        <div className="py-6">
+          <LoomSquirrelLoader size="md" label="Loading your looms..." />
         </div>
       ) : isError ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
