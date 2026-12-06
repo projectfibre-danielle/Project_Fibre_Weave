@@ -110,39 +110,43 @@ export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds
 
   let centering = null;
   if (Number.isFinite(rawReedLength) && rawReedLength > 0) {
-    const reedInches = units === 'cm' ? rawReedLength / 2.54 : rawReedLength;
-    const totalReedDents = Math.round(reedInches * reed);
-    const widthInches = Number.isFinite(rawWidth) && rawWidth > 0
-      ? (units === 'cm' ? rawWidth / 2.54 : rawWidth)
+    // reedSize and epi share the active unit (dents/in & ends/in when 'in'; dents/cm & ends/cm when 'cm').
+    const totalReedDents = Math.round(rawReedLength * reed);
+    const widthInUnits = Number.isFinite(rawWidth) && rawWidth > 0
+      ? rawWidth
       : (Number.isFinite(rawTotalEnds) && rawTotalEnds > 0 ? rawTotalEnds / ends : null);
 
-    if (widthInches !== null && widthInches > 0) {
-      const usedDents = Math.round(widthInches * reed);
+    if (widthInUnits !== null && widthInUnits > 0) {
+      const usedDents = Math.round(widthInUnits * reed);
       const reedTooShort = usedDents > totalReedDents;
       const unusedDents = Math.max(0, totalReedDents - usedDents);
       const leftEmptyDents = Math.floor(unusedDents / 2);
       const rightEmptyDents = unusedDents - leftEmptyDents;
-      const unusedInchesEachSide = Math.max(0, (reedInches - widthInches) / 2);
+      const unusedEachSide = Math.max(0, (rawReedLength - widthInUnits) / 2);
       centering = {
-        reedInches,
-        widthInches,
+        units,
+        reedLength: rawReedLength,
+        widthInUnits,
         totalReedDents,
         usedDents,
         unusedDents,
         leftEmptyDents,
         rightEmptyDents,
-        unusedInchesEachSide,
+        unusedEachSide,
+        unusedInchesEachSide: unusedEachSide,
         reedTooShort,
       };
     } else {
       centering = {
-        reedInches,
-        widthInches: null,
+        units,
+        reedLength: rawReedLength,
+        widthInUnits: null,
         totalReedDents,
         usedDents: null,
         unusedDents: null,
         leftEmptyDents: null,
         rightEmptyDents: null,
+        unusedEachSide: null,
         unusedInchesEachSide: null,
         reedTooShort: false,
       };

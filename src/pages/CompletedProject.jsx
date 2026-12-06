@@ -23,7 +23,9 @@ import ProfileMenu from '@/components/account/ProfileMenu';
 import { exportDraftPng } from '@/lib/exportDraftPng';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import {
+  METERS_PER_YARD,
   formatLength,
+  formatMeters,
   lengthNeeded,
   stashGramsNeeded,
   totalPicksNeeded,
@@ -128,6 +130,8 @@ export default function CompletedProject() {
   ]);
 
   const units = draft?.units || project?.units || 'in';
+  const isMetric = units === 'cm';
+  const settWeftLabel = isMetric ? 'PPC' : 'PPI';
   const projectNotes = useMemo(() => projectNotesFromSource(draft || {}), [draft]);
 
   const lengthInfo = useMemo(
@@ -147,6 +151,7 @@ export default function CompletedProject() {
     () =>
       treadlingRepeatPlan({
         ppi: projectNotes.ppi,
+        lengthValue: lengthInfo?.wovenWithTakeUp,
         lengthInches: lengthInfo?.wovenWithTakeUpInches,
         weftPicks: draft?.weft_picks || (draft?.treadling?.length || 0),
         customCount: projectNotes.treadling_repeats,
@@ -203,6 +208,8 @@ export default function CompletedProject() {
       units,
       lengthNeededInches: lengthInfo?.inches,
       wovenLengthInches: lengthInfo?.wovenWithTakeUpInches,
+      lengthNeededCm: lengthInfo?.cm,
+      wovenLengthCm: lengthInfo?.wovenWithTakeUpCm,
       threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
       treadlingRepeats: treadling?.total ?? repeats,
     });
@@ -220,12 +227,14 @@ export default function CompletedProject() {
           ? stash.find((s) => s.id === detail.stash_id)
           : null;
         const usedYards = row.yards || 0;
+        const usedMeters = row.meters || 0;
         const usedGrams = stashGramsNeeded(usedYards, stashItem || (detail.stash_id ? detail : null));
         return {
           ...row,
           detail,
           stashItem,
           usedYards,
+          usedMeters,
           usedGrams,
         };
       })
@@ -541,10 +550,10 @@ export default function CompletedProject() {
                 className="h-9 rounded-xl text-sm tabular-nums"
               />
               <p className="text-[11px] text-muted-foreground tabular-nums">
-                On-loom woven length (Total Picks ÷ PPI):{' '}
+                On-loom woven length (Total Picks ÷ {settWeftLabel}):{' '}
                 {metrics.takeUp?.onLoomLength != null
                   ? formatLength(metrics.takeUp.onLoomLength, units)
-                  : 'Add PPI and Total Picks in Project Notes'}
+                  : `Add ${settWeftLabel} and Total Picks in Project Notes`}
               </p>
             </div>
           </div>
@@ -580,12 +589,12 @@ export default function CompletedProject() {
                     {metrics.takeUp.lossPct.toFixed(1)}% take-up · {metrics.takeUp.retainedPct.toFixed(1)}% retained
                   </p>
                   <p className="font-body text-[11px] text-muted-foreground">
-                    {metrics.takeUp.after} ÷ {metrics.takeUp.onLoomLength.toFixed(2)} {unitLabel(units)} (Total Picks ÷ PPI)
+                    {metrics.takeUp.after} ÷ {metrics.takeUp.onLoomLength.toFixed(2)} {unitLabel(units)} (Total Picks ÷ {settWeftLabel})
                   </p>
                 </>
               ) : (
                 <p className="font-body text-sm text-muted-foreground">
-                  Enter Length After Wet Finishing along with PPI and Total Picks to calculate total take-up.
+                  Enter Length After Wet Finishing along with {settWeftLabel} and Total Picks to calculate total take-up.
                 </p>
               )}
             </div>
@@ -612,7 +621,7 @@ export default function CompletedProject() {
                 <YarnBallIcon className="h-4 w-4 text-primary" /> Yarn Stash Deduction
               </h2>
               <p className="font-body text-xs text-muted-foreground">
-                Subtract estimated yards and stash-ratio grams for linked yarns from your Yarn Stash.
+                Subtract estimated {isMetric ? 'meters' : 'yards'} and stash-ratio grams for linked yarns from your Yarn Stash.
               </p>
             </div>
             {project.yarn_deducted ? (
@@ -639,7 +648,7 @@ export default function CompletedProject() {
 
           {linkedStashUsage.length === 0 ? (
             <p className="font-body text-xs text-muted-foreground">
-              Add width, finished length, sett, and link stash yarns inside Project Notes to subtract used yardage automatically.
+              Add width, finished length, sett, and link stash yarns inside Project Notes to subtract used {isMetric ? 'meterage' : 'yardage'} automatically.
             </p>
           ) : (
             <div className="space-y-2">
@@ -659,7 +668,11 @@ export default function CompletedProject() {
                       </p>
                       <p className="font-body text-[11px] text-muted-foreground">
                         {entry.stashItem
-                          ? `Current stash: ${Math.round(entry.stashItem.yards || 0).toLocaleString()} yd${
+                          ? `Current stash: ${
+                              isMetric
+                                ? `${formatMeters((entry.stashItem.yards || 0) * METERS_PER_YARD)} m`
+                                : `${Math.round(entry.stashItem.yards || 0).toLocaleString()} yd`
+                            }${
                               entry.stashItem.grams != null ? ` · ${Math.round(entry.stashItem.grams)} g` : ''
                             }`
                           : 'Not linked to a Yarn Stash entry'}
@@ -667,7 +680,11 @@ export default function CompletedProject() {
                     </div>
                   </div>
                   <div className="text-right font-body text-xs font-semibold text-foreground">
-                    <span>{entry.usedYards ? `-${Math.round(entry.usedYards).toLocaleString()} yd` : '—'}</span>
+                    <span>
+                      {isMetric
+                        ? (entry.usedMeters ? `-${formatMeters(entry.usedMeters)} m` : '—')
+                        : (entry.usedYards ? `-${Math.round(entry.usedYards).toLocaleString()} yd` : '—')}
+                    </span>
                     {entry.usedGrams ? (
                       <span className="ml-2 text-muted-foreground">(-{Math.round(entry.usedGrams).toLocaleString()} g)</span>
                     ) : null}

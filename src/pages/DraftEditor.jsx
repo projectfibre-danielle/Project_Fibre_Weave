@@ -914,6 +914,7 @@ export default function DraftEditor() {
   });
   const treadlingParts = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
+    lengthValue: lengthInfo?.wovenWithTakeUp,
     lengthInches: lengthInfo?.wovenWithTakeUpInches,
     weftPicks: draft.weftPicks,
     customCount: projectNotes.treadling_repeats,

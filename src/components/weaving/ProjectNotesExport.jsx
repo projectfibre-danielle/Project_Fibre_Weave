@@ -1,18 +1,18 @@
 import React from 'react';
 import {
-  formatLength, gramsFor, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnSpec, yarnUsage,
+  formatLength, formatMeters, gramsFor, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnSpec, yarnUsage,
 } from '@/lib/projectMath';
 import { threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 
 const ROWS = [
-  { key: 'epi', label: 'EPI' },
-  { key: 'ppi', label: 'PPI' },
-  { key: 'reed_dpi', label: 'Reed DPI' },
-  { key: 'planned_width', label: 'Planned weaving width', length: true },
-  { key: 'planned_length', label: 'Needed finished length', length: true },
-  { key: 'loom_waste', label: 'Estimated loom waste', length: true },
-  { key: 'take_up', label: 'Estimated take up' },
+  { key: 'epi', label: (u) => (u === 'cm' ? 'EPC' : 'EPI') },
+  { key: 'ppi', label: (u) => (u === 'cm' ? 'PPC' : 'PPI') },
+  { key: 'reed_dpi', label: (u) => (u === 'cm' ? 'Reed DPC' : 'Reed DPI') },
+  { key: 'planned_width', label: () => 'Planned weaving width', length: true },
+  { key: 'planned_length', label: () => 'Needed finished length', length: true },
+  { key: 'loom_waste', label: () => 'Estimated loom waste', length: true },
+  { key: 'take_up', label: () => 'Estimated take up' },
 ];
 
 // The Project Notes block printed on every PNG export.
@@ -34,8 +34,10 @@ export default function ProjectNotesExport({
     takeUpMode,
     units,
   });
+  const isMetric = units === 'cm';
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
+    lengthValue: length?.wovenWithTakeUp,
     lengthInches: length?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
@@ -59,6 +61,8 @@ export default function ProjectNotesExport({
     units,
     lengthNeededInches: length?.inches,
     wovenLengthInches: length?.wovenWithTakeUpInches,
+    lengthNeededCm: length?.cm,
+    wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: repeats,
   });
@@ -74,21 +78,26 @@ export default function ProjectNotesExport({
           : row.key === 'take_up'
             ? `${raw}%`
             : raw;
-      return { label: row.label, value };
+      return { label: row.label(units), value };
     });
 
   // The reed sleying plan sits right under the reed it comes from.
-  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi);
+  const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
+    reedLength: projectNotes.reed_length,
+    plannedWidth: projectNotes.planned_width,
+    totalEnds: threading?.endsNeeded,
+    units,
+  });
   if (sley) {
     const sleyRow = {
       label: 'Reed sley plan',
       value: sley.tooFine
-        ? `Reed too fine for ${projectNotes.epi} EPI`
+        ? `Reed too fine for ${projectNotes.epi} ${isMetric ? 'EPC' : 'EPI'}`
         : sley.repeat.period === 1
           ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
           : `Sley ${sley.repeat.unit.join('-')} ends per dent · repeats every ${sley.repeat.period} dents`,
     };
-    const reedIndex = rows.findIndex((row) => row.label === 'Reed DPI');
+    const reedIndex = rows.findIndex((row) => row.label === 'Reed DPI' || row.label === 'Reed DPC');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);
     else rows.push(sleyRow);
   }
@@ -167,14 +176,19 @@ export default function ProjectNotesExport({
                 construction: detail.construction,
               });
               const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+              const totalMeters = row.meters || 0;
               const warpGrams = gramsFor(row.warpYards, spec);
               const weftGrams = gramsFor(row.weftYards, spec);
               return (
                 <div key={row.color} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ width: 10, height: 10, background: row.color, borderRadius: 2, display: 'inline-block' }} />
                   <span style={{ fontWeight: 600 }}>{detail.name || row.color}</span>
-                  {totalYards ? (
-                    <span style={{ fontWeight: 600 }}>≈ {Math.round(totalYards).toLocaleString()} yd</span>
+                  {(isMetric ? totalMeters : totalYards) ? (
+                    <span style={{ fontWeight: 600 }}>
+                      {isMetric
+                        ? `≈ ${formatMeters(totalMeters)} m`
+                        : `≈ ${Math.round(totalYards).toLocaleString()} yd`}
+                    </span>
                   ) : null}
                   {spec ? <span style={{ color: '#8a7080' }}>{spec.label}</span> : null}
                   {warpGrams ? <span>warp ≈ {Math.round(warpGrams)} g</span> : null}

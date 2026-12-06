@@ -1,7 +1,6 @@
 // How many times the threading repeats across the cloth the weaver planned.
 // The threading is read right to left, so a partial repeat takes the ends
 // nearest warp end 1 and grows leftwards.
-import { toInches } from '@/lib/projectMath';
 
 const MAX_EXPANDED_SETS = 500;
 
@@ -115,7 +114,7 @@ export function threadingRepeatPlan({
     if (total && total > 0) endsNeeded = Math.round(total * count);
   } else {
     const ends = num(epi);
-    const width = toInches(plannedWidth, units);
+    const width = num(plannedWidth);
     if (!ends || ends <= 0 || !width || width <= 0) return null;
     endsNeeded = Math.round(ends * width);
     total = endsNeeded / count;

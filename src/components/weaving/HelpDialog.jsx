@@ -91,16 +91,16 @@ const SECTIONS = [
       {
         title: 'Sett, dimensions, fringe, waste & take-up',
         tips: [
-          'Choose inches (in) or centimeters (cm) at the top right of Project Notes. EPI, PPI, and Reed DPI always stay per inch.',
+          'Choose inches (in) or centimeters (cm) at the top right of Project Notes. Selecting in uses EPI, PPI, Reed DPI, and Yardage (inches ÷ 36 = yards); selecting cm switches to EPC, PPC, Reed DPC, and Meterage (centimeters ÷ 100 = meters).',
           'Enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
-          'Once EPI, Reed DPI, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
+          'Once sett, reed dents, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
         ],
       },
       {
         title: 'Repeats, yarns used, stash check & more notes',
         tips: [
-          'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and EPI/PPI) or switch to Custom to enter your own repeat count.',
-          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage; grams are calculated automatically for yarns linked from your Yarn Stash using their yards-to-grams ratio.',
+          'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count.',
+          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage (or meterage in cm mode); grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
           'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
           'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',
         ],

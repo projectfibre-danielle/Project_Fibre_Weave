@@ -13,7 +13,9 @@ import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
 import {
   formatLength,
+  formatMeters,
   lengthNeeded,
+  projectLengthBreakdown,
   totalPicksNeeded,
   treadlingRepeatPlan,
   unitLabel,
@@ -39,17 +41,49 @@ const REPEAT_MODES = [
   { value: 'custom', label: 'Custom' },
 ];
 
-// Arranged so Reed Length sits immediately to the right of Reed DPI,
+// Arranged so Reed Length sits immediately to the right of Reed DPI/DPC,
 // and Fringe sits immediately to the right of Needed Finished Length.
 const INPUTS = [
-  { key: 'epi', label: 'EPI (ends/in)', placeholder: () => '12' },
-  { key: 'ppi', label: 'PPI (picks/in)', placeholder: () => '12' },
-  { key: 'reed_dpi', label: 'Reed DPI (dents/in)', placeholder: () => '10' },
-  { key: 'reed_length', label: 'Reed Length', placeholder: (u) => `10 ${u}` },
-  { key: 'planned_length', label: 'Needed Finished Length', placeholder: (u) => `20 ${u}` },
-  { key: 'fringe', label: 'Fringe (each end)', placeholder: (u) => `3 ${u}` },
-  { key: 'planned_width', label: 'Planned Weaving Width', placeholder: (u) => `20 ${u}` },
-  { key: 'loom_waste', label: 'Estimated Loom Waste', placeholder: (u) => `22 ${u}` },
+  {
+    key: 'epi',
+    label: (u) => (u === 'cm' ? 'EPC (ends/cm)' : 'EPI (ends/in)'),
+    placeholder: (u) => (u === 'cm' ? '5' : '12'),
+  },
+  {
+    key: 'ppi',
+    label: (u) => (u === 'cm' ? 'PPC (picks/cm)' : 'PPI (picks/in)'),
+    placeholder: (u) => (u === 'cm' ? '5' : '12'),
+  },
+  {
+    key: 'reed_dpi',
+    label: (u) => (u === 'cm' ? 'Reed DPC (dents/cm)' : 'Reed DPI (dents/in)'),
+    placeholder: (u) => (u === 'cm' ? '4' : '10'),
+  },
+  {
+    key: 'reed_length',
+    label: () => 'Reed Length',
+    placeholder: (u) => (u === 'cm' ? '25 cm' : '10 in'),
+  },
+  {
+    key: 'planned_length',
+    label: () => 'Needed Finished Length',
+    placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
+  },
+  {
+    key: 'fringe',
+    label: () => 'Fringe (each end)',
+    placeholder: (u) => (u === 'cm' ? '8 cm' : '3 in'),
+  },
+  {
+    key: 'planned_width',
+    label: () => 'Planned Weaving Width',
+    placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
+  },
+  {
+    key: 'loom_waste',
+    label: () => 'Estimated Loom Waste',
+    placeholder: (u) => (u === 'cm' ? '55 cm' : '22 in'),
+  },
 ];
 
 function Calculated({ label, value, hint }) {
@@ -78,6 +112,7 @@ export default function ProjectNotesPanel({
   onNotesChange,
 }) {
   const units = projectNotes.units || 'in';
+  const isMetric = units === 'cm';
   const takeUpMode = projectNotes.take_up_mode || 'percent';
   const repeatMode = projectNotes.threading_repeat_mode || 'auto';
   const treadlingMode = projectNotes.treadling_repeat_mode || 'auto';
@@ -101,6 +136,7 @@ export default function ProjectNotesPanel({
   });
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
+    lengthValue: length?.wovenWithTakeUp,
     lengthInches: length?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
@@ -134,8 +170,21 @@ export default function ProjectNotesPanel({
     units,
     lengthNeededInches: length?.inches,
     wovenLengthInches: length?.wovenWithTakeUpInches,
+    lengthNeededCm: length?.cm,
+    wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: treadling?.total ?? repeats,
+  });
+  const breakdown = projectLengthBreakdown({
+    warpColorsLength: warpColors.length,
+    weftColorsLength: weftColors.length,
+    epi: projectNotes.epi,
+    ppi: projectNotes.ppi,
+    plannedWidth: projectNotes.planned_width,
+    lengthInfo: length,
+    threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
+    treadlingRepeats: treadling?.total ?? repeats,
+    units,
   });
 
   const yarnColorsSignature = yarnRows.map((row) => normalizeYarnColor(row.color)).join('|');
@@ -148,6 +197,18 @@ export default function ProjectNotesPanel({
   }, [usingStashPalette, yarnColorsSignature, stashSignature, onAutoLinkStash]);
 
   const takeUpPlaceholder = takeUpMode === 'percent' ? '10' : takeUpMode === 'cm' ? '5' : '2';
+  const settWarpLabel = isMetric ? 'EPC' : 'EPI';
+  const settWeftLabel = isMetric ? 'PPC' : 'PPI';
+  const settReedLabel = isMetric ? 'Reed DPC' : 'Reed DPI';
+  const unitSingular = isMetric ? 'centimeter' : 'inch';
+  const unitPlural = isMetric ? 'centimeters' : 'inches';
+  const unitShort = unitLabel(units);
+  const outputUnitShort = isMetric ? 'm' : 'yd';
+  const outputUnitPlural = isMetric ? 'meters' : 'yards';
+  const calculatorTitle = isMetric ? 'Meterage' : 'Yardage';
+
+  const formatBreakdownOutput = (val) =>
+    isMetric ? formatMeters(val) : Math.round(val).toLocaleString();
 
   return (
     <section className="manila-folder space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -170,14 +231,14 @@ export default function ProjectNotesPanel({
         {INPUTS.map((field) => (
           <div key={field.key} className="space-y-1">
             <Label htmlFor={`pn-${field.key}`} className="text-xs font-medium">
-              {field.label}
+              {field.label(units)}
             </Label>
             <Input
               id={`pn-${field.key}`}
               value={projectNotes[field.key] || ''}
               onChange={(event) => onChange(field.key, event.target.value)}
               inputMode="decimal"
-              placeholder={field.placeholder(unitLabel(units))}
+              placeholder={field.placeholder(units)}
               className="h-9 rounded-xl text-sm tabular-nums"
             />
           </div>
@@ -212,7 +273,7 @@ export default function ProjectNotesPanel({
               value={repeatMode === 'custom' ? (projectNotes.threading_repeats || '') : (threading?.label || '')}
               onChange={(event) => onChange('threading_repeats', event.target.value)}
               readOnly={repeatMode !== 'custom'}
-              placeholder={repeatMode === 'custom' ? '6' : 'Add EPI and width'}
+              placeholder={repeatMode === 'custom' ? '6' : `Add ${settWarpLabel} and width`}
               className={`h-9 rounded-xl text-sm tabular-nums ${repeatMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
             />
             <UnitToggle
@@ -222,7 +283,7 @@ export default function ProjectNotesPanel({
             />
           </div>
           <p className="text-[11px] leading-tight text-muted-foreground">
-            Auto calculates full repeats from EPI and planned width; Custom uses your count.
+            Auto calculates full repeats from {settWarpLabel} and planned width; Custom uses your count.
           </p>
         </div>
 
@@ -231,7 +292,7 @@ export default function ProjectNotesPanel({
           value={threading?.endsNeeded ? `${threading.endsNeeded} ends` : ''}
           hint={repeatMode === 'custom'
             ? 'Your custom repeat count × warp ends in the draft'
-            : 'EPI × planned weaving width across the threading'}
+            : `${settWarpLabel} × planned weaving width across the threading`}
         />
 
         <Calculated
@@ -248,7 +309,7 @@ export default function ProjectNotesPanel({
               value={treadlingMode === 'custom' ? (projectNotes.treadling_repeats || '') : (treadling ? formatRepeats(treadling.total) : '')}
               onChange={(event) => onChange('treadling_repeats', event.target.value)}
               readOnly={treadlingMode !== 'custom'}
-              placeholder={treadlingMode === 'custom' ? '6' : 'Add PPI and length'}
+              placeholder={treadlingMode === 'custom' ? '6' : `Add ${settWeftLabel} and length`}
               className={`h-9 rounded-xl text-sm tabular-nums ${treadlingMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
             />
             <UnitToggle
@@ -258,7 +319,7 @@ export default function ProjectNotesPanel({
             />
           </div>
           <p className="text-[11px] leading-tight text-muted-foreground">
-            Auto calculates repeats from PPI and woven length plus take up; Custom uses your count.
+            Auto calculates repeats from {settWeftLabel} and woven length plus take up; Custom uses your count.
           </p>
         </div>
 
@@ -273,10 +334,12 @@ export default function ProjectNotesPanel({
         <span className="text-xs font-medium text-foreground">Reed Sley Plan</span>
         <div className="rounded-xl border border-border bg-muted/30 p-3 text-sm">
           {!projectNotes.epi || !projectNotes.reed_dpi || !sley ? (
-            <p className="text-muted-foreground">Enter EPI and Reed DPI above to see your reed sleying order.</p>
+            <p className="text-muted-foreground">
+              Enter {settWarpLabel} and {settReedLabel} above to see your reed sleying order.
+            </p>
           ) : sley.tooFine ? (
             <p className="text-muted-foreground">
-              This reed is too fine for {projectNotes.epi} ends per inch (less than one end per dent).
+              This reed is too fine for {projectNotes.epi} ends per {unitSingular} (less than one end per dent).
             </p>
           ) : (
             <div className="space-y-1 tabular-nums">
@@ -287,7 +350,7 @@ export default function ProjectNotesPanel({
               </p>
               {sley.repeat.period > 1 && (
                 <p className="text-xs text-muted-foreground">
-                  Repeats every {sley.repeat.period} dents · {sley.repeat.count} times per inch
+                  Repeats every {sley.repeat.period} dents · {sley.repeat.count} times per {unitSingular}
                 </p>
               )}
               {sley.centering && (
@@ -304,7 +367,7 @@ export default function ProjectNotesPanel({
                     </p>
                   ) : sley.centering.leftEmptyDents !== null ? (
                     <p>
-                      Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedInchesEachSide.toFixed(2)} in each side).
+                      Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
                     </p>
                   ) : (
                     <p>Add Planned Weaving Width to calculate centered empty dents on each side.</p>
@@ -318,7 +381,14 @@ export default function ProjectNotesPanel({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-foreground">Yarns Used</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-foreground">
+              Yarns Used · {calculatorTitle} Calculator
+            </span>
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-body text-[10px] font-semibold text-primary">
+              {unitPlural} → {outputUnitPlural}
+            </span>
+          </div>
           <Link
             to="/stash"
             className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline"
@@ -331,10 +401,46 @@ export default function ProjectNotesPanel({
           details={projectNotes.yarn_details || []}
           stash={stash}
           usingStashPalette={usingStashPalette}
+          units={units}
           onChange={onYarnChange}
         />
+
+        {breakdown && (
+          <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs tabular-nums space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-heading text-sm text-foreground">
+                Total {calculatorTitle} Breakdown
+              </span>
+              <span className="font-body font-semibold text-primary">
+                Total: ≈ {formatBreakdownOutput(breakdown.totalOutput)} {outputUnitPlural}
+                {breakdown.totalSub
+                  ? ` (${breakdown.totalSub.major.toLocaleString()} ${outputUnitShort} ${breakdown.totalSub.minor} ${unitShort})`
+                  : ''}
+              </span>
+            </div>
+            <p className="text-muted-foreground">
+              Warp: {Math.round(breakdown.totalEnds).toLocaleString()} ends × {breakdown.lengthInUnits.toFixed(1)} {unitPlural} = {Math.round(breakdown.warpBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
+              <strong className="text-foreground">
+                {formatBreakdownOutput(breakdown.warpOutput)} {outputUnitPlural}
+              </strong>
+              {breakdown.warpSub ? ` (${breakdown.warpSub.major} ${outputUnitShort} ${breakdown.warpSub.minor} ${unitShort})` : ''}
+            </p>
+            {breakdown.weftBase > 0 && (
+              <p className="text-muted-foreground">
+                Weft: {Math.round(breakdown.totalPicks).toLocaleString()} picks × {breakdown.widthInUnits.toFixed(1)} {unitPlural} = {Math.round(breakdown.weftBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
+                <strong className="text-foreground">
+                  {formatBreakdownOutput(breakdown.weftOutput)} {outputUnitPlural}
+                </strong>
+                {breakdown.weftSub ? ` (${breakdown.weftSub.major} ${outputUnitShort} ${breakdown.weftSub.minor} ${unitShort})` : ''}
+              </p>
+            )}
+          </div>
+        )}
+
         <p className="text-[11px] leading-tight text-muted-foreground">
-          EPI, PPI, and Reed DPI stay per inch even when dimensions are set to cm. Yardage uses your width, length, and repeats; grams are calculated only for stash yarns from their yards-to-grams ratio.
+          {isMetric
+            ? `EPC, PPC, and Reed DPC use centimeters when units are set to cm. Meterage divides total centimeters needed by 100 to calculate meters; grams are calculated only for stash yarns from their meters-to-grams ratio.`
+            : `EPI, PPI, and Reed DPI use inches when units are set to in. Yardage divides total inches needed by 36 to calculate yards; grams are calculated only for stash yarns from their yards-to-grams ratio.`}
         </p>
       </div>
 
