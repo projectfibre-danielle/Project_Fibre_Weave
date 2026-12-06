@@ -1,5 +1,6 @@
 import React from 'react';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { sleyingPlan } from '@/lib/companionPlans';
 
 export default function SleyingPlan({
@@ -13,11 +14,37 @@ export default function SleyingPlan({
   plannedWidth,
   totalEnds,
   units = 'in',
+  doubleWidth = false,
+  onDoubleWidthChange,
 }) {
   const isMetric = units === 'cm';
   const unitSingular = isMetric ? 'centimeter' : 'inch';
   const unitShort = isMetric ? 'cm' : 'in';
-  const plan = sleyingPlan(epi, reed, { reedLength, plannedWidth, totalEnds, units });
+  const isDouble = Boolean(doubleWidth);
+  const plan = sleyingPlan(epi, reed, {
+    reedLength,
+    plannedWidth,
+    totalEnds,
+    units,
+    doubleWidth: isDouble,
+  });
+
+  const doubleWidthCheckbox = onDoubleWidthChange ? (
+    <label
+      htmlFor="companion-double-width"
+      className="flex cursor-pointer items-start gap-2 font-body text-xs text-foreground"
+    >
+      <Checkbox
+        id="companion-double-width"
+        checked={isDouble}
+        onCheckedChange={(checked) => onDoubleWidthChange(Boolean(checked))}
+        className="mt-0.5"
+      />
+      <span>
+        Yes — weave double width (sley both top &amp; bottom layers in the same dents)
+      </span>
+    </label>
+  ) : null;
 
   return (
     <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -78,17 +105,41 @@ export default function SleyingPlan({
         ) : !plan ? (
           <p className="text-muted-foreground">Enter the dents per {unitSingular} of the reed you are using.</p>
         ) : plan.tooFine ? (
-          <p className="text-muted-foreground">
-            This reed is too fine for {epi} ends per {unitSingular}: you would need less than one end per dent. Use a
-            coarser reed.
-          </p>
+          <div className="space-y-2">
+            <p className="text-muted-foreground">
+              This reed is too fine for {epi} ends per {unitSingular}: you would need less than one end per dent. Use a
+              coarser reed.
+            </p>
+            {isDouble && doubleWidthCheckbox && (
+              <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                {doubleWidthCheckbox}
+              </div>
+            )}
+          </div>
         ) : (
-          <div className="space-y-1 tabular-nums">
+          <div className="space-y-1.5 tabular-nums">
+            {plan.doubleWidth && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 font-body text-[11px] font-semibold text-primary">
+                  Double-Width Sleying (Top + Bottom Layers)
+                </span>
+                {plan.centering?.widthInUnits !== null && plan.centering?.fullWidthInUnits !== null && (
+                  <span className="text-xs text-muted-foreground">
+                    On-loom width: <strong className="text-foreground">{Number(plan.centering.widthInUnits.toFixed(2))} {unitShort}</strong> ({Number(plan.centering.fullWidthInUnits.toFixed(2))} {unitShort} ÷ 2)
+                  </span>
+                )}
+              </div>
+            )}
             <p className="font-heading text-base font-bold text-foreground">
               {plan.repeat.period === 1
                 ? `${plan.base} end${plan.base === 1 ? '' : 's'} per dent`
                 : `Sley ${plan.repeat.unit.join('-')} ends per dent`}
             </p>
+            {plan.doubleWidth && (
+              <p className="text-xs text-muted-foreground">
+                Doubled ends per dent account for both top &amp; bottom layers; total warp ends and winding counts still use your full unfolded width.
+              </p>
+            )}
             {plan.repeat.period > 1 && (
               <p className="text-xs text-muted-foreground">
                 Pattern repeats every {plan.repeat.period} dents · {plan.repeat.count} times per {unitSingular}
@@ -98,7 +149,7 @@ export default function SleyingPlan({
               Average {plan.perDent.toFixed(2)} ends per dent.
             </p>
             {plan.centering && (
-              <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
+              <div className="pt-1 text-xs text-muted-foreground space-y-1.5">
                 <p>
                   Total reed dents: <strong className="text-foreground">{plan.centering.totalReedDents}</strong> dents
                   {plan.centering.usedDents !== null && (
@@ -106,14 +157,40 @@ export default function SleyingPlan({
                   )}
                 </p>
                 {plan.centering.reedTooShort ? (
-                  <p className="font-semibold text-destructive">
-                    Weaving width needs {plan.centering.usedDents} dents, which exceeds this {plan.centering.totalReedDents}-dent reed.
-                  </p>
-                ) : plan.centering.leftEmptyDents !== null ? (
-                  <p>
-                    Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
-                  </p>
-                ) : null}
+                  <div className="rounded-lg border border-destructive/35 bg-destructive/10 p-2.5 space-y-2 text-foreground">
+                    <p className="font-semibold text-destructive">
+                      {isDouble
+                        ? `Even at half width (${Number(plan.centering.widthInUnits.toFixed(2))} ${unitShort}), double-width weaving needs ${plan.centering.usedDents} dents, which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`
+                        : `Weaving width needs ${plan.centering.usedDents} dents (${Number(plan.centering.widthInUnits.toFixed(2))} ${unitShort}), which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`}
+                    </p>
+                    {doubleWidthCheckbox && (
+                      <div className="space-y-1.5 border-t border-destructive/20 pt-2">
+                        <p className="font-body text-xs font-medium text-foreground">
+                          Are you planning to weave a double-width project (two layers with one folded side)?
+                        </p>
+                        {doubleWidthCheckbox}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {plan.centering.leftEmptyDents !== null && (
+                      <p>
+                        Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
+                      </p>
+                    )}
+                    {isDouble && doubleWidthCheckbox && (
+                      <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                        {doubleWidthCheckbox}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {!plan.centering && isDouble && doubleWidthCheckbox && (
+              <div className="pt-1 rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                {doubleWidthCheckbox}
               </div>
             )}
           </div>

@@ -329,6 +329,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     plannedWidth: projectNotes.planned_width,
     totalEnds: threading?.endsNeeded,
     units,
+    doubleWidth: Boolean(projectNotes.double_width),
   });
   if (sley) {
     const baseText = sley.tooFine
@@ -336,13 +337,14 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
       : sley.repeat.period === 1
         ? `${sley.base} end${sley.base === 1 ? '' : 's'}/dent`
         : `${sley.repeat.unit.join('-')} ends/dent`;
+    const doubleText = sley.doubleWidth && !sley.tooFine ? ' · Double-Width Sleying (Top + Bottom Layers)' : '';
     const centerText =
       sley.centering && sley.centering.leftEmptyDents !== null && !sley.centering.reedTooShort
         ? ` · ${sley.centering.leftEmptyDents}L / ${sley.centering.rightEmptyDents}R empty`
         : '';
     const sleyRow = {
       label: 'Reed sley plan',
-      value: `${baseText}${centerText}`,
+      value: `${baseText}${doubleText}${centerText}`,
     };
     const reedIndex = rows.findIndex((r) => r.label === 'Reed length' || r.label === 'Reed DPI' || r.label === 'Reed DPC');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);

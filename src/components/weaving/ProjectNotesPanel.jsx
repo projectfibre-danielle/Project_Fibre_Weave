@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { StickyNote } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
@@ -113,6 +114,7 @@ export default function ProjectNotesPanel({
 }) {
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
+  const doubleWidth = Boolean(projectNotes.double_width);
   const takeUpMode = projectNotes.take_up_mode || 'percent';
   const repeatMode = projectNotes.threading_repeat_mode || 'auto';
   const treadlingMode = projectNotes.treadling_repeat_mode || 'auto';
@@ -160,6 +162,7 @@ export default function ProjectNotesPanel({
     plannedWidth: projectNotes.planned_width,
     totalEnds: threading?.endsNeeded,
     units,
+    doubleWidth,
   });
   const yarnRows = yarnUsage({
     warpColors,
@@ -338,23 +341,60 @@ export default function ProjectNotesPanel({
               Enter {settWarpLabel} and {settReedLabel} above to see your reed sleying order.
             </p>
           ) : sley.tooFine ? (
-            <p className="text-muted-foreground">
-              This reed is too fine for {projectNotes.epi} ends per {unitSingular} (less than one end per dent).
-            </p>
+            <div className="space-y-2">
+              <p className="text-muted-foreground">
+                This reed is too fine for {projectNotes.epi} ends per {unitSingular} (less than one end per dent).
+              </p>
+              {doubleWidth && (
+                <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                  <label
+                    htmlFor="pn-double_width"
+                    className="flex cursor-pointer items-start gap-2 font-body text-xs text-foreground"
+                  >
+                    <Checkbox
+                      id="pn-double_width"
+                      checked={doubleWidth}
+                      onCheckedChange={(checked) => onChange('double_width', Boolean(checked))}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Yes — weave double width (sley both top &amp; bottom layers in the same dents)
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="space-y-1 tabular-nums">
+            <div className="space-y-1.5 tabular-nums">
+              {sley.doubleWidth && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 font-body text-[11px] font-semibold text-primary">
+                    Double-Width Sleying (Top + Bottom Layers)
+                  </span>
+                  {sley.centering?.widthInUnits !== null && sley.centering?.fullWidthInUnits !== null && (
+                    <span className="text-xs text-muted-foreground">
+                      On-loom width: <strong className="text-foreground">{Number(sley.centering.widthInUnits.toFixed(2))} {unitShort}</strong> ({Number(sley.centering.fullWidthInUnits.toFixed(2))} {unitShort} ÷ 2)
+                    </span>
+                  )}
+                </div>
+              )}
               <p className="font-heading text-base text-foreground">
                 {sley.repeat.period === 1
                   ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
                   : `Sley ${sley.repeat.unit.join('-')} ends per dent`}
               </p>
+              {sley.doubleWidth && (
+                <p className="text-xs text-muted-foreground">
+                  Doubled ends per dent account for both top &amp; bottom layers; total warp ends and yarn {outputUnitPlural} still use your full unfolded width.
+                </p>
+              )}
               {sley.repeat.period > 1 && (
                 <p className="text-xs text-muted-foreground">
                   Repeats every {sley.repeat.period} dents · {sley.repeat.count} times per {unitSingular}
                 </p>
               )}
               {sley.centering && (
-                <div className="pt-1 text-xs text-muted-foreground space-y-0.5">
+                <div className="pt-1 text-xs text-muted-foreground space-y-1.5">
                   <p>
                     Total reed dents: <strong className="text-foreground">{sley.centering.totalReedDents}</strong> dents
                     {sley.centering.usedDents !== null && (
@@ -362,16 +402,79 @@ export default function ProjectNotesPanel({
                     )}
                   </p>
                   {sley.centering.reedTooShort ? (
-                    <p className="font-semibold text-destructive">
-                      Weaving width needs {sley.centering.usedDents} dents, which exceeds this {sley.centering.totalReedDents}-dent reed.
-                    </p>
-                  ) : sley.centering.leftEmptyDents !== null ? (
-                    <p>
-                      Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
-                    </p>
+                    <div className="rounded-lg border border-destructive/35 bg-destructive/10 p-2.5 space-y-2 text-foreground">
+                      <p className="font-semibold text-destructive">
+                        {doubleWidth
+                          ? `Even at half width (${Number(sley.centering.widthInUnits.toFixed(2))} ${unitShort}), double-width weaving needs ${sley.centering.usedDents} dents, which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`
+                          : `Weaving width needs ${sley.centering.usedDents} dents (${Number(sley.centering.widthInUnits.toFixed(2))} ${unitShort}), which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`}
+                      </p>
+                      <div className="space-y-1.5 border-t border-destructive/20 pt-2">
+                        <p className="font-body text-xs font-medium text-foreground">
+                          Are you planning to weave a double-width project (two layers with one folded side)?
+                        </p>
+                        <label
+                          htmlFor="pn-double_width"
+                          className="flex cursor-pointer items-start gap-2 font-body text-xs text-foreground"
+                        >
+                          <Checkbox
+                            id="pn-double_width"
+                            checked={doubleWidth}
+                            onCheckedChange={(checked) => onChange('double_width', Boolean(checked))}
+                            className="mt-0.5"
+                          />
+                          <span>
+                            Yes — weave double width (sley both top &amp; bottom layers in the same dents)
+                          </span>
+                        </label>
+                      </div>
+                    </div>
                   ) : (
-                    <p>Add Planned Weaving Width to calculate centered empty dents on each side.</p>
+                    <>
+                      {sley.centering.leftEmptyDents !== null ? (
+                        <p>
+                          Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
+                        </p>
+                      ) : (
+                        <p>Add Planned Weaving Width to calculate centered empty dents on each side.</p>
+                      )}
+                      {doubleWidth && (
+                        <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                          <label
+                            htmlFor="pn-double_width"
+                            className="flex cursor-pointer items-start gap-2 font-body text-xs text-foreground"
+                          >
+                            <Checkbox
+                              id="pn-double_width"
+                              checked={doubleWidth}
+                              onCheckedChange={(checked) => onChange('double_width', Boolean(checked))}
+                              className="mt-0.5"
+                            />
+                            <span>
+                              Yes — weave double width (sley both top &amp; bottom layers in the same dents)
+                            </span>
+                          </label>
+                        </div>
+                      )}
+                    </>
                   )}
+                </div>
+              )}
+              {!sley.centering && doubleWidth && (
+                <div className="pt-1 rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                  <label
+                    htmlFor="pn-double_width"
+                    className="flex cursor-pointer items-start gap-2 font-body text-xs text-foreground"
+                  >
+                    <Checkbox
+                      id="pn-double_width"
+                      checked={doubleWidth}
+                      onCheckedChange={(checked) => onChange('double_width', Boolean(checked))}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Yes — weave double width (sley both top &amp; bottom layers in the same dents)
+                    </span>
+                  </label>
                 </div>
               )}
             </div>

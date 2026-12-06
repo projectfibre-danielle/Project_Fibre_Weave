@@ -43,6 +43,7 @@ function projectNotesFromSource(d = {}) {
     ppi: d.ppi || '',
     reed_dpi: d.reed_dpi || '',
     reed_length: d.reed_length != null ? String(d.reed_length) : '',
+    double_width: Boolean(d.double_width),
     planned_width: d.planned_width || '',
     planned_length: d.planned_length || '',
     fringe: d.fringe != null ? String(d.fringe) : '',
