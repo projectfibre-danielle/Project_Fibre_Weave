@@ -56,7 +56,7 @@ export default function DraftToolbar({
   const handleApply = () => {
     onSettingsChange({
       shafts: Math.min(16, Math.max(2, parseInt(tempSettings.shafts) || 4)),
-      treadles: Math.min(16, Math.max(2, parseInt(tempSettings.treadles) || 6)),
+      treadles: Math.min(18, Math.max(2, parseInt(tempSettings.treadles) || 6)),
       warpEnds: Math.min(200, Math.max(4, parseInt(tempSettings.warpEnds) || 24)),
       weftPicks: Math.min(200, Math.max(4, parseInt(tempSettings.weftPicks) || 24)),
     });
@@ -144,8 +144,8 @@ export default function DraftToolbar({
                   className="rounded-xl tabular-nums" />
               </div>
               <div>
-                <Label className="text-xs">Treadles <span className="text-muted-foreground">(2–16)</span></Label>
-                <Input type="number" min={2} max={16} value={tempSettings.treadles}
+                <Label className="text-xs">Treadles <span className="text-muted-foreground">(2–18)</span></Label>
+                <Input type="number" min={2} max={18} value={tempSettings.treadles}
                   onChange={(e) => setTempSettings(s => ({ ...s, treadles: e.target.value }))}
                   className="rounded-xl tabular-nums" />
               </div>

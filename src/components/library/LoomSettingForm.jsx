@@ -47,7 +47,7 @@ export default function LoomSettingForm({ open, onOpenChange, onSave, saving }) 
     onSave({
       name: form.name.trim() || 'My loom',
       shafts: Math.min(16, Math.max(2, parseInt(form.shafts, 10) || 4)),
-      treadles: Math.min(16, Math.max(2, parseInt(form.treadles, 10) || 6)),
+      treadles: Math.min(18, Math.max(2, parseInt(form.treadles, 10) || 6)),
       sinking_shaft: !!form.sinking_shaft,
       countermarch: !!form.countermarch,
       multiple_treadles: !!form.multiple_treadles && !form.countermarch,
@@ -83,11 +83,11 @@ export default function LoomSettingForm({ open, onOpenChange, onSave, saving }) 
               />
             </div>
             <div>
-              <Label className="text-xs">Treadles <span className="text-muted-foreground">(2–16)</span></Label>
+              <Label className="text-xs">Treadles <span className="text-muted-foreground">(2–18)</span></Label>
               <Input
                 type="number"
                 min={2}
-                max={16}
+                max={18}
                 value={form.treadles}
                 onChange={(e) => setForm((f) => ({ ...f, treadles: e.target.value }))}
                 className="rounded-xl"

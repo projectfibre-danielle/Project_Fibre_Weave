@@ -70,7 +70,7 @@ export function previewTurnedDimensions(draft) {
 
   return {
     shafts: Math.min(16, Math.max(2, nextShafts)),
-    treadles: Math.min(16, Math.max(2, oldShafts)),
+    treadles: Math.min(18, Math.max(2, oldShafts)),
     warpEnds: oldWeftPicks,
     weftPicks: oldWarpEnds,
     exceedsMaxShafts: nextShafts > 16,
@@ -225,9 +225,9 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
     );
   }
 
-  // Clamp shaft & treadle grids cleanly to valid bounds [2..16]
+  // Clamp shaft & treadle grids cleanly to valid bounds (shafts [2..16], treadles [2..18])
   finalShafts = Math.min(16, Math.max(2, finalShafts));
-  const finalTreadles = Math.min(16, Math.max(2, rawTreadles));
+  const finalTreadles = Math.min(18, Math.max(2, rawTreadles));
 
   const clampedThreading = Array.from({ length: newWarpEnds }, (_, e) =>
     Array.from({ length: finalShafts }, (_, s) => Boolean(finalThreading[e]?.[s]))
