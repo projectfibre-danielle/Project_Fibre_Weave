@@ -24,7 +24,7 @@ const SECTIONS = [
       {
         title: 'Loom setup, quick draws & turn draft',
         tips: [
-          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–16), warp ends, and weft picks (4–200).',
+          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–200).',
           'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
           'Turn on Multiple peddles in the toolbar when weaving on a table loom or pressing more than one treadle per pick.',
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',

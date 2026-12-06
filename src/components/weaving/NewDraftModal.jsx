@@ -67,7 +67,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
   const handleCreate = () => {
     onCreate({
       shafts: clamp(fields.shafts, 1, 16),
-      treadles: clamp(fields.treadles, 1, 16),
+      treadles: clamp(fields.treadles, 1, 18),
       warpEnds: clamp(fields.warpEnds, 1, 200),
       weftPicks: clamp(fields.weftPicks, 1, 200),
       sinkingShaft: fields.sinkingShaft,
@@ -136,7 +136,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="new-treadles" className="font-body text-xs font-medium">Treadles</Label>
-                <Input id="new-treadles" type="number" min={1} max={16} value={fields.treadles}
+                <Input id="new-treadles" type="number" min={1} max={18} value={fields.treadles}
                   onChange={set('treadles')} className="rounded-xl tabular-nums" />
               </div>
             </div>
@@ -175,7 +175,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
             </p>
 
             <p className="rounded-xl bg-accent px-3 py-2 text-[11px] font-body font-medium tabular-nums text-accent-foreground">
-              {clamp(fields.shafts, 1, 16)} shafts · {clamp(fields.treadles, 1, 16)} treadles
+              {clamp(fields.shafts, 1, 16)} shafts · {clamp(fields.treadles, 1, 18)} treadles
               {fields.sinkingShaft ? ' · Sinking Shaft Loom' : ''}
               {fields.countermarch ? ' · Countermarch Loom' : ''}
               {fields.multipleTreadles && !fields.countermarch ? ' · Multiple treadle peddles' : ''}

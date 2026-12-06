@@ -388,33 +388,32 @@
 
 /* Multi-shaft loom squirrel loading animation (compositor transforms + reduced-motion safe) */
 @keyframes loom-shaft-odd {
-  0%, 10% { transform: translateY(-7px); }
-  45%, 55% { transform: translateY(7px); }
-  90%, 100% { transform: translateY(-7px); }
+  0%, 12% { transform: translateY(-5px); }
+  48%, 62% { transform: translateY(5px); }
+  96%, 100% { transform: translateY(-5px); }
 }
 
 @keyframes loom-shaft-even {
-  0%, 10% { transform: translateY(7px); }
-  45%, 55% { transform: translateY(-7px); }
-  90%, 100% { transform: translateY(7px); }
+  0%, 12% { transform: translateY(5px); }
+  48%, 62% { transform: translateY(-5px); }
+  96%, 100% { transform: translateY(5px); }
 }
 
 @keyframes loom-shed-upper {
-  0%, 10% { transform: scaleY(1); }
-  45%, 55% { transform: scaleY(-1); }
-  90%, 100% { transform: scaleY(1); }
+  0%, 12%, 48%, 62%, 96%, 100% { opacity: 0.92; transform: scaleY(1); }
+  28%, 78% { opacity: 1; transform: scaleY(1.06); }
 }
 
 @keyframes loom-shuttle-pass {
-  0%, 8% { transform: translateX(-16px) rotate(-2deg); opacity: 0.98; }
-  38%, 58% { transform: translateX(16px) rotate(2deg); opacity: 0.98; }
-  88%, 100% { transform: translateX(-16px) rotate(-2deg); opacity: 0.98; }
+  0%, 10% { transform: translateX(-44px); opacity: 0.98; }
+  40%, 60% { transform: translateX(44px); opacity: 0.98; }
+  90%, 100% { transform: translateX(-44px); opacity: 0.98; }
 }
 
 @keyframes loom-beater-beat {
-  0%, 34%, 64%, 100% { transform: translateX(0px) rotate(0deg); }
-  45% { transform: translateX(-5px) rotate(-3deg); }
-  80% { transform: translateX(-5px) rotate(-3deg); }
+  0%, 4%, 96%, 100% { transform: translateY(9px); }
+  12%, 38%, 62%, 88% { transform: translateY(0px); }
+  46%, 54% { transform: translateY(9px); }
 }
 
 @keyframes loom-squirrel-tail {
@@ -423,10 +422,9 @@
 }
 
 @keyframes loom-squirrel-paws {
-  0%, 100% { transform: translate(0px, 0px); }
-  25% { transform: translate(-3px, -2px); }
-  50% { transform: translate(0px, 1px); }
-  75% { transform: translate(3px, -2px); }
+  0%, 10% { transform: translate(-2px, 0px); }
+  40%, 60% { transform: translate(4px, -1px); }
+  90%, 100% { transform: translate(-2px, 0px); }
 }
 
 @keyframes loom-squirrel-bob {
@@ -435,29 +433,29 @@
 }
 
 .loom-shaft-odd {
-  animation: loom-shaft-odd 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: loom-shaft-odd 3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .loom-shaft-even {
-  animation: loom-shaft-even 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: loom-shaft-even 3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .loom-shed-upper {
   transform-box: fill-box;
   transform-origin: center;
-  animation: loom-shed-upper 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: loom-shed-upper 3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .loom-shuttle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: loom-shuttle-pass 2.8s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: loom-shuttle-pass 3s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
 .loom-beater {
   transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: loom-beater-beat 2.8s ease-in-out infinite;
+  transform-origin: top center;
+  animation: loom-beater-beat 3s ease-in-out infinite;
 }
 
 .loom-squirrel-tail {
@@ -469,13 +467,13 @@
 .loom-squirrel-paws {
   transform-box: fill-box;
   transform-origin: center;
-  animation: loom-squirrel-paws 1.4s ease-in-out infinite;
+  animation: loom-squirrel-paws 3s ease-in-out infinite;
 }
 
 .loom-squirrel-head {
   transform-box: fill-box;
   transform-origin: center;
-  animation: loom-squirrel-bob 1.4s ease-in-out infinite;
+  animation: loom-squirrel-bob 1.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -491,15 +489,19 @@
   }
 
   .loom-shaft-odd {
-    transform: translateY(-6px);
+    transform: translateY(-5px);
   }
 
   .loom-shaft-even {
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
 
   .loom-shuttle {
     transform: translateX(0px);
+  }
+
+  .loom-beater {
+    transform: translateY(0px);
   }
 }
 

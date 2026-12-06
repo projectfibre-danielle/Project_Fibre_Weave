@@ -148,7 +148,7 @@ export default function Landing() {
               Interactive Draft Editor
             </h3>
             <p className="font-body text-sm leading-relaxed text-muted-foreground">
-              Draft 2 to 16 shafts and treadles with right-to-left threading, rising or sinking shaft looms, countermarch tie-ups, nested repeat brackets, Turn Draft, and live drawdown previews.
+              Draft 2 to 16 shafts and 2 to 18 treadles with right-to-left threading, rising or sinking shaft looms, countermarch tie-ups, nested repeat brackets, Turn Draft, and live drawdown previews.
             </p>
           </article>
 
