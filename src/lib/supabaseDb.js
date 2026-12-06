@@ -38,6 +38,43 @@ function extractMissingColumn(error) {
   return null;
 }
 
+const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
+
+function readCachedDoubleWidth(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${DOUBLE_WIDTH_STORAGE_PREFIX}${draftId}`);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function writeCachedDoubleWidth(draftId, value) {
+  if (!draftId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${DOUBLE_WIDTH_STORAGE_PREFIX}${draftId}`, value ? 'true' : 'false');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hydrateDraftDoubleWidth(row, explicitValue) {
+  if (!row || typeof row !== 'object') return row;
+  if (typeof row.double_width === 'boolean') {
+    writeCachedDoubleWidth(row.id, row.double_width);
+    return row;
+  }
+  if (typeof explicitValue === 'boolean') {
+    writeCachedDoubleWidth(row.id, explicitValue);
+    return { ...row, double_width: explicitValue };
+  }
+  const cached = readCachedDoubleWidth(row.id);
+  return cached === null ? row : { ...row, double_width: cached };
+}
+
 function sanitizeDraftPayload(payload = {}) {
   const next = { ...payload };
   if ('fringe' in next && (next.fringe === '' || next.fringe === undefined)) {
@@ -45,6 +82,9 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('reed_length' in next && (next.reed_length === '' || next.reed_length === undefined)) {
     next.reed_length = null;
+  }
+  if ('double_width' in next) {
+    next.double_width = Boolean(next.double_width);
   }
   return next;
 }
@@ -135,7 +175,7 @@ export const weavingDraftsApi = {
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
-    return data || [];
+    return (data || []).map((row) => hydrateDraftDoubleWidth(row));
   },
 
   async get(id) {
@@ -147,7 +187,7 @@ export const weavingDraftsApi = {
       .single();
 
     if (error) throw error;
-    return data;
+    return hydrateDraftDoubleWidth(data);
   },
 
   async count() {
@@ -172,11 +212,13 @@ export const weavingDraftsApi = {
     }
 
     const clean = sanitizeDraftPayload(payload);
+    const hasDoubleWidth = 'double_width' in clean;
     try {
-      return await mutateWithColumnFallback(
+      const created = await mutateWithColumnFallback(
         { ...clean, user_id: userId },
         (row) => sb.from('weaving_drafts').insert(row).select('*').single()
       );
+      return hydrateDraftDoubleWidth(created, hasDoubleWidth ? clean.double_width : undefined);
     } catch (error) {
       const msg = String(error?.message || '');
       const mentions40 = /\b40\b/.test(msg);
@@ -202,10 +244,12 @@ export const weavingDraftsApi = {
   async update(id, payload) {
     const sb = requireSupabase();
     const clean = sanitizeDraftPayload(payload);
-    return mutateWithColumnFallback(
+    const hasDoubleWidth = 'double_width' in clean;
+    const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
       (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
     );
+    return hydrateDraftDoubleWidth(updated, hasDoubleWidth ? clean.double_width : undefined);
   },
 
   async delete(id) {

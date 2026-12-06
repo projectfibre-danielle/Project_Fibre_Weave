@@ -97,6 +97,14 @@ const SECTIONS = [
         ],
       },
       {
+        title: 'Double-Width Weaving',
+        tips: [
+          'Enter your single-layer cloth EPI and full unfolded width: Enter the actual finished single-layer EPI (or EPC) of your cloth and the full unfolded width (for example, 60" wide at 8 EPI), rather than manually doubling the EPI in Project Notes.',
+          'Why the app keeps single-layer EPI: While doubling the EPI reflects the combined density inside the reed, it does not represent the true sett of each individual cloth layer — keeping your single-layer EPI ensures total warp ends, winding counts, and yarn yardage/meterage remain accurate.',
+          'What checking the Double-Width box does: When your weaving width exceeds your reed width, checking the Double-Width option inside the warning automatically halves the on-loom width (width ÷ 2) and doubles the ends per dent in your Reed Sley Plan so both top and bottom layers are sleyed into the same dents (forming one folded edge and one open selvedge edge). Uncheck it anytime to revert to standard single-layer sleying.',
+        ],
+      },
+      {
         title: 'Repeats, yarns used, stash check & more notes',
         tips: [
           'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count.',

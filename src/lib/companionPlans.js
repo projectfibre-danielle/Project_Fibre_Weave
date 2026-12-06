@@ -82,26 +82,34 @@ export function detectRepeat(sequence = []) {
   return { unit: sequence, period: total, count: 1 };
 }
 
-// Ends per dent for one inch of warp, spread as evenly as the reed allows,
+// Ends per dent for one inch/cm of warp, spread as evenly as the reed allows,
 // plus centered empty-dent spacing when reedLength is supplied.
-export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds, units = 'in' } = {}) {
+// When doubleWidth is true, on-loom width is halved (width / 2) and ends per dent
+// are doubled so both top and bottom layers share each dent.
+export function sleyingPlan(
+  epi,
+  reedSize,
+  { reedLength, plannedWidth, totalEnds, units = 'in', doubleWidth = false } = {}
+) {
   const ends = parseFloat(epi);
   const reed = Math.round(parseFloat(reedSize));
   if (!Number.isFinite(ends) || ends <= 0 || !Number.isFinite(reed) || reed <= 0) return null;
   const base = Math.floor(ends / reed);
-  if (base < 1) return { tooFine: true, perDent: ends / reed };
+  if (base < 1) return { tooFine: true, perDent: ends / reed, doubleWidth: Boolean(doubleWidth) };
   const extra = Math.round(ends - base * reed);
-  const dents = [];
+  const singleDents = [];
   let carried = 0;
   for (let i = 0; i < reed; i++) {
     carried += extra;
     if (carried >= reed) {
-      dents.push(base + 1);
+      singleDents.push(base + 1);
       carried -= reed;
     } else {
-      dents.push(base);
+      singleDents.push(base);
     }
   }
+  const isDouble = Boolean(doubleWidth);
+  const dents = isDouble ? singleDents.map((count) => count * 2) : singleDents;
   const repeat = detectRepeat(dents);
 
   const rawReedLength = parseFloat(reedLength);
@@ -112,11 +120,14 @@ export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds
   if (Number.isFinite(rawReedLength) && rawReedLength > 0) {
     // reedSize and epi share the active unit (dents/in & ends/in when 'in'; dents/cm & ends/cm when 'cm').
     const totalReedDents = Math.round(rawReedLength * reed);
-    const widthInUnits = Number.isFinite(rawWidth) && rawWidth > 0
+    const fullWidthInUnits = Number.isFinite(rawWidth) && rawWidth > 0
       ? rawWidth
       : (Number.isFinite(rawTotalEnds) && rawTotalEnds > 0 ? rawTotalEnds / ends : null);
 
-    if (widthInUnits !== null && widthInUnits > 0) {
+    if (fullWidthInUnits !== null && fullWidthInUnits > 0) {
+      const singleLayerUsedDents = Math.round(fullWidthInUnits * reed);
+      const singleLayerReedTooShort = singleLayerUsedDents > totalReedDents;
+      const widthInUnits = isDouble ? fullWidthInUnits / 2 : fullWidthInUnits;
       const usedDents = Math.round(widthInUnits * reed);
       const reedTooShort = usedDents > totalReedDents;
       const unusedDents = Math.max(0, totalReedDents - usedDents);
@@ -125,9 +136,13 @@ export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds
       const unusedEachSide = Math.max(0, (rawReedLength - widthInUnits) / 2);
       centering = {
         units,
+        doubleWidth: isDouble,
         reedLength: rawReedLength,
+        fullWidthInUnits,
         widthInUnits,
         totalReedDents,
+        singleLayerUsedDents,
+        singleLayerReedTooShort,
         usedDents,
         unusedDents,
         leftEmptyDents,
@@ -139,9 +154,13 @@ export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds
     } else {
       centering = {
         units,
+        doubleWidth: isDouble,
         reedLength: rawReedLength,
+        fullWidthInUnits: null,
         widthInUnits: null,
         totalReedDents,
+        singleLayerUsedDents: null,
+        singleLayerReedTooShort: false,
         usedDents: null,
         unusedDents: null,
         leftEmptyDents: null,
@@ -153,7 +172,15 @@ export function sleyingPlan(epi, reedSize, { reedLength, plannedWidth, totalEnds
     }
   }
 
-  return { even: true, dents, repeat, perDent: ends / reed, base, centering };
+  return {
+    even: true,
+    dents,
+    repeat,
+    perDent: isDouble ? (ends / reed) * 2 : ends / reed,
+    base: isDouble ? base * 2 : base,
+    doubleWidth: isDouble,
+    centering,
+  };
 }
 
 export function hexOf(value, fallback = '#2d1f3d') {

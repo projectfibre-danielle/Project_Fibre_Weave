@@ -82,20 +82,25 @@ export default function ProjectNotesExport({
     });
 
   // The reed sleying plan sits right under the reed it comes from.
+  const doubleWidth = Boolean(projectNotes.double_width);
   const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
     reedLength: projectNotes.reed_length,
     plannedWidth: projectNotes.planned_width,
     totalEnds: threading?.endsNeeded,
     units,
+    doubleWidth,
   });
   if (sley) {
+    const sleyText = sley.tooFine
+      ? `Reed too fine for ${projectNotes.epi} ${isMetric ? 'EPC' : 'EPI'}`
+      : sley.repeat.period === 1
+        ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
+        : `Sley ${sley.repeat.unit.join('-')} ends per dent · repeats every ${sley.repeat.period} dents`;
     const sleyRow = {
       label: 'Reed sley plan',
-      value: sley.tooFine
-        ? `Reed too fine for ${projectNotes.epi} ${isMetric ? 'EPC' : 'EPI'}`
-        : sley.repeat.period === 1
-          ? `${sley.base} end${sley.base === 1 ? '' : 's'} per dent`
-          : `Sley ${sley.repeat.unit.join('-')} ends per dent · repeats every ${sley.repeat.period} dents`,
+      value: sley.doubleWidth && !sley.tooFine
+        ? `${sleyText} · Double-Width Sleying (Top + Bottom Layers)`
+        : sleyText,
     };
     const reedIndex = rows.findIndex((row) => row.label === 'Reed DPI' || row.label === 'Reed DPC');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);

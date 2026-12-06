@@ -22,6 +22,7 @@ export default function WarpingCompanion() {
   const queryClient = useQueryClient();
   const [reed, setReed] = useState('');
   const [reedLength, setReedLength] = useState('');
+  const [doubleWidth, setDoubleWidth] = useState(false);
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
@@ -37,7 +38,8 @@ export default function WarpingCompanion() {
     // Sync from latest saved draft notes first, falling back to companion session reed size.
     setReed(draft?.reed_dpi ? String(draft.reed_dpi) : session.reedSize ? String(session.reedSize) : '');
     setReedLength(draft?.reed_length ? String(draft.reed_length) : '');
-  }, [session.ready, session.reedSize, draft?.id, draft?.reed_dpi, draft?.reed_length, draft?.updated_date]);
+    setDoubleWidth(Boolean(draft?.double_width));
+  }, [session.ready, session.reedSize, draft?.id, draft?.reed_dpi, draft?.reed_length, draft?.double_width, draft?.updated_date]);
 
   if (isLoading || !session.ready) {
     return (
@@ -107,6 +109,18 @@ export default function WarpingCompanion() {
       queryClient.invalidateQueries({ queryKey: ['drafts'] });
     } catch {
       // Ignore if offline
+    }
+  };
+
+  const handleDoubleWidthChange = async (nextValue) => {
+    const next = Boolean(nextValue);
+    setDoubleWidth(next);
+    try {
+      const updated = await weavingDraftsApi.update(draftId, { double_width: next });
+      queryClient.setQueryData(['draft', draftId], updated);
+      queryClient.invalidateQueries({ queryKey: ['drafts'] });
+    } catch {
+      // Local state still updates immediately
     }
   };
 
@@ -209,6 +223,8 @@ export default function WarpingCompanion() {
           plannedWidth={draft.planned_width}
           totalEnds={plan?.endsNeeded}
           units={draft.units || 'in'}
+          doubleWidth={doubleWidth}
+          onDoubleWidthChange={handleDoubleWidthChange}
         />
 
         {(draft.planned_width || draft.planned_length || draft.fringe) && (
