@@ -4,28 +4,62 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   CONSTRUCTIONS,
   FIBERS,
+  METERS_PER_YARD,
+  formatMeters,
+  splitSubUnits,
   stashGramsNeeded,
+  stashMetersPerGram,
   stashYardsPerGram,
   yarnSpec,
 } from '@/lib/projectMath';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
 
-function Amount({ label, yards, grams, showGrams = false, emphasis = false }) {
+function Amount({
+  label,
+  amount,
+  baseLength,
+  units = 'in',
+  grams,
+  showGrams = false,
+  emphasis = false,
+}) {
+  const isMetric = units === 'cm';
+  const formattedAmount = amount
+    ? isMetric
+      ? `≈ ${formatMeters(amount)} m`
+      : `≈ ${Math.round(amount).toLocaleString()} yd`
+    : 'add sizes & sett';
+  const sub = baseLength ? splitSubUnits(baseLength, units) : null;
+
   return (
     <div className={`rounded-lg px-2 py-1 tabular-nums ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="font-body text-sm font-semibold text-foreground">
         {showGrams && grams ? `≈ ${Math.round(grams).toLocaleString()} g` : '—'}
       </p>
-      <p className={`font-body text-sm font-semibold ${yards ? 'text-foreground' : 'text-muted-foreground'}`}>
-        {yards ? `≈ ${Math.round(yards).toLocaleString()} yd` : 'add sizes & sett'}
+      <p className={`font-body text-sm font-semibold ${amount ? 'text-foreground' : 'text-muted-foreground'}`}>
+        {formattedAmount}
       </p>
+      {sub && sub.totalBase > 0 ? (
+        <p className="text-[10px] leading-tight text-muted-foreground">
+          {sub.totalBase.toLocaleString()} {isMetric ? 'cm' : 'in'} ({sub.major.toLocaleString()} {isMetric ? 'm' : 'yd'} {sub.minor} {isMetric ? 'cm' : 'in'})
+        </p>
+      ) : null}
     </div>
   );
 }
 
 // One row per color in the draft, with the yarn the weaver chose for it.
-export default function YarnTable({ rows = [], details = [], stash = [], usingStashPalette = false, onChange }) {
+export default function YarnTable({
+  rows = [],
+  details = [],
+  stash = [],
+  usingStashPalette = false,
+  units = 'in',
+  onChange,
+}) {
+  const isMetric = units === 'cm';
+
   if (!rows.length) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -47,6 +81,7 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
         const stashItem = detail.stash_id ? stash.find((item) => item.id === detail.stash_id) : null;
         const stashRatioSource = stashItem || (detail.stash_id ? detail : null);
         const yardsPerGram = stashYardsPerGram(stashRatioSource);
+        const metersPerGram = stashMetersPerGram(stashRatioSource);
         const hasStashGrams = Boolean(yardsPerGram);
 
         const matchingStash = stash.filter(
@@ -68,12 +103,17 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
         // The whole need for this color, checked against this one stash entry.
         const needYards = row.yards || 0;
         const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+        const needMeters = row.meters || 0;
+        const totalMeters = row.meters || 0;
         const warpGrams = stashGramsNeeded(row.warpYards, stashRatioSource);
         const weftGrams = stashGramsNeeded(row.weftYards, stashRatioSource);
         const needGrams = stashGramsNeeded(totalYards, stashRatioSource) || 0;
         const gramsShort = stashItem?.grams && hasStashGrams ? Math.round(needGrams - stashItem.grams) : 0;
-        const yardsShort = stashItem?.yards ? Math.round(needYards - stashItem.yards) : 0;
-        const short = gramsShort > 0 || yardsShort > 0;
+        const stashMeters = stashItem?.yards ? stashItem.yards * METERS_PER_YARD : 0;
+        const yardsShort = !isMetric && stashItem?.yards ? Math.round(needYards - stashItem.yards) : 0;
+        const metersShort = isMetric && stashItem?.yards ? Math.max(0, Math.round((needMeters - stashMeters) * 100) / 100) : 0;
+        const lengthShort = isMetric ? metersShort > 0 : yardsShort > 0;
+        const short = gramsShort > 0 || lengthShort;
 
         const pickStash = (value) => {
           if (value === 'none') {
@@ -122,22 +162,29 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">Not from my stash</SelectItem>
-                      {dropdownStash.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          <span className="inline-flex items-center gap-2">
-                            <span
-                              className="inline-block h-3 w-3 shrink-0 rounded-sm border border-border"
-                              style={{ background: item.color_hex || '#e8b4c8' }}
-                            />
-                            <span>
-                              {item.name}
-                              {item.color_name ? ` · ${item.color_name}` : ''}
-                              {item.yards ? ` (${Math.round(item.yards).toLocaleString()} yd` : ''}
-                              {item.yards && item.grams ? ` / ${Math.round(item.grams)} g)` : item.yards ? ')' : ''}
+                      {dropdownStash.map((item) => {
+                        const lengthText = item.yards
+                          ? isMetric
+                            ? ` (${formatMeters(item.yards * METERS_PER_YARD)} m`
+                            : ` (${Math.round(item.yards).toLocaleString()} yd`
+                          : '';
+                        return (
+                          <SelectItem key={item.id} value={item.id}>
+                            <span className="inline-flex items-center gap-2">
+                              <span
+                                className="inline-block h-3 w-3 shrink-0 rounded-sm border border-border"
+                                style={{ background: item.color_hex || '#e8b4c8' }}
+                              />
+                              <span>
+                                {item.name}
+                                {item.color_name ? ` · ${item.color_name}` : ''}
+                                {lengthText}
+                                {item.yards && item.grams ? ` / ${Math.round(item.grams)} g)` : item.yards ? ')' : ''}
+                              </span>
                             </span>
-                          </span>
-                        </SelectItem>
-                      ))}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
@@ -199,16 +246,40 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
                 </p>
                 {yardsPerGram ? (
                   <p className="text-[10px] text-muted-foreground">
-                    {yardsPerGram.toFixed(2)} yd/g (stash)
+                    {isMetric
+                      ? `${metersPerGram.toFixed(2)} m/g (stash)`
+                      : `${yardsPerGram.toFixed(2)} yd/g (stash)`}
                   </p>
                 ) : null}
               </div>
             </div>
 
             <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-              <Amount label="Warp needed" yards={row.warpYards} grams={warpGrams} showGrams={hasStashGrams} />
-              <Amount label="Weft needed" yards={row.weftYards} grams={weftGrams} showGrams={hasStashGrams} />
-              <Amount label="Total needed" yards={totalYards} grams={needGrams} showGrams={hasStashGrams} emphasis />
+              <Amount
+                label="Warp needed"
+                amount={isMetric ? row.warpMeters : row.warpYards}
+                baseLength={isMetric ? row.warpCm : row.warpInches}
+                units={units}
+                grams={warpGrams}
+                showGrams={hasStashGrams}
+              />
+              <Amount
+                label="Weft needed"
+                amount={isMetric ? row.weftMeters : row.weftYards}
+                baseLength={isMetric ? row.weftCm : row.weftInches}
+                units={units}
+                grams={weftGrams}
+                showGrams={hasStashGrams}
+              />
+              <Amount
+                label="Total needed"
+                amount={isMetric ? totalMeters : totalYards}
+                baseLength={isMetric ? row.cm : row.inches}
+                units={units}
+                grams={needGrams}
+                showGrams={hasStashGrams}
+                emphasis
+              />
             </div>
 
             {stashItem && (
@@ -217,7 +288,11 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
                 {stashItem.color_name ? ` (${stashItem.color_name})` : ''}:
                 {stashItem.grams ? ` ${Math.round(stashItem.grams)} g` : ''}
                 {stashItem.grams && stashItem.yards ? ' ·' : ''}
-                {stashItem.yards ? ` ${Math.round(stashItem.yards).toLocaleString()} yd` : ''}
+                {stashItem.yards
+                  ? isMetric
+                    ? ` ${formatMeters(stashMeters)} m`
+                    : ` ${Math.round(stashItem.yards).toLocaleString()} yd`
+                  : ''}
               </p>
             )}
 
@@ -225,8 +300,12 @@ export default function YarnTable({ rows = [], details = [], stash = [], usingSt
               <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] font-body font-semibold tabular-nums leading-snug text-destructive">
                 Not enough in your stash:
                 {gramsShort > 0 ? ` you need ≈ ${gramsShort} g more` : ''}
-                {gramsShort > 0 && yardsShort > 0 ? ' and' : ''}
-                {yardsShort > 0 ? ` ≈ ${yardsShort.toLocaleString()} yd more` : ''}.
+                {gramsShort > 0 && lengthShort ? ' and' : ''}
+                {lengthShort
+                  ? isMetric
+                    ? ` ≈ ${formatMeters(metersShort)} m more`
+                    : ` ≈ ${yardsShort.toLocaleString()} yd more`
+                  : ''}.
               </p>
             )}
           </div>

@@ -69,6 +69,7 @@ export default function WeavingCompanion() {
   const weftColor = weftColors[current] || '';
   const plan = treadlingRepeatPlan({
     ppi: draft.ppi,
+    lengthValue: lengthInfo?.wovenWithTakeUp,
     lengthInches: lengthInfo?.wovenWithTakeUpInches,
     weftPicks: draft.weft_picks || total,
     customCount: draft.treadling_repeats,

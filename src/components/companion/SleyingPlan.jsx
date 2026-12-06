@@ -14,6 +14,9 @@ export default function SleyingPlan({
   totalEnds,
   units = 'in',
 }) {
+  const isMetric = units === 'cm';
+  const unitSingular = isMetric ? 'centimeter' : 'inch';
+  const unitShort = isMetric ? 'cm' : 'in';
   const plan = sleyingPlan(epi, reed, { reedLength, plannedWidth, totalEnds, units });
 
   return (
@@ -26,7 +29,7 @@ export default function SleyingPlan({
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Ends per inch
+            Ends per {unitSingular}
           </span>
           <span className="flex h-9 min-w-[5rem] items-center rounded-md border border-input px-3 text-sm tabular-nums text-foreground">
             {epi || '—'}
@@ -34,7 +37,7 @@ export default function SleyingPlan({
         </div>
         <label className="flex flex-col gap-1">
           <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Reed dents per inch
+            Reed dents per {unitSingular}
           </span>
           <Input
             type="number"
@@ -43,14 +46,14 @@ export default function SleyingPlan({
             value={reed}
             onChange={(event) => onReedChange(event.target.value)}
             onBlur={onReedCommit}
-            placeholder="10"
+            placeholder={isMetric ? '4' : '10'}
             className="h-9 w-24"
           />
         </label>
         {onReedLengthChange && (
           <label className="flex flex-col gap-1">
             <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Reed length ({units === 'cm' ? 'cm' : 'in'})
+              Reed length ({unitShort})
             </span>
             <Input
               type="number"
@@ -60,7 +63,7 @@ export default function SleyingPlan({
               value={reedLength}
               onChange={(event) => onReedLengthChange(event.target.value)}
               onBlur={onReedLengthCommit}
-              placeholder="10"
+              placeholder={isMetric ? '25' : '10'}
               className="h-9 w-24"
             />
           </label>
@@ -70,13 +73,13 @@ export default function SleyingPlan({
       <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
         {!epi ? (
           <p className="text-muted-foreground">
-            Add ends per inch in the draft's Project Notes to get a sleying plan.
+            Add ends per {unitSingular} in the draft's Project Notes to get a sleying plan.
           </p>
         ) : !plan ? (
-          <p className="text-muted-foreground">Enter the dents per inch of the reed you are using.</p>
+          <p className="text-muted-foreground">Enter the dents per {unitSingular} of the reed you are using.</p>
         ) : plan.tooFine ? (
           <p className="text-muted-foreground">
-            This reed is too fine for {epi} ends per inch: you would need less than one end per dent. Use a
+            This reed is too fine for {epi} ends per {unitSingular}: you would need less than one end per dent. Use a
             coarser reed.
           </p>
         ) : (
@@ -88,7 +91,7 @@ export default function SleyingPlan({
             </p>
             {plan.repeat.period > 1 && (
               <p className="text-xs text-muted-foreground">
-                Pattern repeats every {plan.repeat.period} dents · {plan.repeat.count} times per inch
+                Pattern repeats every {plan.repeat.period} dents · {plan.repeat.count} times per {unitSingular}
               </p>
             )}
             <p className="text-xs text-muted-foreground">
@@ -108,7 +111,7 @@ export default function SleyingPlan({
                   </p>
                 ) : plan.centering.leftEmptyDents !== null ? (
                   <p>
-                    Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedInchesEachSide.toFixed(2)} in each side).
+                    Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
                   </p>
                 ) : null}
               </div>

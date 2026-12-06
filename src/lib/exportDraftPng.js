@@ -1,6 +1,7 @@
 import { normalizeYarnColor, parseYarnEffect } from '@/lib/yarnEffects';
 import {
   formatLength,
+  formatMeters,
   lengthNeeded,
   stashGramsNeeded,
   totalPicksNeeded,
@@ -263,8 +264,10 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     takeUpMode,
     units,
   });
+  const isMetric = units === 'cm';
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
+    lengthValue: length?.wovenWithTakeUp,
     lengthInches: length?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
@@ -289,14 +292,16 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     units,
     lengthNeededInches: length?.inches,
     wovenLengthInches: length?.wovenWithTakeUpInches,
+    lengthNeededCm: length?.cm,
+    wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: treadling?.total ?? repeats,
   });
 
   const defs = [
-    { key: 'epi', label: 'EPI' },
-    { key: 'ppi', label: 'PPI' },
-    { key: 'reed_dpi', label: 'Reed DPI' },
+    { key: 'epi', label: isMetric ? 'EPC' : 'EPI' },
+    { key: 'ppi', label: isMetric ? 'PPC' : 'PPI' },
+    { key: 'reed_dpi', label: isMetric ? 'Reed DPC' : 'Reed DPI' },
     { key: 'reed_length', label: 'Reed length', length: true },
     { key: 'planned_width', label: 'Planned weaving width', length: true },
     { key: 'planned_length', label: 'Needed finished length', length: true },
@@ -327,7 +332,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
   });
   if (sley) {
     const baseText = sley.tooFine
-      ? `Reed too fine (${projectNotes.epi} EPI)`
+      ? `Reed too fine (${projectNotes.epi} ${isMetric ? 'EPC' : 'EPI'})`
       : sley.repeat.period === 1
         ? `${sley.base} end${sley.base === 1 ? '' : 's'}/dent`
         : `${sley.repeat.unit.join('-')} ends/dent`;
@@ -339,7 +344,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
       label: 'Reed sley plan',
       value: `${baseText}${centerText}`,
     };
-    const reedIndex = rows.findIndex((r) => r.label === 'Reed length' || r.label === 'Reed DPI');
+    const reedIndex = rows.findIndex((r) => r.label === 'Reed length' || r.label === 'Reed DPI' || r.label === 'Reed DPC');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);
     else rows.push(sleyRow);
   }
@@ -350,7 +355,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
   if (repeats) rows.push({ label: 'Treadling repeats', value: `${repeats}x` });
   if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
 
-  return { rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
+  return { units, rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
 }
 
 /**
@@ -807,6 +812,7 @@ export async function exportDraftPng({
           : null;
         const stashSource = stashItem || (detail.stash_id ? detail : null);
         const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+        const totalMeters = row.meters || 0;
         const warpGrams = stashGramsNeeded(row.warpYards, stashSource);
         const weftGrams = stashGramsNeeded(row.weftYards, stashSource);
 
@@ -815,9 +821,13 @@ export async function exportDraftPng({
         ctx.lineWidth = 0.75;
         ctx.strokeRect(PAD, cursorY + 2, 10, 10);
 
+        const lengthPart = notesData.units === 'cm'
+          ? (totalMeters ? `≈ ${formatMeters(totalMeters)} m` : null)
+          : (totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : null);
+
         const parts = [
           detail.name || row.color,
-          totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : null,
+          lengthPart,
           spec ? spec.label : null,
           warpGrams ? `warp ≈ ${Math.round(warpGrams)} g` : null,
           weftGrams ? `weft ≈ ${Math.round(weftGrams)} g` : null,
