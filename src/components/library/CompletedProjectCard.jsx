@@ -5,9 +5,24 @@ import { ArrowUpRight, CheckCircle2, Trash2 } from 'lucide-react';
 import moment from 'moment';
 import { totalPicksNeeded, treadlingRepeatPlan, unitLabel, wetFinishingMetrics, lengthNeeded } from '@/lib/projectMath';
 
-export default function CompletedProjectCard({ project, onDelete }) {
-  const snapshot = project.draft_snapshot || {};
-  const units = project.units || snapshot.units || 'in';
+export default function CompletedProjectCard({ project, draft = null, onDelete }) {
+  const snapshot = project.draft_snapshot || draft || {};
+  const units = project.units || snapshot.units || draft?.units || 'in';
+
+  const liveTitle = draft?.title?.trim();
+  const savedTitle = project.draft_title?.trim();
+  const rawTitle = project.title?.trim();
+  const snapshotTitle = snapshot.title?.trim();
+  const draftTitle =
+    (liveTitle && liveTitle !== 'Untitled Draft' ? liveTitle : null) ||
+    (savedTitle && savedTitle !== 'Untitled Draft' ? savedTitle : null) ||
+    (rawTitle && rawTitle !== 'Untitled Draft' ? rawTitle : null) ||
+    (snapshotTitle && snapshotTitle !== 'Untitled Draft' ? snapshotTitle : null) ||
+    liveTitle ||
+    savedTitle ||
+    rawTitle ||
+    snapshotTitle ||
+    'Untitled Draft';
 
   const lengthInfo = lengthNeeded({
     plannedLength: snapshot.planned_length,
@@ -49,9 +64,11 @@ export default function CompletedProjectCard({ project, onDelete }) {
     <div className="manila-folder-compact flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50">
       <div className="space-y-1.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="truncate font-heading text-sm font-semibold text-foreground">
-            {project.draft_title || snapshot.title || 'Completed Draft'}
-          </p>
+          <div className="min-w-0">
+            <p className="font-heading text-sm font-semibold text-foreground leading-snug line-clamp-2" title={draftTitle}>
+              {draftTitle}
+            </p>
+          </div>
           {project.yarn_deducted && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-body text-[10px] font-semibold text-primary">
               <CheckCircle2 className="h-3 w-3" /> Stash updated
@@ -67,24 +84,26 @@ export default function CompletedProjectCard({ project, onDelete }) {
         </p>
 
         <div className="space-y-0.5 pt-1 font-body text-xs tabular-nums text-muted-foreground">
-          {project.off_loom_width != null && (
+          <p>
+            Off-the-loom length:{' '}
+            <strong className="text-foreground">
+              {project.off_loom_length != null ? `${project.off_loom_length} ${unitLabel(units)}` : 'Not recorded'}
+            </strong>
+          </p>
+          <p>
+            Off-the-loom width:{' '}
+            <strong className="text-foreground">
+              {project.off_loom_width != null ? `${project.off_loom_width} ${unitLabel(units)}` : 'Not recorded'}
+            </strong>
+          </p>
+          {project.length_after_finishing != null && (
             <p>
-              Off-the-loom width: <strong className="text-foreground">{project.off_loom_width} {unitLabel(units)}</strong>
-            </p>
-          )}
-          {project.off_loom_length != null && (
-            <p>
-              Off-the-loom length: <strong className="text-foreground">{project.off_loom_length} {unitLabel(units)}</strong>
+              Finished length: <strong className="text-foreground">{project.length_after_finishing} {unitLabel(units)}</strong>
             </p>
           )}
           {project.width_after_finishing != null && (
             <p>
               Finished width: <strong className="text-foreground">{project.width_after_finishing} {unitLabel(units)}</strong>
-            </p>
-          )}
-          {project.length_after_finishing != null && (
-            <p>
-              Finished length: <strong className="text-foreground">{project.length_after_finishing} {unitLabel(units)}</strong>
             </p>
           )}
           {metrics.takeUp.length && (
@@ -97,24 +116,24 @@ export default function CompletedProjectCard({ project, onDelete }) {
               Width take-up: <strong className="text-foreground">{metrics.takeUp.width.lossPct.toFixed(1)}%</strong> ({metrics.takeUp.width.retainedPct.toFixed(1)}% retained)
             </p>
           )}
-          {metrics.wetShrinkage.width && (
-            <p>
-              Wet shrinkage (width): <strong className="text-foreground">{metrics.wetShrinkage.width.lossPct.toFixed(1)}%</strong> ({metrics.wetShrinkage.width.retainedPct.toFixed(1)}% retained)
-            </p>
-          )}
           {metrics.wetShrinkage.length && (
             <p>
               Wet shrinkage (length): <strong className="text-foreground">{metrics.wetShrinkage.length.lossPct.toFixed(1)}%</strong> ({metrics.wetShrinkage.length.retainedPct.toFixed(1)}% retained)
             </p>
           )}
-          {!hasWetShrinkage && !hasTakeUp && metrics.totalLoss.width && (
+          {metrics.wetShrinkage.width && (
             <p>
-              Combined width loss: <strong className="text-foreground">{metrics.totalLoss.width.lossPct.toFixed(1)}%</strong> ({metrics.totalLoss.width.retainedPct.toFixed(1)}% retained)
+              Wet shrinkage (width): <strong className="text-foreground">{metrics.wetShrinkage.width.lossPct.toFixed(1)}%</strong> ({metrics.wetShrinkage.width.retainedPct.toFixed(1)}% retained)
             </p>
           )}
           {!hasWetShrinkage && !hasTakeUp && metrics.totalLoss.length && (
             <p>
               Combined length loss: <strong className="text-foreground">{metrics.totalLoss.length.lossPct.toFixed(1)}%</strong> ({metrics.totalLoss.length.retainedPct.toFixed(1)}% retained)
+            </p>
+          )}
+          {!hasWetShrinkage && !hasTakeUp && metrics.totalLoss.width && (
+            <p>
+              Combined width loss: <strong className="text-foreground">{metrics.totalLoss.width.lossPct.toFixed(1)}%</strong> ({metrics.totalLoss.width.retainedPct.toFixed(1)}% retained)
             </p>
           )}
         </div>

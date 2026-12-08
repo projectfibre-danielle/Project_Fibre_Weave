@@ -295,7 +295,7 @@ export default function WeavingCompanion() {
           <div className="space-y-1">
             <h2 className="font-heading text-lg font-bold text-foreground">Finished weaving?</h2>
             <p className="text-xs text-muted-foreground font-body">
-              Record finished wet-finishing measurements, shrinkage, total take-up, and subtract used yarn from your stash.
+              Record off-the-loom and wet-finishing measurements, take-up, shrinkage, and subtract used yarn from your stash.
             </p>
           </div>
           <Button
