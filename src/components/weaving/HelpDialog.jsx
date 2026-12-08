@@ -349,7 +349,7 @@ export default function HelpDialog({
                 rel="noopener noreferrer"
                 className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
               >
-                Weaving Tutorials &amp; Blog
+                Project Fibre Blog
               </a>
             </div>
           </div>

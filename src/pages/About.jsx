@@ -90,7 +90,7 @@ export default function About() {
               className="rounded-full text-muted-foreground hover:text-foreground"
             >
               <a href="https://blog.projectfibre.com" target="_blank" rel="noopener noreferrer">
-                Tutorials &amp; Blog
+                Blog
               </a>
             </Button>
             <Button
