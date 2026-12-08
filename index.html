@@ -5,10 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="%BASE_URL%manifest.json" />
-    <title>Project Fibre: Weave — Free Multi-Shaft Weaving Draft Editor &amp; WIF Tool</title>
+    <title>Project Fibre: Weave | Online Multi-Shaft Weaving Draft Editor</title>
     <meta
       name="description"
-      content="Free online multi-shaft weaving draft software and WIF editor. Design threading, tie-ups, treadling, drawdowns, reed sley plans, and companion guides."
+      content="The interactive multi-shaft weaving draft editor for Project Fibre. Design threading, tie-ups, treadling, drawdowns, WIF files, and loom companion guides."
     />
     <meta
       name="keywords"
@@ -18,27 +18,37 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Project Fibre: Weave" />
     <meta property="og:url" content="https://weave.projectfibre.com/" />
-    <meta property="og:title" content="Project Fibre: Weave — Free Multi-Shaft Weaving Draft Editor &amp; WIF Tool" />
+    <meta property="og:title" content="Project Fibre: Weave | Online Multi-Shaft Weaving Draft Editor" />
     <meta
       property="og:description"
-      content="Free online multi-shaft weaving draft software and WIF editor. Design threading, tie-ups, treadling, drawdowns, reed sley plans, and companion guides."
+      content="The interactive multi-shaft weaving draft editor for Project Fibre. Design threading, tie-ups, treadling, drawdowns, WIF files, and loom companion guides."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Project Fibre: Weave — Free Multi-Shaft Weaving Draft Editor &amp; WIF Tool" />
+    <meta name="twitter:title" content="Project Fibre: Weave | Online Multi-Shaft Weaving Draft Editor" />
     <meta
       name="twitter:description"
-      content="Free online multi-shaft weaving draft software and WIF editor. Design threading, tie-ups, treadling, drawdowns, reed sley plans, and companion guides."
+      content="The interactive multi-shaft weaving draft editor for Project Fibre. Design threading, tie-ups, treadling, drawdowns, WIF files, and loom companion guides."
     />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": ["WebApplication", "SoftwareApplication"],
+        "@type": "WebApplication",
         "name": "Project Fibre: Weave",
-        "url": "https://weave.projectfibre.com/",
+        "url": "https://weave.projectfibre.com",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Web",
         "browserRequirements": "Requires JavaScript. Modern desktop or mobile browser.",
-        "description": "Free browser-based multi-shaft weaving draft editor, drawdown generator, and WIF file tool made by a weaver for weavers.",
+        "description": "The interactive multi-shaft weaving draft editor for Project Fibre. Design threading, tie-ups, treadling, drawdowns, WIF files, and loom companion guides.",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Project Fibre",
+          "url": "https://projectfibre.com"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Project Fibre",
+          "url": "https://projectfibre.com"
+        },
         "featureList": [
           "Multi-shaft threading, tie-up, treadling, and real-time drawdown generator",
           "WIF file import and export plus high-resolution PNG pattern sheets",
@@ -73,7 +83,19 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main>
+        <h1>Project Fibre: Weave</h1>
+        <p>
+          Project Fibre: Weave is the interactive multi-shaft weaving draft editor and WIF tool for Project Fibre.
+          Draft threading, tie-ups, treadling, and live drawdowns, calculate reed sleying plans and yarn requirements, and step through warping and weaving at the loom.
+        </p>
+        <nav aria-label="Project Fibre links">
+          <a href="https://projectfibre.com">Project Fibre Overview</a>
+          <a href="https://blog.projectfibre.com">Weaving Tutorials &amp; Blog</a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
