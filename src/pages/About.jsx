@@ -79,6 +79,26 @@ export default function About() {
               size="sm"
               className="rounded-full text-muted-foreground hover:text-foreground"
             >
+              <a href="https://projectfibre.com" target="_blank" rel="noopener noreferrer">
+                Project Fibre Overview
+              </a>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <a href="https://blog.projectfibre.com" target="_blank" rel="noopener noreferrer">
+                Tutorials &amp; Blog
+              </a>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="rounded-full text-muted-foreground hover:text-foreground"
+            >
               <Link to="/contact">Contact</Link>
             </Button>
           </div>

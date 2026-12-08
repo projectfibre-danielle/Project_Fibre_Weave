@@ -21,6 +21,22 @@ export default function Landing() {
             Project Fibre: Weave
           </Link>
           <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4">
+            <a
+              href="https://projectfibre.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Project Fibre
+            </a>
+            <a
+              href="https://blog.projectfibre.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Tutorials
+            </a>
             <Link
               to="/about"
               className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"

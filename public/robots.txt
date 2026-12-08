@@ -1,4 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /*?*
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /editor
+Disallow: /library
+Disallow: /stash
+Disallow: /companion/
+Disallow: /completed/
 
 Sitemap: https://weave.projectfibre.com/sitemap.xml

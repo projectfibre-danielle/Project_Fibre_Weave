@@ -331,6 +331,28 @@ export default function HelpDialog({
               </ul>
             </div>
           ))}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs font-body text-muted-foreground">
+            <span>Part of the Project Fibre weaving ecosystem:</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href="https://projectfibre.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+              >
+                Project Fibre Overview
+              </a>
+              <a
+                href="https://blog.projectfibre.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+              >
+                Weaving Tutorials &amp; Blog
+              </a>
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
