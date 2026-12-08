@@ -299,17 +299,17 @@ function ProjectCompletePreview() {
       <div className="grid gap-2 sm:grid-cols-2 font-body">
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-0.5 tabular-nums">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Shrinkage (%)
+            Take-Up (%) · On-Loom → Off-the-Loom
           </span>
-          <p className="font-heading text-sm text-foreground">8.5% loss · 91.5% retained</p>
-          <p className="text-[10px] text-muted-foreground">Width after wet finishing ÷ Weaving width</p>
+          <p className="font-heading text-sm text-foreground">10.0% take-up · 90.0% retained</p>
+          <p className="text-[10px] text-muted-foreground">(On-loom − Off-the-loom) ÷ On-loom</p>
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-0.5 tabular-nums">
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Total Take-Up (%)
+            Wet-Finishing Shrinkage (%)
           </span>
-          <p className="font-heading text-sm text-foreground">11.2% take-up · 88.8% retained</p>
-          <p className="text-[10px] text-muted-foreground">Length after wet finishing ÷ (Total Picks ÷ PPI)</p>
+          <p className="font-heading text-sm text-foreground">8.5% loss · 91.5% retained</p>
+          <p className="text-[10px] text-muted-foreground">(Off-the-loom − Wet finished) ÷ Off-the-loom</p>
         </div>
       </div>
 

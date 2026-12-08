@@ -191,55 +191,78 @@ export function stashGramsNeeded(yardsNeeded, stashSource) {
   return yards / ypg;
 }
 
-// Wet-finishing shrinkage and take-up percentages (both loss % and retained %).
+function dimensionChange(beforeValue, afterValue) {
+  const before = num(beforeValue);
+  const after = num(afterValue);
+  if (!before || before <= 0 || after === null || after < 0) return null;
+  const retainedPct = (after / before) * 100;
+  const lossPct = ((before - after) / before) * 100;
+  return {
+    before,
+    after,
+    retainedPct,
+    lossPct,
+  };
+}
+
+// Separate off-the-loom relaxation (Take-up: On-Loom -> Off-the-Loom)
+// from wet-finishing shrinkage (Off-the-Loom -> Wet Finished).
 export function wetFinishingMetrics({
   weavingWidth,
+  offLoomWidth,
   widthAfterWetFinishing,
   totalPicks,
   ppi,
+  offLoomLength,
   lengthAfterWetFinishing,
 }) {
-  const wBefore = num(weavingWidth);
-  const wAfter = num(widthAfterWetFinishing);
-  let shrinkage = null;
-  if (wBefore && wBefore > 0 && wAfter !== null && wAfter >= 0) {
-    const retainedPct = (wAfter / wBefore) * 100;
-    const lossPct = ((wBefore - wAfter) / wBefore) * 100;
-    shrinkage = {
-      before: wBefore,
-      after: wAfter,
-      retainedPct,
-      lossPct,
-    };
-  }
+  const rawWidth = num(weavingWidth);
+  const onLoomWidth = rawWidth && rawWidth > 0 ? rawWidth : null;
 
   const picksTotal = num(totalPicks);
   const picksPerUnit = num(ppi);
-  const lAfter = num(lengthAfterWetFinishing);
-  let takeUp = null;
-  if (picksTotal && picksTotal > 0 && picksPerUnit && picksPerUnit > 0) {
-    // Both ppi/ppc and lengthAfterWetFinishing share the project's active unit (in or cm).
-    const onLoomInUnits = picksTotal / picksPerUnit;
-    if (lAfter !== null && lAfter >= 0 && onLoomInUnits > 0) {
-      const retainedPct = (lAfter / onLoomInUnits) * 100;
-      const lossPct = ((onLoomInUnits - lAfter) / onLoomInUnits) * 100;
-      takeUp = {
-        onLoomLength: onLoomInUnits,
-        after: lAfter,
-        retainedPct,
-        lossPct,
-      };
-    } else {
-      takeUp = {
-        onLoomLength: onLoomInUnits,
-        after: null,
-        retainedPct: null,
-        lossPct: null,
-      };
-    }
-  }
+  const onLoomLength =
+    picksTotal && picksTotal > 0 && picksPerUnit && picksPerUnit > 0
+      ? picksTotal / picksPerUnit
+      : null;
 
-  return { shrinkage, takeUp };
+  const rawOffW = num(offLoomWidth);
+  const offW = rawOffW !== null && rawOffW >= 0 ? rawOffW : null;
+  const rawOffL = num(offLoomLength);
+  const offL = rawOffL !== null && rawOffL >= 0 ? rawOffL : null;
+
+  // Take-up (%): ((On-Loom - Off-the-Loom) / On-Loom) * 100
+  const widthTakeUp = dimensionChange(onLoomWidth, offW);
+  const lengthTakeUp = dimensionChange(onLoomLength, offL);
+
+  // Wet-finishing shrinkage (%): ((Off-the-Loom - Wet Finished) / Off-the-Loom) * 100
+  const widthShrinkage = dimensionChange(offW, widthAfterWetFinishing);
+  const lengthShrinkage = dimensionChange(offL, lengthAfterWetFinishing);
+
+  // Combined total change (On-Loom -> Wet Finished) for reference & legacy projects without off-loom values
+  const totalWidthLoss = dimensionChange(onLoomWidth, widthAfterWetFinishing);
+  const totalLengthLoss = dimensionChange(onLoomLength, lengthAfterWetFinishing);
+
+  return {
+    onLoomWidth,
+    onLoomLength,
+    offLoomWidth: offW,
+    offLoomLength: offL,
+    takeUp: {
+      width: widthTakeUp,
+      length: lengthTakeUp,
+      onLoomWidth,
+      onLoomLength,
+    },
+    wetShrinkage: {
+      width: widthShrinkage,
+      length: lengthShrinkage,
+    },
+    totalLoss: {
+      width: totalWidthLoss,
+      length: totalLengthLoss,
+    },
+  };
 }
 
 const swatchOf = (value) => {

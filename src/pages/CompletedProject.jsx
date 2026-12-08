@@ -66,6 +66,8 @@ export default function CompletedProject() {
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
   const canLoad = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
+  const [offLoomWidth, setOffLoomWidth] = useState('');
+  const [offLoomLength, setOffLoomLength] = useState('');
   const [widthAfter, setWidthAfter] = useState('');
   const [lengthAfter, setLengthAfter] = useState('');
   const [notes, setNotes] = useState('');
@@ -116,6 +118,12 @@ export default function CompletedProject() {
 
   useEffect(() => {
     if (!project) return;
+    setOffLoomWidth(
+      project.off_loom_width != null ? String(project.off_loom_width) : ''
+    );
+    setOffLoomLength(
+      project.off_loom_length != null ? String(project.off_loom_length) : ''
+    );
     setWidthAfter(
       project.width_after_finishing != null ? String(project.width_after_finishing) : ''
     );
@@ -125,6 +133,8 @@ export default function CompletedProject() {
     setNotes(project.notes || '');
   }, [
     project?.id,
+    project?.off_loom_width,
+    project?.off_loom_length,
     project?.width_after_finishing,
     project?.length_after_finishing,
     project?.notes,
@@ -188,13 +198,14 @@ export default function CompletedProject() {
     () =>
       wetFinishingMetrics({
         weavingWidth: draft?.planned_width || project?.weaving_width,
+        offLoomWidth,
         widthAfterWetFinishing: widthAfter,
         totalPicks,
         ppi: draft?.ppi || project?.ppi,
+        offLoomLength,
         lengthAfterWetFinishing: lengthAfter,
-        units,
       }),
-    [draft, project, widthAfter, totalPicks, lengthAfter, units]
+    [draft, project, offLoomWidth, widthAfter, totalPicks, offLoomLength, lengthAfter]
   );
 
   const yarnRows = useMemo(() => {
@@ -302,12 +313,19 @@ export default function CompletedProject() {
   const saveNoteCardMutation = useMutation({
     mutationFn: () =>
       completedProjectsApi.update(project.id, {
+        off_loom_width: offLoomWidth === '' ? null : parseFloat(offLoomWidth),
+        off_loom_length: offLoomLength === '' ? null : parseFloat(offLoomLength),
         width_after_finishing: widthAfter === '' ? null : parseFloat(widthAfter),
         length_after_finishing: lengthAfter === '' ? null : parseFloat(lengthAfter),
-        shrinkage_pct: metrics.shrinkage ? Number(metrics.shrinkage.lossPct.toFixed(2)) : null,
-        take_up_pct:
-          metrics.takeUp && metrics.takeUp.lossPct !== null
-            ? Number(metrics.takeUp.lossPct.toFixed(2))
+        shrinkage_pct: metrics.wetShrinkage.width
+          ? Number(metrics.wetShrinkage.width.lossPct.toFixed(2))
+          : metrics.wetShrinkage.length
+            ? Number(metrics.wetShrinkage.length.lossPct.toFixed(2))
+            : null,
+        take_up_pct: metrics.takeUp.length
+          ? Number(metrics.takeUp.length.lossPct.toFixed(2))
+          : metrics.takeUp.width
+            ? Number(metrics.takeUp.width.lossPct.toFixed(2))
             : null,
         notes,
       }),
@@ -496,9 +514,9 @@ export default function CompletedProject() {
         <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
             <div>
-              <h2 className="font-heading text-lg text-foreground">Wet-Finishing Note Card</h2>
+              <h2 className="font-heading text-lg text-foreground">Wet-Finishing &amp; Take-Up Note Card</h2>
               <p className="font-body text-xs text-muted-foreground">
-                Record finished dimensions to calculate cloth shrinkage and total loom take-up.
+                Record off-the-loom (pre-wet finish) and wet-finished dimensions to separate loom take-up from wet-finishing shrinkage.
               </p>
             </div>
             <Button
@@ -517,86 +535,190 @@ export default function CompletedProject() {
             </Button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="cp-width-after" className="text-xs font-medium">
-                Width After Wet Finishing ({unitLabel(units)})
-              </Label>
-              <Input
-                id="cp-width-after"
-                value={widthAfter}
-                onChange={(e) => setWidthAfter(e.target.value)}
-                inputMode="decimal"
-                placeholder={`e.g. 18 ${unitLabel(units)}`}
-                className="h-9 rounded-xl text-sm tabular-nums"
-              />
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                Planned weaving width:{' '}
-                {draft?.planned_width || project.weaving_width
-                  ? `${draft?.planned_width || project.weaving_width} ${unitLabel(units)}`
-                  : 'Add Planned Weaving Width in Project Notes'}
-              </p>
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-off-loom-width" className="text-xs font-medium">
+                  Off-the-Loom Width (Pre-Wet Finish) ({unitLabel(units)})
+                </Label>
+                <Input
+                  id="cp-off-loom-width"
+                  value={offLoomWidth}
+                  onChange={(e) => setOffLoomWidth(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={`e.g. ${isMetric ? '48' : '19'} ${unitLabel(units)}`}
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  On-loom weaving width:{' '}
+                  {metrics.onLoomWidth != null
+                    ? `${metrics.onLoomWidth} ${unitLabel(units)}`
+                    : 'Add Planned Weaving Width in Project Notes'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-off-loom-length" className="text-xs font-medium">
+                  Off-the-Loom Length (Pre-Wet Finish) ({unitLabel(units)})
+                </Label>
+                <Input
+                  id="cp-off-loom-length"
+                  value={offLoomLength}
+                  onChange={(e) => setOffLoomLength(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={`e.g. ${isMetric ? '225' : '90'} ${unitLabel(units)}`}
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  On-loom woven length (Total Picks ÷ {settWeftLabel}):{' '}
+                  {metrics.onLoomLength != null
+                    ? formatLength(metrics.onLoomLength, units)
+                    : `Add ${settWeftLabel} and Total Picks in Project Notes`}
+                </p>
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cp-length-after" className="text-xs font-medium">
-                Length After Wet Finishing ({unitLabel(units)})
-              </Label>
-              <Input
-                id="cp-length-after"
-                value={lengthAfter}
-                onChange={(e) => setLengthAfter(e.target.value)}
-                inputMode="decimal"
-                placeholder={`e.g. 60 ${unitLabel(units)}`}
-                className="h-9 rounded-xl text-sm tabular-nums"
-              />
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                On-loom woven length (Total Picks ÷ {settWeftLabel}):{' '}
-                {metrics.takeUp?.onLoomLength != null
-                  ? formatLength(metrics.takeUp.onLoomLength, units)
-                  : `Add ${settWeftLabel} and Total Picks in Project Notes`}
-              </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-width-after" className="text-xs font-medium">
+                  Width After Wet Finishing ({unitLabel(units)})
+                </Label>
+                <Input
+                  id="cp-width-after"
+                  value={widthAfter}
+                  onChange={(e) => setWidthAfter(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={`e.g. ${isMetric ? '45' : '18'} ${unitLabel(units)}`}
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  {metrics.offLoomWidth != null
+                    ? `Off-the-loom width: ${metrics.offLoomWidth} ${unitLabel(units)}`
+                    : 'Add Off-the-Loom Width above to measure wet-finishing shrinkage'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-length-after" className="text-xs font-medium">
+                  Length After Wet Finishing ({unitLabel(units)})
+                </Label>
+                <Input
+                  id="cp-length-after"
+                  value={lengthAfter}
+                  onChange={(e) => setLengthAfter(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={`e.g. ${isMetric ? '205' : '82'} ${unitLabel(units)}`}
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  {metrics.offLoomLength != null
+                    ? `Off-the-loom length: ${metrics.offLoomLength} ${unitLabel(units)}`
+                    : 'Add Off-the-Loom Length above to measure wet-finishing shrinkage'}
+                </p>
+              </div>
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
-              <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Shrinkage (%)
-              </span>
-              {metrics.shrinkage ? (
-                <>
-                  <p className="font-heading text-xl text-foreground">
-                    {metrics.shrinkage.lossPct.toFixed(1)}% loss · {metrics.shrinkage.retainedPct.toFixed(1)}% retained
-                  </p>
-                  <p className="font-body text-[11px] text-muted-foreground">
-                    {metrics.shrinkage.after} ÷ {metrics.shrinkage.before} {unitLabel(units)}
-                  </p>
-                </>
+            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-2 tabular-nums">
+              <div>
+                <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Take-Up (%) · On-Loom → Off-the-Loom
+                </span>
+                <p className="font-body text-[11px] text-muted-foreground">
+                  Relaxation after cutting from tension, before wet finishing
+                </p>
+              </div>
+              {metrics.takeUp.length || metrics.takeUp.width ? (
+                <div className="space-y-2">
+                  {metrics.takeUp.length && (
+                    <div>
+                      <p className="font-heading text-lg text-foreground">
+                        Length: {metrics.takeUp.length.lossPct.toFixed(1)}% take-up · {metrics.takeUp.length.retainedPct.toFixed(1)}% retained
+                      </p>
+                      <p className="font-body text-[11px] text-muted-foreground">
+                        ({metrics.takeUp.length.before.toFixed(2)} − {metrics.takeUp.length.after}) ÷ {metrics.takeUp.length.before.toFixed(2)} {unitLabel(units)} (On-loom → Off-the-loom)
+                      </p>
+                    </div>
+                  )}
+                  {metrics.takeUp.width && (
+                    <div>
+                      <p className="font-heading text-lg text-foreground">
+                        Width (Draw-in): {metrics.takeUp.width.lossPct.toFixed(1)}% take-up · {metrics.takeUp.width.retainedPct.toFixed(1)}% retained
+                      </p>
+                      <p className="font-body text-[11px] text-muted-foreground">
+                        ({metrics.takeUp.width.before} − {metrics.takeUp.width.after}) ÷ {metrics.takeUp.width.before} {unitLabel(units)} (On-loom → Off-the-loom)
+                      </p>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <p className="font-body text-sm text-muted-foreground">
-                  Enter Width After Wet Finishing and Weaving Width to calculate shrinkage.
+                  Enter Off-the-Loom Width and/or Length above (with on-loom width and {settWeftLabel}) to calculate take-up.
                 </p>
               )}
             </div>
 
-            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-1 tabular-nums">
-              <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Total Take-Up (%)
-              </span>
-              {metrics.takeUp && metrics.takeUp.lossPct !== null ? (
-                <>
-                  <p className="font-heading text-xl text-foreground">
-                    {metrics.takeUp.lossPct.toFixed(1)}% take-up · {metrics.takeUp.retainedPct.toFixed(1)}% retained
-                  </p>
-                  <p className="font-body text-[11px] text-muted-foreground">
-                    {metrics.takeUp.after} ÷ {metrics.takeUp.onLoomLength.toFixed(2)} {unitLabel(units)} (Total Picks ÷ {settWeftLabel})
-                  </p>
-                </>
-              ) : (
-                <p className="font-body text-sm text-muted-foreground">
-                  Enter Length After Wet Finishing along with {settWeftLabel} and Total Picks to calculate total take-up.
+            <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-3.5 space-y-2 tabular-nums">
+              <div>
+                <span className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Wet-Finishing Shrinkage (%) · Off-the-Loom → Wet Finished
+                </span>
+                <p className="font-body text-[11px] text-muted-foreground">
+                  Shrinkage from washing &amp; finishing only
                 </p>
+              </div>
+              {metrics.wetShrinkage.width || metrics.wetShrinkage.length ? (
+                <div className="space-y-2">
+                  {metrics.wetShrinkage.width && (
+                    <div>
+                      <p className="font-heading text-lg text-foreground">
+                        Width: {metrics.wetShrinkage.width.lossPct.toFixed(1)}% loss · {metrics.wetShrinkage.width.retainedPct.toFixed(1)}% retained
+                      </p>
+                      <p className="font-body text-[11px] text-muted-foreground">
+                        ({metrics.wetShrinkage.width.before} − {metrics.wetShrinkage.width.after}) ÷ {metrics.wetShrinkage.width.before} {unitLabel(units)}
+                      </p>
+                    </div>
+                  )}
+                  {metrics.wetShrinkage.length && (
+                    <div>
+                      <p className="font-heading text-lg text-foreground">
+                        Length: {metrics.wetShrinkage.length.lossPct.toFixed(1)}% loss · {metrics.wetShrinkage.length.retainedPct.toFixed(1)}% retained
+                      </p>
+                      <p className="font-body text-[11px] text-muted-foreground">
+                        ({metrics.wetShrinkage.length.before} − {metrics.wetShrinkage.length.after}) ÷ {metrics.wetShrinkage.length.before} {unitLabel(units)}
+                      </p>
+                    </div>
+                  )}
+                  {(metrics.totalLoss.width || metrics.totalLoss.length) && (
+                    <div className="border-t border-border/60 pt-1.5 font-body text-[11px] text-muted-foreground space-y-0.5">
+                      <p className="font-semibold text-foreground/80">Total combined loss (On-loom → Wet finished):</p>
+                      {metrics.totalLoss.width && (
+                        <p>Width: {metrics.totalLoss.width.lossPct.toFixed(1)}% ({metrics.totalLoss.width.before} → {metrics.totalLoss.width.after} {unitLabel(units)})</p>
+                      )}
+                      {metrics.totalLoss.length && (
+                        <p>Length: {metrics.totalLoss.length.lossPct.toFixed(1)}% ({metrics.totalLoss.length.before.toFixed(2)} → {metrics.totalLoss.length.after} {unitLabel(units)})</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <p className="font-body text-sm text-muted-foreground">
+                    Enter both Off-the-Loom and Wet Finished dimensions above to calculate wet-finishing shrinkage separately from take-up.
+                  </p>
+                  {(metrics.totalLoss.width || metrics.totalLoss.length) && (
+                    <div className="border-t border-border/60 pt-1.5 font-body text-[11px] text-muted-foreground space-y-0.5">
+                      <p className="font-semibold text-foreground/80">Combined loss (On-loom → Wet finished):</p>
+                      {metrics.totalLoss.width && (
+                        <p>Width: {metrics.totalLoss.width.lossPct.toFixed(1)}% ({metrics.totalLoss.width.before} → {metrics.totalLoss.width.after} {unitLabel(units)})</p>
+                      )}
+                      {metrics.totalLoss.length && (
+                        <p>Length: {metrics.totalLoss.length.lossPct.toFixed(1)}% ({metrics.totalLoss.length.before.toFixed(2)} → {metrics.totalLoss.length.after} {unitLabel(units)})</p>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>

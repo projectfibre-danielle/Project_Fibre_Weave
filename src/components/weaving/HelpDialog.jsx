@@ -143,7 +143,7 @@ const SECTIONS = [
     id: 'completed',
     label: 'Project Complete',
     appPreview: 'completed',
-    caption: 'Completed Project note card with saved Draft Pattern Sheet PNG, wet-finishing shrinkage and total take-up metrics, finishing notes, and Yarn Stash deduction.',
+    caption: 'Completed Project note card with saved Draft Pattern Sheet PNG, off-the-loom take-up and wet-finishing shrinkage metrics, finishing notes, and Yarn Stash deduction.',
     groups: [
       {
         title: 'Completing a weave & Library note cards',
@@ -154,9 +154,10 @@ const SECTIONS = [
         ],
       },
       {
-        title: 'Wet-finishing metrics & Yarn Stash deduction',
+        title: 'Off-the-loom take-up, wet-finishing shrinkage & Yarn Stash deduction',
         tips: [
-          'Enter Width After Wet Finishing and Length After Wet Finishing to automatically calculate Shrinkage (%) (loss and retained percentage) and Total Take-Up (%) (comparing finished length against Total Picks ÷ PPI).',
+          'Enter Off-the-Loom Width and Off-the-Loom Length (measured off tension, prior to wet finishing) to calculate relaxation Take-Up (%) between On-Loom and Off-the-Loom dimensions.',
+          'Enter Width After Wet Finishing and Length After Wet Finishing below those to calculate Wet-Finishing Shrinkage (%) strictly from your Off-the-Loom dimensions to your Wet-Finished dimensions.',
           'Add washing, fulling, or pressing reminders under Finishing Notes and click Save Note Card to keep them in your Library.',
           'Click Subtract Used Yarn from Stash to automatically deduct warp and weft yardage (plus proportional grams for linked stash yarns) from your Yarn Stash.',
         ],

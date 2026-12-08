@@ -19,6 +19,7 @@ export default function CompletedProjectCard({ project, onDelete }) {
   });
   const treadling = treadlingRepeatPlan({
     ppi: project.ppi || snapshot.ppi,
+    lengthValue: lengthInfo?.wovenWithTakeUp,
     lengthInches: lengthInfo?.wovenWithTakeUpInches,
     weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
     customCount: snapshot.treadling_repeats,
@@ -33,12 +34,16 @@ export default function CompletedProjectCard({ project, onDelete }) {
 
   const metrics = wetFinishingMetrics({
     weavingWidth: project.weaving_width || snapshot.planned_width,
+    offLoomWidth: project.off_loom_width,
     widthAfterWetFinishing: project.width_after_finishing,
     totalPicks,
     ppi: project.ppi || snapshot.ppi,
+    offLoomLength: project.off_loom_length,
     lengthAfterWetFinishing: project.length_after_finishing,
-    units,
   });
+
+  const hasWetShrinkage = Boolean(metrics.wetShrinkage.width || metrics.wetShrinkage.length);
+  const hasTakeUp = Boolean(metrics.takeUp.length || metrics.takeUp.width);
 
   return (
     <div className="manila-folder-compact flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50">
@@ -62,6 +67,16 @@ export default function CompletedProjectCard({ project, onDelete }) {
         </p>
 
         <div className="space-y-0.5 pt-1 font-body text-xs tabular-nums text-muted-foreground">
+          {project.off_loom_width != null && (
+            <p>
+              Off-the-loom width: <strong className="text-foreground">{project.off_loom_width} {unitLabel(units)}</strong>
+            </p>
+          )}
+          {project.off_loom_length != null && (
+            <p>
+              Off-the-loom length: <strong className="text-foreground">{project.off_loom_length} {unitLabel(units)}</strong>
+            </p>
+          )}
           {project.width_after_finishing != null && (
             <p>
               Finished width: <strong className="text-foreground">{project.width_after_finishing} {unitLabel(units)}</strong>
@@ -72,14 +87,34 @@ export default function CompletedProjectCard({ project, onDelete }) {
               Finished length: <strong className="text-foreground">{project.length_after_finishing} {unitLabel(units)}</strong>
             </p>
           )}
-          {metrics.shrinkage && (
+          {metrics.takeUp.length && (
             <p>
-              Shrinkage: <strong className="text-foreground">{metrics.shrinkage.lossPct.toFixed(1)}%</strong> ({metrics.shrinkage.retainedPct.toFixed(1)}% retained)
+              Length take-up: <strong className="text-foreground">{metrics.takeUp.length.lossPct.toFixed(1)}%</strong> ({metrics.takeUp.length.retainedPct.toFixed(1)}% retained)
             </p>
           )}
-          {metrics.takeUp && metrics.takeUp.lossPct !== null && (
+          {metrics.takeUp.width && (
             <p>
-              Total take-up: <strong className="text-foreground">{metrics.takeUp.lossPct.toFixed(1)}%</strong> ({metrics.takeUp.retainedPct.toFixed(1)}% retained)
+              Width take-up: <strong className="text-foreground">{metrics.takeUp.width.lossPct.toFixed(1)}%</strong> ({metrics.takeUp.width.retainedPct.toFixed(1)}% retained)
+            </p>
+          )}
+          {metrics.wetShrinkage.width && (
+            <p>
+              Wet shrinkage (width): <strong className="text-foreground">{metrics.wetShrinkage.width.lossPct.toFixed(1)}%</strong> ({metrics.wetShrinkage.width.retainedPct.toFixed(1)}% retained)
+            </p>
+          )}
+          {metrics.wetShrinkage.length && (
+            <p>
+              Wet shrinkage (length): <strong className="text-foreground">{metrics.wetShrinkage.length.lossPct.toFixed(1)}%</strong> ({metrics.wetShrinkage.length.retainedPct.toFixed(1)}% retained)
+            </p>
+          )}
+          {!hasWetShrinkage && !hasTakeUp && metrics.totalLoss.width && (
+            <p>
+              Combined width loss: <strong className="text-foreground">{metrics.totalLoss.width.lossPct.toFixed(1)}%</strong> ({metrics.totalLoss.width.retainedPct.toFixed(1)}% retained)
+            </p>
+          )}
+          {!hasWetShrinkage && !hasTakeUp && metrics.totalLoss.length && (
+            <p>
+              Combined length loss: <strong className="text-foreground">{metrics.totalLoss.length.lossPct.toFixed(1)}%</strong> ({metrics.totalLoss.length.retainedPct.toFixed(1)}% retained)
             </p>
           )}
         </div>
