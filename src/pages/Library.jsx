@@ -277,6 +277,7 @@ export default function Library() {
                 <CompletedProjectCard
                   key={project.id}
                   project={project}
+                  draft={drafts.find((d) => d.id === project.draft_id) || null}
                   onDelete={(item) => deleteCompletedMutation.mutate(item.id)}
                 />
               ))}

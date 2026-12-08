@@ -313,6 +313,7 @@ export default function CompletedProject() {
   const saveNoteCardMutation = useMutation({
     mutationFn: () =>
       completedProjectsApi.update(project.id, {
+        draft_title: draft?.title || project?.draft_title || 'Untitled Draft',
         off_loom_width: offLoomWidth === '' ? null : parseFloat(offLoomWidth),
         off_loom_length: offLoomLength === '' ? null : parseFloat(offLoomLength),
         width_after_finishing: widthAfter === '' ? null : parseFloat(widthAfter),
@@ -331,6 +332,12 @@ export default function CompletedProject() {
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['completed-project', projectId], updated);
+      if (user?.id) {
+        queryClient.setQueryData(['completed-projects', user.id], (prev) => {
+          if (!Array.isArray(prev)) return prev;
+          return prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['completed-projects'] });
       toast.success('Completed project note card saved');
     },
@@ -536,85 +543,105 @@ export default function CompletedProject() {
           </div>
 
           <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="cp-off-loom-width" className="text-xs font-medium">
-                  Off-the-Loom Width (Pre-Wet Finish) ({unitLabel(units)})
-                </Label>
-                <Input
-                  id="cp-off-loom-width"
-                  value={offLoomWidth}
-                  onChange={(e) => setOffLoomWidth(e.target.value)}
-                  inputMode="decimal"
-                  placeholder={`e.g. ${isMetric ? '48' : '19'} ${unitLabel(units)}`}
-                  className="h-9 rounded-xl text-sm tabular-nums"
-                />
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  On-loom weaving width:{' '}
-                  {metrics.onLoomWidth != null
-                    ? `${metrics.onLoomWidth} ${unitLabel(units)}`
-                    : 'Add Planned Weaving Width in Project Notes'}
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-3">
+              <div>
+                <h3 className="font-heading text-sm text-foreground">
+                  1. Off-the-Loom Dimensions (Pre-Wet Finish)
+                </h3>
+                <p className="font-body text-[11px] text-muted-foreground">
+                  Measure after cutting from loom tension and before washing to calculate relaxation Take-Up (%).
                 </p>
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-off-loom-length" className="text-xs font-medium">
+                    Off-the-Loom Length (Pre-Wet Finish) ({unitLabel(units)})
+                  </Label>
+                  <Input
+                    id="cp-off-loom-length"
+                    value={offLoomLength}
+                    onChange={(e) => setOffLoomLength(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={`e.g. ${isMetric ? '225' : '90'} ${unitLabel(units)}`}
+                    className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                  />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    On-loom woven length (Total Picks ÷ {settWeftLabel}):{' '}
+                    {metrics.onLoomLength != null
+                      ? formatLength(metrics.onLoomLength, units)
+                      : `Add ${settWeftLabel} and Total Picks in Project Notes`}
+                  </p>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="cp-off-loom-length" className="text-xs font-medium">
-                  Off-the-Loom Length (Pre-Wet Finish) ({unitLabel(units)})
-                </Label>
-                <Input
-                  id="cp-off-loom-length"
-                  value={offLoomLength}
-                  onChange={(e) => setOffLoomLength(e.target.value)}
-                  inputMode="decimal"
-                  placeholder={`e.g. ${isMetric ? '225' : '90'} ${unitLabel(units)}`}
-                  className="h-9 rounded-xl text-sm tabular-nums"
-                />
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  On-loom woven length (Total Picks ÷ {settWeftLabel}):{' '}
-                  {metrics.onLoomLength != null
-                    ? formatLength(metrics.onLoomLength, units)
-                    : `Add ${settWeftLabel} and Total Picks in Project Notes`}
-                </p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-off-loom-width" className="text-xs font-medium">
+                    Off-the-Loom Width (Pre-Wet Finish) ({unitLabel(units)})
+                  </Label>
+                  <Input
+                    id="cp-off-loom-width"
+                    value={offLoomWidth}
+                    onChange={(e) => setOffLoomWidth(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={`e.g. ${isMetric ? '48' : '19'} ${unitLabel(units)}`}
+                    className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                  />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    On-loom weaving width:{' '}
+                    {metrics.onLoomWidth != null
+                      ? `${metrics.onLoomWidth} ${unitLabel(units)}`
+                      : 'Add Planned Weaving Width in Project Notes'}
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="cp-width-after" className="text-xs font-medium">
-                  Width After Wet Finishing ({unitLabel(units)})
-                </Label>
-                <Input
-                  id="cp-width-after"
-                  value={widthAfter}
-                  onChange={(e) => setWidthAfter(e.target.value)}
-                  inputMode="decimal"
-                  placeholder={`e.g. ${isMetric ? '45' : '18'} ${unitLabel(units)}`}
-                  className="h-9 rounded-xl text-sm tabular-nums"
-                />
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {metrics.offLoomWidth != null
-                    ? `Off-the-loom width: ${metrics.offLoomWidth} ${unitLabel(units)}`
-                    : 'Add Off-the-Loom Width above to measure wet-finishing shrinkage'}
+            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+              <div>
+                <h3 className="font-heading text-sm text-foreground">
+                  2. Wet Finished Dimensions (After Washing &amp; Finishing)
+                </h3>
+                <p className="font-body text-[11px] text-muted-foreground">
+                  Measure after wet finishing to calculate Wet-Finishing Shrinkage (%) from your Off-the-Loom size.
                 </p>
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-length-after" className="text-xs font-medium">
+                    Length After Wet Finishing ({unitLabel(units)})
+                  </Label>
+                  <Input
+                    id="cp-length-after"
+                    value={lengthAfter}
+                    onChange={(e) => setLengthAfter(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={`e.g. ${isMetric ? '205' : '82'} ${unitLabel(units)}`}
+                    className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                  />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {metrics.offLoomLength != null
+                      ? `Off-the-loom length: ${metrics.offLoomLength} ${unitLabel(units)}`
+                      : 'Add Off-the-Loom Length above to measure wet-finishing shrinkage'}
+                  </p>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="cp-length-after" className="text-xs font-medium">
-                  Length After Wet Finishing ({unitLabel(units)})
-                </Label>
-                <Input
-                  id="cp-length-after"
-                  value={lengthAfter}
-                  onChange={(e) => setLengthAfter(e.target.value)}
-                  inputMode="decimal"
-                  placeholder={`e.g. ${isMetric ? '205' : '82'} ${unitLabel(units)}`}
-                  className="h-9 rounded-xl text-sm tabular-nums"
-                />
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {metrics.offLoomLength != null
-                    ? `Off-the-loom length: ${metrics.offLoomLength} ${unitLabel(units)}`
-                    : 'Add Off-the-Loom Length above to measure wet-finishing shrinkage'}
-                </p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-width-after" className="text-xs font-medium">
+                    Width After Wet Finishing ({unitLabel(units)})
+                  </Label>
+                  <Input
+                    id="cp-width-after"
+                    value={widthAfter}
+                    onChange={(e) => setWidthAfter(e.target.value)}
+                    inputMode="decimal"
+                    placeholder={`e.g. ${isMetric ? '45' : '18'} ${unitLabel(units)}`}
+                    className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                  />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {metrics.offLoomWidth != null
+                      ? `Off-the-loom width: ${metrics.offLoomWidth} ${unitLabel(units)}`
+                      : 'Add Off-the-Loom Width above to measure wet-finishing shrinkage'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
