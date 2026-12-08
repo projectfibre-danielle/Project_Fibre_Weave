@@ -569,3 +569,70 @@ create policy "color_palettes_delete_own_or_admin"
     (select auth.uid()) = user_id
     or public.is_admin()
   );
+
+-- ---------------------------------------------------------------------------
+-- 9. CompletedProject -> public.completed_projects
+-- ---------------------------------------------------------------------------
+create table if not exists public.completed_projects (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  draft_id uuid references public.weaving_drafts (id) on delete set null,
+  draft_title text default '',
+  units text not null default 'in' check (units in ('in', 'cm')),
+  weaving_width text,
+  planned_length text,
+  fringe text,
+  ppi text,
+  epi text,
+  reed_dpi text,
+  reed_length text,
+  total_picks integer,
+  off_loom_width numeric,
+  off_loom_length numeric,
+  width_after_finishing numeric,
+  length_after_finishing numeric,
+  shrinkage_pct numeric,
+  take_up_pct numeric,
+  yarn_deducted boolean not null default false,
+  notes text default '',
+  yarn_details jsonb not null default '[]'::jsonb,
+  draft_snapshot jsonb,
+  completed_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.completed_projects
+  add column if not exists off_loom_width numeric,
+  add column if not exists off_loom_length numeric;
+
+create index if not exists idx_completed_projects_user_id
+  on public.completed_projects (user_id);
+
+alter table public.completed_projects enable row level security;
+
+drop policy if exists "completed_projects_select_own" on public.completed_projects;
+create policy "completed_projects_select_own"
+  on public.completed_projects for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "completed_projects_insert_own" on public.completed_projects;
+create policy "completed_projects_insert_own"
+  on public.completed_projects for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "completed_projects_update_own" on public.completed_projects;
+create policy "completed_projects_update_own"
+  on public.completed_projects for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "completed_projects_delete_own" on public.completed_projects;
+create policy "completed_projects_delete_own"
+  on public.completed_projects for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+

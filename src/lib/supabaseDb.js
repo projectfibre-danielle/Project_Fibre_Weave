@@ -565,9 +565,72 @@ export const companionSessionsApi = {
   },
 };
 
+const COMPLETED_OFF_LOOM_PREFIX = 'pfw:completed-off-loom:';
+
+function readCachedOffLoom(projectId) {
+  if (!projectId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${COMPLETED_OFF_LOOM_PREFIX}${projectId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedOffLoom(projectId, values) {
+  if (!projectId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${COMPLETED_OFF_LOOM_PREFIX}${projectId}`, JSON.stringify(values));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hydrateCompletedOffLoom(row, explicitPayload) {
+  if (!row || typeof row !== 'object') return row;
+  const cached = readCachedOffLoom(row.id) || {};
+  const hasDbWidth = row.off_loom_width !== undefined;
+  const hasDbLength = row.off_loom_length !== undefined;
+  const hasExplicitWidth = explicitPayload && 'off_loom_width' in explicitPayload;
+  const hasExplicitLength = explicitPayload && 'off_loom_length' in explicitPayload;
+
+  const offLoomWidth = hasDbWidth
+    ? row.off_loom_width
+    : hasExplicitWidth
+      ? explicitPayload.off_loom_width
+      : (cached.off_loom_width ?? null);
+  const offLoomLength = hasDbLength
+    ? row.off_loom_length
+    : hasExplicitLength
+      ? explicitPayload.off_loom_length
+      : (cached.off_loom_length ?? null);
+
+  if (hasDbWidth || hasDbLength || hasExplicitWidth || hasExplicitLength) {
+    writeCachedOffLoom(row.id, {
+      off_loom_width: offLoomWidth ?? null,
+      off_loom_length: offLoomLength ?? null,
+    });
+  }
+
+  return {
+    ...row,
+    off_loom_width: offLoomWidth ?? null,
+    off_loom_length: offLoomLength ?? null,
+  };
+}
+
 function sanitizeCompletedPayload(payload = {}) {
   const next = { ...payload };
-  for (const key of ['width_after_finishing', 'length_after_finishing', 'shrinkage_pct', 'take_up_pct']) {
+  for (const key of [
+    'off_loom_width',
+    'off_loom_length',
+    'width_after_finishing',
+    'length_after_finishing',
+    'shrinkage_pct',
+    'take_up_pct',
+  ]) {
     if (key in next && (next[key] === '' || next[key] === undefined)) {
       next[key] = null;
     }
@@ -591,7 +654,9 @@ export const completedProjectsApi = {
       if (orderCol) query = query.order(orderCol, { ascending: false, nullsFirst: false });
       const { data, error } = await query;
       if (!error) {
-        return [...(data || [])].sort((a, b) => completedTimestampMs(b) - completedTimestampMs(a));
+        return [...(data || [])]
+          .sort((a, b) => completedTimestampMs(b) - completedTimestampMs(a))
+          .map((row) => hydrateCompletedOffLoom(row));
       }
       if (!extractMissingColumn(error)) throw error;
     }
@@ -607,7 +672,7 @@ export const completedProjectsApi = {
       .single();
 
     if (error) throw error;
-    return data;
+    return hydrateCompletedOffLoom(data);
   },
 
   async getByDraftId(draftId) {
@@ -621,7 +686,7 @@ export const completedProjectsApi = {
         .eq('draft_id', draftId);
       if (orderCol) query = query.order(orderCol, { ascending: false, nullsFirst: false });
       const { data, error } = await query.limit(1).maybeSingle();
-      if (!error) return data || null;
+      if (!error) return data ? hydrateCompletedOffLoom(data) : null;
       if (!extractMissingColumn(error)) throw error;
     }
     return null;
@@ -632,19 +697,21 @@ export const completedProjectsApi = {
     const userId = await currentUserId();
     const now = new Date().toISOString();
     const clean = sanitizeCompletedPayload(payload);
-    return mutateWithColumnFallback(
+    const created = await mutateWithColumnFallback(
       { ...clean, user_id: userId, completed_at: now, updated_at: now },
       (row) => sb.from('completed_projects').insert(row).select('*').single()
     );
+    return hydrateCompletedOffLoom(created, clean);
   },
 
   async update(id, payload) {
     const sb = requireSupabase();
     const clean = sanitizeCompletedPayload(payload);
-    return mutateWithColumnFallback(
+    const updated = await mutateWithColumnFallback(
       { ...clean, updated_at: new Date().toISOString() },
       (row) => sb.from('completed_projects').update(row).eq('id', id).select('*').single()
     );
+    return hydrateCompletedOffLoom(updated, clean);
   },
 
   async delete(id) {
