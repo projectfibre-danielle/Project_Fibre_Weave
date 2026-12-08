@@ -41,7 +41,7 @@ export default function SiteFooter() {
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm py-0.5 font-medium text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors whitespace-nowrap"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Tutorials</span>
+            <span>Blog</span>
           </a>
           <a
             href="https://ko-fi.com/projectfibre"

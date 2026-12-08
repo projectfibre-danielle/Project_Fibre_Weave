@@ -35,7 +35,7 @@ export default function Landing() {
               rel="noopener noreferrer"
               className="font-body text-sm font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
             >
-              Tutorials
+              Blog
             </a>
             <Link
               to="/about"
