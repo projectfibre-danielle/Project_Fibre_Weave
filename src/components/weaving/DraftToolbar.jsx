@@ -96,7 +96,13 @@ export default function DraftToolbar({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <Dialog
+          open={settingsOpen}
+          onOpenChange={(open) => {
+            if (open) setTempSettings({ shafts, treadles, warpEnds, weftPicks });
+            setSettingsOpen(open);
+          }}
+        >
           <DialogTrigger asChild>
             <Button variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10" onClick={handleOpenSettings}>
               <Settings className="w-3.5 h-3.5" /> Loom
