@@ -56,15 +56,23 @@ export default function ColorBar({
   const lo = drag ? Math.min(drag.a, drag.b) : -1;
   const hi = drag ? Math.max(drag.a, drag.b) : -1;
 
-  const renderCell = (color, i) => (
-    <div
-      className={`border-[0.5px] border-border/40 transition-all ${
-        canPaint ? 'cursor-crosshair' : 'cursor-pointer'
-      } ${i >= lo && i <= hi ? 'ring-2 ring-primary z-10' : ''}`}
-      style={{ width: CELL, height: CELL, background: color }}
-      title={`${label || ''} ${i + 1}`}
-    />
-  );
+  const renderCell = (color, i) => {
+    const hasDivider = i < colors.length - 1;
+    const dividerClass = hasDivider
+      ? isHorizontal
+        ? 'border-r-[1.5px] border-r-black/55 shadow-[inset_-1px_0_0_rgba(255,255,255,0.6)]'
+        : 'border-b-[1.5px] border-b-black/55 shadow-[inset_0_-1px_0_rgba(255,255,255,0.6)]'
+      : '';
+    return (
+      <div
+        className={`${dividerClass} transition-all ${
+          canPaint ? 'cursor-crosshair' : 'cursor-pointer'
+        } ${i >= lo && i <= hi ? 'ring-2 ring-primary z-10' : ''}`}
+        style={{ width: CELL, height: CELL, background: color }}
+        title={`${label || ''} ${i + 1}`}
+      />
+    );
+  };
 
   return (
     <div className="flex flex-col items-start">

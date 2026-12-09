@@ -185,38 +185,6 @@ function drawYarnCell(ctx, x, y, w, h, value) {
   ctx.fillRect(x, y, w, h);
 }
 
-function hexLuminance(hex) {
-  const clean = String(hex || '').replace('#', '').trim();
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (clean.length === 3) {
-    r = parseInt(clean[0] + clean[0], 16) / 255;
-    g = parseInt(clean[1] + clean[1], 16) / 255;
-    b = parseInt(clean[2] + clean[2], 16) / 255;
-  } else if (clean.length >= 6) {
-    r = parseInt(clean.slice(0, 2), 16) / 255;
-    g = parseInt(clean.slice(2, 4), 16) / 255;
-    b = parseInt(clean.slice(4, 6), 16) / 255;
-  }
-  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
-function colorBarDividerColor(valueA, valueB) {
-  const effA = parseYarnEffect(valueA);
-  const effB = parseYarnEffect(valueB);
-  const lumA = effA.mode === 'solid'
-    ? hexLuminance(effA.colorA)
-    : (hexLuminance(effA.colorA) + hexLuminance(effA.colorB)) / 2;
-  const lumB = effB.mode === 'solid'
-    ? hexLuminance(effB.colorA)
-    : (hexLuminance(effB.colorA) + hexLuminance(effB.colorB)) / 2;
-  return lumA < 0.28 && lumB < 0.28
-    ? 'rgba(255, 255, 255, 0.65)'
-    : 'rgba(24, 16, 36, 0.42)';
-}
-
 function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -683,16 +651,17 @@ export async function exportDraftPng({
   }
   ctx.lineWidth = 1;
   for (let col = 1; col < warpEnds; col++) {
-    const endPrev = warpEnds - col;
-    const endCurr = warpEnds - 1 - col;
     const xPos = leftX + col * CELL;
-    ctx.strokeStyle = colorBarDividerColor(
-      draft.warpColors[endPrev] || theme.thread,
-      draft.warpColors[endCurr] || theme.thread
-    );
+    ctx.strokeStyle = 'rgba(16, 10, 24, 0.85)';
     ctx.beginPath();
-    ctx.moveTo(xPos, warpBarY);
-    ctx.lineTo(xPos, warpBarY + CELL);
+    ctx.moveTo(xPos - 0.5, warpBarY + 0.5);
+    ctx.lineTo(xPos - 0.5, warpBarY + CELL - 0.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(xPos + 0.5, warpBarY + 0.5);
+    ctx.lineTo(xPos + 0.5, warpBarY + CELL - 0.5);
     ctx.stroke();
   }
   ctx.strokeStyle = theme.border;
@@ -956,13 +925,16 @@ export async function exportDraftPng({
   ctx.lineWidth = 1;
   for (let pick = 1; pick < weftPicks; pick++) {
     const yPos = gridStartY + pick * CELL;
-    ctx.strokeStyle = colorBarDividerColor(
-      draft.weftColors[pick - 1] || theme.accentLine,
-      draft.weftColors[pick] || theme.accentLine
-    );
+    ctx.strokeStyle = 'rgba(16, 10, 24, 0.85)';
     ctx.beginPath();
-    ctx.moveTo(weftX, yPos);
-    ctx.lineTo(weftX + CELL, yPos);
+    ctx.moveTo(weftX + 0.5, yPos - 0.5);
+    ctx.lineTo(weftX + CELL - 0.5, yPos - 0.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(weftX + 0.5, yPos + 0.5);
+    ctx.lineTo(weftX + CELL - 0.5, yPos + 0.5);
     ctx.stroke();
   }
   ctx.strokeStyle = theme.border;
