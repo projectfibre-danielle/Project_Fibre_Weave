@@ -69,8 +69,23 @@ export function resizeDraftState(
     nextState.weftColors[p] = draft.weftColors?.[p] || defaultWeftColor;
   }
 
-  nextState.threadingBrackets = (draft.threadingBrackets || []).filter((b) => b.end < warpEnds);
-  nextState.treadlingBrackets = (draft.treadlingBrackets || []).filter((b) => b.end < weftPicks);
+  nextState.threadingBrackets = (draft.threadingBrackets || [])
+    .filter((b) => Number(b.start ?? 0) < warpEnds)
+    .map((b) => ({
+      ...b,
+      start: Math.max(0, Number(b.start ?? 0)),
+      end: Math.min(Number(b.end ?? 0), warpEnds - 1),
+    }))
+    .filter((b) => b.end >= b.start);
+
+  nextState.treadlingBrackets = (draft.treadlingBrackets || [])
+    .filter((b) => Number(b.start ?? 0) < weftPicks)
+    .map((b) => ({
+      ...b,
+      start: Math.max(0, Number(b.start ?? 0)),
+      end: Math.min(Number(b.end ?? 0), weftPicks - 1),
+    }))
+    .filter((b) => b.end >= b.start);
 
   return nextState;
 }

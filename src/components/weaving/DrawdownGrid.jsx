@@ -121,12 +121,12 @@ export default function DrawdownGrid({
       style={{ minWidth: slotWidth }}
     >
       <span
-        className="flex items-center justify-center gap-1.5 whitespace-nowrap text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider"
-        style={{ width: slotWidth }}
+        className="flex flex-wrap items-center justify-center gap-1 text-center text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider leading-tight"
+        style={{ width: slotWidth, maxWidth: slotWidth }}
       >
         <span>{doubleWidth ? 'Drawdown · Double Width' : 'Drawdown'}</span>
         {filtered && (
-          <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none normal-case tracking-normal text-primary tabular-nums">
+          <span className="whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none normal-case tracking-normal text-primary tabular-nums">
             T {topCols}×{topRows} · B {bottomCols}×{bottomRows}
           </span>
         )}
