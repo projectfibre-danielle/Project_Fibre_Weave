@@ -39,6 +39,7 @@ function extractMissingColumn(error) {
 }
 
 const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
+const TREADLE_LAYERS_STORAGE_PREFIX = 'pfw:treadle-layers:';
 
 function readCachedDoubleWidth(draftId) {
   if (!draftId || typeof window === 'undefined') return null;
@@ -61,18 +62,58 @@ function writeCachedDoubleWidth(draftId, value) {
   }
 }
 
-function hydrateDraftDoubleWidth(row, explicitValue) {
+function readCachedTreadleLayers(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${TREADLE_LAYERS_STORAGE_PREFIX}${draftId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((v) => (v === 'B' ? 'B' : 'T')) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTreadleLayers(draftId, layers) {
+  if (!draftId || typeof window === 'undefined' || !Array.isArray(layers)) return;
+  try {
+    window.localStorage.setItem(
+      `${TREADLE_LAYERS_STORAGE_PREFIX}${draftId}`,
+      JSON.stringify(layers.map((v) => (v === 'B' ? 'B' : 'T')))
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers) {
   if (!row || typeof row !== 'object') return row;
-  if (typeof row.double_width === 'boolean') {
-    writeCachedDoubleWidth(row.id, row.double_width);
-    return row;
+  let next = row;
+
+  if (typeof next.double_width === 'boolean') {
+    writeCachedDoubleWidth(next.id, next.double_width);
+  } else if (typeof explicitDoubleWidth === 'boolean') {
+    writeCachedDoubleWidth(next.id, explicitDoubleWidth);
+    next = { ...next, double_width: explicitDoubleWidth };
+  } else {
+    const cached = readCachedDoubleWidth(next.id);
+    if (cached !== null) next = { ...next, double_width: cached };
   }
-  if (typeof explicitValue === 'boolean') {
-    writeCachedDoubleWidth(row.id, explicitValue);
-    return { ...row, double_width: explicitValue };
+
+  if (Array.isArray(next.treadle_layers) && next.treadle_layers.length > 0) {
+    const normalized = next.treadle_layers.map((v) => (v === 'B' ? 'B' : 'T'));
+    writeCachedTreadleLayers(next.id, normalized);
+    next = { ...next, treadle_layers: normalized };
+  } else if (Array.isArray(explicitTreadleLayers)) {
+    const normalized = explicitTreadleLayers.map((v) => (v === 'B' ? 'B' : 'T'));
+    writeCachedTreadleLayers(next.id, normalized);
+    next = { ...next, treadle_layers: normalized };
+  } else {
+    const cachedLayers = readCachedTreadleLayers(next.id);
+    if (cachedLayers !== null) next = { ...next, treadle_layers: cachedLayers };
   }
-  const cached = readCachedDoubleWidth(row.id);
-  return cached === null ? row : { ...row, double_width: cached };
+
+  return next;
 }
 
 function sanitizeDraftPayload(payload = {}) {
@@ -85,6 +126,11 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('double_width' in next) {
     next.double_width = Boolean(next.double_width);
+  }
+  if ('treadle_layers' in next) {
+    next.treadle_layers = Array.isArray(next.treadle_layers)
+      ? next.treadle_layers.map((v) => (v === 'B' ? 'B' : 'T'))
+      : [];
   }
   return next;
 }
@@ -175,7 +221,7 @@ export const weavingDraftsApi = {
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
-    return (data || []).map((row) => hydrateDraftDoubleWidth(row));
+    return (data || []).map((row) => hydrateDraftExtras(row));
   },
 
   async get(id) {
@@ -187,7 +233,7 @@ export const weavingDraftsApi = {
       .single();
 
     if (error) throw error;
-    return hydrateDraftDoubleWidth(data);
+    return hydrateDraftExtras(data);
   },
 
   async count() {
@@ -213,12 +259,17 @@ export const weavingDraftsApi = {
 
     const clean = sanitizeDraftPayload(payload);
     const hasDoubleWidth = 'double_width' in clean;
+    const hasTreadleLayers = 'treadle_layers' in clean;
     try {
       const created = await mutateWithColumnFallback(
         { ...clean, user_id: userId },
         (row) => sb.from('weaving_drafts').insert(row).select('*').single()
       );
-      return hydrateDraftDoubleWidth(created, hasDoubleWidth ? clean.double_width : undefined);
+      return hydrateDraftExtras(
+        created,
+        hasDoubleWidth ? clean.double_width : undefined,
+        hasTreadleLayers ? clean.treadle_layers : undefined
+      );
     } catch (error) {
       const msg = String(error?.message || '');
       const mentions40 = /\b40\b/.test(msg);
@@ -245,11 +296,16 @@ export const weavingDraftsApi = {
     const sb = requireSupabase();
     const clean = sanitizeDraftPayload(payload);
     const hasDoubleWidth = 'double_width' in clean;
+    const hasTreadleLayers = 'treadle_layers' in clean;
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
       (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
     );
-    return hydrateDraftDoubleWidth(updated, hasDoubleWidth ? clean.double_width : undefined);
+    return hydrateDraftExtras(
+      updated,
+      hasDoubleWidth ? clean.double_width : undefined,
+      hasTreadleLayers ? clean.treadle_layers : undefined
+    );
   },
 
   async delete(id) {

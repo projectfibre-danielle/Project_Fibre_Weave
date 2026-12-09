@@ -12,6 +12,7 @@ import {
 } from '@/lib/projectMath';
 import { assignBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
+import { computeDrawdownData, normalizeTreadleLayers } from '@/lib/drawdown';
 
 const CELL = 18;
 const PAD = 28;
@@ -221,36 +222,7 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
-function computeDrawdown(draft, sinkingShaft, countermarch) {
-  const { threading, tieUp, tieUpStates, treadling, warpEnds, weftPicks } = draft;
-  const rows = [];
-  for (let pick = 0; pick < weftPicks; pick++) {
-    const row = [];
-    const pressed = [];
-    for (let t = 0; t < (treadling[pick]?.length || 0); t++) {
-      if (treadling[pick]?.[t]) pressed.push(t);
-    }
-    for (let col = 0; col < warpEnds; col++) {
-      // Mirrored right-to-left to match DraftLayout
-      const end = warpEnds - 1 - col;
-      let shaft = -1;
-      for (let s = 0; s < (threading[end]?.length || 0); s++) {
-        if (threading[end]?.[s]) {
-          shaft = s;
-          break;
-        }
-      }
-      const tied = shaft >= 0 && pressed.some((t) => !!tieUp[t]?.[shaft]);
-      const lifted = shaft >= 0 && pressed.some((t) => tieUpStates?.[t]?.[shaft] === 1);
-      const warpUp = countermarch
-        ? lifted
-        : shaft >= 0 && pressed.length > 0 && (sinkingShaft ? !tied : tied);
-      row.push(warpUp);
-    }
-    rows.push(row);
-  }
-  return rows;
-}
+// Fallback compute kept clean via shared computeDrawdownData imported above.
 
 function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, warpColors, weftColors, stash = [] }) {
   const units = projectNotes.units || 'in';
@@ -374,11 +346,14 @@ export async function exportDraftPng({
   sinkingShaft = false,
   countermarch = false,
   multipleTreadles = false,
+  doubleWidth: doubleWidthProp,
   threadingBrackets = [],
   treadlingBrackets = [],
   treadlingRepeatParts = null,
 }) {
   const { shafts, treadles, warpEnds, weftPicks } = draft;
+  const doubleWidth = doubleWidthProp !== undefined ? Boolean(doubleWidthProp) : Boolean(projectNotes?.double_width);
+  const treadleLayers = normalizeTreadleLayers(draft.treadleLayers, treadles);
   await ensureExportFontsReady();
   const theme = readExportTheme();
   const fontStack = theme.bodyFont;
@@ -392,13 +367,34 @@ export async function exportDraftPng({
     countermarch && 'Countermarch Loom',
     sinkingShaft && 'Sinking Shaft Loom',
     !countermarch && multipleTreadles && 'Tabletop/multiple treadle peddles',
+    doubleWidth && 'Double Width',
   ].filter(Boolean);
 
   const threadingW = warpEnds * CELL;
   const threadingH = shafts * CELL;
   const tieUpW = treadles * CELL;
   const drawdownW = threadingW;
-  const drawdownH = weftPicks * CELL;
+  const treadlingH = weftPicks * CELL;
+
+  const drawdownData = computeDrawdownData({
+    threading: draft.threading,
+    tieUp: draft.tieUp,
+    tieUpStates: draft.tieUpStates,
+    treadling: draft.treadling,
+    warpEnds,
+    weftPicks,
+    shafts,
+    treadles,
+    sinkingShaft,
+    countermarch,
+    doubleWidth,
+    treadleLayers,
+    mirror: true,
+  });
+  const filteredCols = drawdownData.endIndices.length;
+  const filteredRows = drawdownData.pickIndices.length;
+  const filteredDrawdownW = filteredCols * CELL;
+  const filteredDrawdownH = filteredRows * CELL;
 
   const positionedThreadingBrackets = assignBracketLanes(threadingBrackets);
   const hBracketLanes = positionedThreadingBrackets.length
@@ -422,23 +418,46 @@ export async function exportDraftPng({
   const threadingBlockH = threadingH + 16; // grid + label
   const topLeftH = hBracketsH + warpBarBlockH + threadingBlockH;
 
-  const loomModeLines = (sinkingShaft ? 1 : 0) + (countermarch ? 1 : 0);
+  const loomModeLines = (sinkingShaft ? 1 : 0) + (countermarch ? 1 : 0) + (doubleWidth ? 1 : 0);
   const topRightH = loomModeLines * 16 + threadingH + 16;
   const topRowH = Math.max(topLeftH, topRightH);
 
   const draftTotalW = drawdownW + GAP + Math.max(tieUpW, treadles * CELL) + GAP + CELL + (rightBracketsW ? GAP + rightBracketsW : 0);
-  const contentW = Math.max(540, draftTotalW);
+  const contentW = Math.max(620, draftTotalW);
+
+  // Measure wrapped badge rows so header pills never clip or collide
+  const badgeRows = [];
+  if (badges.length) {
+    mctx.font = `600 10px ${fontStack}`;
+    let curRow = [];
+    let curW = 0;
+    badges.forEach((badge) => {
+      const bw = mctx.measureText(badge).width + 18;
+      if (curRow.length > 0 && curW + 6 + bw > contentW) {
+        badgeRows.push(curRow);
+        curRow = [{ label: badge, w: bw }];
+        curW = bw;
+      } else {
+        if (curRow.length > 0) curW += 6;
+        curRow.push({ label: badge, w: bw });
+        curW += bw;
+      }
+    });
+    if (curRow.length > 0) badgeRows.push(curRow);
+  }
 
   // Header geometry
   let headerH = 34;
-  if (badges.length) headerH += 26;
+  if (badgeRows.length) headerH += badgeRows.length * 24 + 2;
   headerH += 16;
 
-  const bottomRowH = 16 + drawdownH;
+  const treadleLayerBarH = doubleWidth ? CELL + 6 : 0;
+  const emptyFilteredHintH = filteredCols === 0 || filteredRows === 0 ? 64 : 0;
+  const bottomRowH = 16 + treadleLayerBarH + Math.max(filteredDrawdownH, emptyFilteredHintH, treadlingH);
 
-  // Notes geometry
+  // Notes geometry (pre-wrapped per column so wide values like Double Width sleying never overlap)
   const notesData = buildNotesData({
-    projectNotes,
+    projectNotes: { ...projectNotes, double_width: doubleWidth },
     notes,
     warpEnds,
     weftPicks,
@@ -448,17 +467,76 @@ export async function exportDraftPng({
   });
   const hasNotes = notesData.rows.length > 0 || notesData.yarns.length > 0 || notesData.notes.length > 0;
 
+  const notesColGap = 28;
+  const notesColW = (contentW - notesColGap) / 2;
+  const notesLabelW = 148;
+  const notesValMaxW = Math.max(96, notesColW - notesLabelW);
+
+  let wrappedNoteCols = [[], []];
+  let notesRowsHeight = 0;
+  if (notesData.rows.length) {
+    const half = Math.ceil(notesData.rows.length / 2);
+    const rawCols = [notesData.rows.slice(0, half), notesData.rows.slice(half)];
+    mctx.font = `600 12px ${fontStack}`;
+    const colHeights = [0, 0];
+    wrappedNoteCols = rawCols.map((colRows, colIdx) =>
+      colRows.map((row) => {
+        const valLines = wrapLines(mctx, String(row.value), notesValMaxW);
+        const lineCount = Math.max(1, valLines.length);
+        const rowH = lineCount * 16 + 4;
+        colHeights[colIdx] += rowH;
+        return { label: row.label, valLines, rowH };
+      })
+    );
+    notesRowsHeight = Math.max(colHeights[0], colHeights[1]) + 10;
+  }
+
+  let wrappedYarnLines = [];
+  let yarnsSectionH = 0;
+  if (notesData.yarns.length) {
+    mctx.font = `500 11px ${fontStack}`;
+    yarnsSectionH += 18;
+    wrappedYarnLines = notesData.yarns.map((row) => {
+      const targetColor = normalizeYarnColor(row.color);
+      const detail =
+        notesData.details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
+      const spec = yarnSpec({
+        wpi: detail.wpi,
+        fiber: detail.fiber,
+        construction: detail.construction,
+      });
+      const stashItem = detail.stash_id
+        ? (notesData.stash || []).find((entry) => entry.id === detail.stash_id)
+        : null;
+      const stashSource = stashItem || (detail.stash_id ? detail : null);
+      const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
+      const totalMeters = row.meters || 0;
+      const warpGrams = stashGramsNeeded(row.warpYards, stashSource);
+      const weftGrams = stashGramsNeeded(row.weftYards, stashSource);
+      const lengthPart = notesData.units === 'cm'
+        ? (totalMeters ? `≈ ${formatMeters(totalMeters)} m` : null)
+        : (totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : null);
+      const parts = [
+        detail.name || row.color,
+        lengthPart,
+        spec ? spec.label : null,
+        warpGrams ? `warp ≈ ${Math.round(warpGrams)} g` : null,
+        weftGrams ? `weft ≈ ${Math.round(weftGrams)} g` : null,
+      ].filter(Boolean);
+      const lines = wrapLines(mctx, parts.join('  ·  '), contentW - 18);
+      const itemH = Math.max(1, lines.length) * 16 + 4;
+      yarnsSectionH += itemH;
+      return { color: row.color, lines, itemH };
+    });
+    yarnsSectionH += 6;
+  }
+
   let notesH = 0;
   let wrappedNoteLines = [];
   if (hasNotes) {
-    notesH += 26; // section title
-    if (notesData.rows.length) {
-      const half = Math.ceil(notesData.rows.length / 2);
-      notesH += half * 18 + 10;
-    }
-    if (notesData.yarns.length) {
-      notesH += 20 + notesData.yarns.length * 20 + 8;
-    }
+    notesH += 26; // section title + divider
+    notesH += notesRowsHeight;
+    notesH += yarnsSectionH;
     if (notesData.notes) {
       mctx.font = `12px ${fontStack}`;
       wrappedNoteLines = wrapLines(mctx, notesData.notes, contentW);
@@ -493,24 +571,26 @@ export async function exportDraftPng({
   ctx.fillText(title || 'Untitled Draft', PAD, y);
   y += 34;
 
-  if (badges.length) {
-    let bx = PAD;
+  if (badgeRows.length) {
     ctx.font = `600 10px ${fontStack}`;
-    badges.forEach((badge) => {
-      const tw = ctx.measureText(badge).width;
-      const bw = tw + 18;
-      drawRoundedRect(ctx, bx, y, bw, 20, 10);
-      ctx.fillStyle = theme.badgeFill;
-      ctx.fill();
-      ctx.strokeStyle = theme.badgeBorder;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = theme.badgeText;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badge, bx + 9, y + 10);
-      bx += bw + 6;
+    badgeRows.forEach((row) => {
+      let bx = PAD;
+      row.forEach((badge) => {
+        drawRoundedRect(ctx, bx, y, badge.w, 20, 10);
+        ctx.fillStyle = theme.badgeFill;
+        ctx.fill();
+        ctx.strokeStyle = theme.badgeBorder;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = theme.badgeText;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText(badge.label, bx + 9, y + 10);
+        bx += badge.w + 6;
+      });
+      y += 24;
     });
-    y += 26;
+    y += 2;
   }
 
   ctx.fillStyle = theme.accentLine;
@@ -600,6 +680,10 @@ export async function exportDraftPng({
   ctx.font = `600 9px ${fontStack}`;
   ctx.fillStyle = theme.labelInk;
   ctx.textAlign = 'left';
+  if (doubleWidth) {
+    ctx.fillText('✓ Double Width', rightX, modeLabelY);
+    modeLabelY -= 14;
+  }
   if (countermarch) {
     ctx.fillText('✓ Countermarch Loom', rightX, modeLabelY);
     modeLabelY -= 14;
@@ -645,50 +729,95 @@ export async function exportDraftPng({
 
   // ── Bottom Row: Drawdown + Treadling + Weft + Brackets ────────────────────
   const bottomY = topRowBottom + 10;
-  const gridStartY = bottomY + 16;
+  const layerBarY = bottomY + 16;
+  const gridStartY = layerBarY + treadleLayerBarH;
 
-  // Labels
+  // Labels (ensure Drawdown label never spills onto Treadling on narrow drafts)
   ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
-  ctx.fillText('DRAWDOWN', leftX + drawdownW / 2, bottomY);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const drawdownLabelFull = doubleWidth ? 'DRAWDOWN · TOP (T)' : 'DRAWDOWN';
+  const drawdownLabel =
+    ctx.measureText(drawdownLabelFull).width <= drawdownW - 4
+      ? drawdownLabelFull
+      : doubleWidth
+        ? 'TOP (T)'
+        : 'DRAWDOWN';
+  ctx.fillText(drawdownLabel, leftX + drawdownW / 2, bottomY);
   ctx.fillText('TREADLING', rightX + tieUpW / 2, bottomY);
 
   const weftX = rightX + tieUpW + GAP;
   ctx.fillText('WEFT', weftX + CELL / 2, bottomY);
 
-  // Drawdown cells
-  const drawdown = computeDrawdown(draft, sinkingShaft, countermarch);
-  for (let pick = 0; pick < weftPicks; pick++) {
-    for (let col = 0; col < warpEnds; col++) {
-      const warpUp = drawdown[pick][col];
-      const end = warpEnds - 1 - col;
-      const cx = leftX + col * CELL;
-      const cy = gridStartY + pick * CELL;
-      const color = warpUp
-        ? (draft.warpColors[end] || theme.thread)
-        : (draft.weftColors[pick] || theme.accentLine);
-      drawYarnCell(ctx, cx, cy, CELL, CELL, color);
+  // T / B treadle layer bar directly above Treadling columns when Double Width is active
+  if (doubleWidth) {
+    for (let t = 0; t < treadles; t++) {
+      const layer = treadleLayers[t] === 'B' ? 'B' : 'T';
+      const lx = rightX + t * CELL;
+      ctx.fillStyle = layer === 'T' ? theme.primary : '#ffffff';
+      ctx.fillRect(lx, layerBarY, CELL, CELL);
+      ctx.strokeStyle = theme.cellGridLine;
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(lx, layerBarY, CELL, CELL);
+      ctx.fillStyle = layer === 'T' ? '#ffffff' : theme.muted;
+      ctx.font = `700 10px ${fontStack}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(layer, lx + CELL / 2, layerBarY + CELL / 2 + 0.5);
+    }
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rightX, layerBarY, tieUpW, CELL);
+  }
 
-      // Draw seam lines only where float changes
-      ctx.strokeStyle = theme.seam;
-      ctx.lineWidth = 0.75;
-      if (pick === 0 || drawdown[pick - 1][col] !== warpUp) {
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + CELL, cy); ctx.stroke();
-      }
-      if (pick === weftPicks - 1 || drawdown[pick + 1][col] !== warpUp) {
-        ctx.beginPath(); ctx.moveTo(cx, cy + CELL); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
-      }
-      if (col === 0 || drawdown[pick][col - 1] !== warpUp) {
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + CELL); ctx.stroke();
-      }
-      if (col === warpEnds - 1 || drawdown[pick][col + 1] !== warpUp) {
-        ctx.beginPath(); ctx.moveTo(cx + CELL, cy); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
+  // Drawdown cells (Top-Layer-Only when Double Width is active)
+  const drawdownOriginX = drawdownData.filtered ? leftX + drawdownW - filteredDrawdownW : leftX;
+  if (filteredCols > 0 && filteredRows > 0) {
+    for (let rowIdx = 0; rowIdx < filteredRows; rowIdx++) {
+      const pick = drawdownData.pickIndices[rowIdx];
+      for (let colIdx = 0; colIdx < filteredCols; colIdx++) {
+        const warpUp = drawdownData.rows[rowIdx][colIdx];
+        const end = drawdownData.endIndices[colIdx];
+        const cx = drawdownOriginX + colIdx * CELL;
+        const cy = gridStartY + rowIdx * CELL;
+        const color = warpUp
+          ? (draft.warpColors[end] || theme.thread)
+          : (draft.weftColors[pick] || theme.accentLine);
+        drawYarnCell(ctx, cx, cy, CELL, CELL, color);
+
+        // Draw seam lines only where float changes
+        ctx.strokeStyle = theme.seam;
+        ctx.lineWidth = 0.75;
+        if (rowIdx === 0 || drawdownData.rows[rowIdx - 1][colIdx] !== warpUp) {
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + CELL, cy); ctx.stroke();
+        }
+        if (rowIdx === filteredRows - 1 || drawdownData.rows[rowIdx + 1][colIdx] !== warpUp) {
+          ctx.beginPath(); ctx.moveTo(cx, cy + CELL); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
+        }
+        if (colIdx === 0 || drawdownData.rows[rowIdx][colIdx - 1] !== warpUp) {
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + CELL); ctx.stroke();
+        }
+        if (colIdx === filteredCols - 1 || drawdownData.rows[rowIdx][colIdx + 1] !== warpUp) {
+          ctx.beginPath(); ctx.moveTo(cx + CELL, cy); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
+        }
       }
     }
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(drawdownOriginX, gridStartY, filteredDrawdownW, filteredDrawdownH);
+  } else {
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(leftX, gridStartY, drawdownW, emptyFilteredHintH);
+    ctx.setLineDash([]);
+    ctx.fillStyle = theme.muted;
+    ctx.font = `500 10px ${fontStack}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText('No Top (T) layer picks/ends', leftX + drawdownW / 2, gridStartY + emptyFilteredHintH / 2);
   }
-  ctx.strokeStyle = theme.border;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(leftX, gridStartY, drawdownW, drawdownH);
 
   // Treadling cells
   for (let pick = 0; pick < weftPicks; pick++) {
@@ -706,7 +835,7 @@ export async function exportDraftPng({
   }
   ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
-  ctx.strokeRect(rightX, gridStartY, tieUpW, drawdownH);
+  ctx.strokeRect(rightX, gridStartY, tieUpW, treadlingH);
 
   // Weft vertical color bar
   for (let pick = 0; pick < weftPicks; pick++) {
@@ -714,7 +843,7 @@ export async function exportDraftPng({
   }
   ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
-  ctx.strokeRect(weftX, gridStartY, CELL, drawdownH);
+  ctx.strokeRect(weftX, gridStartY, CELL, treadlingH);
 
   // Vertical repeat brackets next to weft
   let vBracketX = weftX + CELL + GAP;
@@ -775,70 +904,42 @@ export async function exportDraftPng({
     cursorY += 24;
 
     if (notesData.rows.length) {
-      const half = Math.ceil(notesData.rows.length / 2);
-      const colW = (contentW - 24) / 2;
-      const cols = [notesData.rows.slice(0, half), notesData.rows.slice(half)];
-
-      cols.forEach((colRows, colIdx) => {
-        const cx = PAD + colIdx * (colW + 24);
-        colRows.forEach((row, rIdx) => {
-          const ry = cursorY + rIdx * 18;
+      wrappedNoteCols.forEach((colRows, colIdx) => {
+        const cx = PAD + colIdx * (notesColW + notesColGap);
+        let ry = cursorY;
+        colRows.forEach((row) => {
           ctx.font = `400 12px ${fontStack}`;
           ctx.fillStyle = theme.muted;
           ctx.fillText(row.label, cx, ry);
           ctx.fillStyle = theme.ink;
           ctx.font = `600 12px ${fontStack}`;
-          ctx.fillText(String(row.value), cx + 148, ry);
+          row.valLines.forEach((line, lineIdx) => {
+            ctx.fillText(line, cx + notesLabelW, ry + lineIdx * 16);
+          });
+          ry += row.rowH;
         });
       });
-      cursorY += half * 18 + 10;
+      cursorY += notesRowsHeight;
     }
 
-    if (notesData.yarns.length) {
+    if (wrappedYarnLines.length) {
       ctx.fillStyle = theme.muted;
       ctx.font = `700 10px ${fontStack}`;
       ctx.fillText('YARNS USED', PAD, cursorY);
       cursorY += 18;
 
-      notesData.yarns.forEach((row) => {
-        const targetColor = normalizeYarnColor(row.color);
-        const detail =
-          notesData.details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
-        const spec = yarnSpec({
-          wpi: detail.wpi,
-          fiber: detail.fiber,
-          construction: detail.construction,
-        });
-        const stashItem = detail.stash_id
-          ? (notesData.stash || []).find((entry) => entry.id === detail.stash_id)
-          : null;
-        const stashSource = stashItem || (detail.stash_id ? detail : null);
-        const totalYards = (row.warpYards || 0) + (row.weftYards || 0);
-        const totalMeters = row.meters || 0;
-        const warpGrams = stashGramsNeeded(row.warpYards, stashSource);
-        const weftGrams = stashGramsNeeded(row.weftYards, stashSource);
-
-        drawYarnCell(ctx, PAD, cursorY + 2, 10, 10, row.color);
+      wrappedYarnLines.forEach((item) => {
+        drawYarnCell(ctx, PAD, cursorY + 2, 10, 10, item.color);
         ctx.strokeStyle = theme.border;
         ctx.lineWidth = 0.75;
         ctx.strokeRect(PAD, cursorY + 2, 10, 10);
 
-        const lengthPart = notesData.units === 'cm'
-          ? (totalMeters ? `≈ ${formatMeters(totalMeters)} m` : null)
-          : (totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : null);
-
-        const parts = [
-          detail.name || row.color,
-          lengthPart,
-          spec ? spec.label : null,
-          warpGrams ? `warp ≈ ${Math.round(warpGrams)} g` : null,
-          weftGrams ? `weft ≈ ${Math.round(weftGrams)} g` : null,
-        ].filter(Boolean);
-
         ctx.fillStyle = theme.ink;
         ctx.font = `500 11px ${fontStack}`;
-        ctx.fillText(parts.join('  ·  '), PAD + 16, cursorY);
-        cursorY += 20;
+        item.lines.forEach((line, lineIdx) => {
+          ctx.fillText(line, PAD + 16, cursorY + lineIdx * 16);
+        });
+        cursorY += item.itemH;
       });
       cursorY += 6;
     }

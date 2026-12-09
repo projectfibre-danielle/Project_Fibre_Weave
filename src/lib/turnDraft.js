@@ -268,6 +268,7 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
     tieUp: clampedTieUp,
     tieUpStates: clampedTieUpStates,
     treadling: clampedTreadling,
+    treadleLayers: Array(finalTreadles).fill('T'),
     warpColors: newWarpColors,
     weftColors: newWeftColors,
     threadingBrackets: rotateBrackets(draft.treadlingBrackets, newWarpEnds),
