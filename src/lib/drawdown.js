@@ -28,13 +28,12 @@ export function getDoubleWidthEdges(foldSide = 'left') {
   };
 }
 
-export function describeShuttleStep({ from, to, foldSide = 'left', inverted = false }) {
+export function describeShuttleStep({ from, to, foldSide = 'left' }) {
   const normalized = normalizeFoldSide(foldSide);
   const goingToFold = from === 'selvedge' && to === 'fold';
   // Left Fold / Right Selvedge: Selvedge -> Fold travels Right -> Left; Fold -> Selvedge travels Left -> Right.
   // Right Fold / Left Selvedge: Selvedge -> Fold travels Left -> Right; Fold -> Selvedge travels Right -> Left.
-  // When a layer is unfolded across the fold (inverted = true), its Fold and Selvedge edges swap horizontally.
-  let direction =
+  const direction =
     normalized === 'left'
       ? goingToFold
         ? 'rtl'
@@ -42,9 +41,6 @@ export function describeShuttleStep({ from, to, foldSide = 'left', inverted = fa
       : goingToFold
         ? 'ltr'
         : 'rtl';
-  if (inverted) {
-    direction = direction === 'ltr' ? 'rtl' : 'ltr';
-  }
   const arrow = direction === 'ltr' ? '→' : '←';
   const route = goingToFold ? 'Selvedge → Fold' : 'Fold → Selvedge';
   const shortRoute = goingToFold ? 'S→F' : 'F→S';
@@ -357,14 +353,10 @@ export function computeDrawdownData({
         const shaft = resolveThreadingShaft(threading[end]);
         return shaft >= 0 && resolved.topShafts.has(shaft);
       });
-      // Orient the bottom-left layer unfolded across the fold by reversing its warp ends
-      // relative to baseEndOrder so patterns like 2/2 twill houndstooth connect across the fold.
-      const bottomEndIndices = baseEndOrder
-        .filter((end) => {
-          const shaft = resolveThreadingShaft(threading[end]);
-          return shaft >= 0 && !resolved.topShafts.has(shaft);
-        })
-        .reverse();
+      const bottomEndIndices = baseEndOrder.filter((end) => {
+        const shaft = resolveThreadingShaft(threading[end]);
+        return shaft >= 0 && !resolved.topShafts.has(shaft);
+      });
 
       const topPickIndices = [];
       const bottomPickIndices = [];
@@ -386,7 +378,6 @@ export function computeDrawdownData({
             from,
             to,
             foldSide: normalizedFoldSide,
-            inverted: layer === 'B',
           }),
         };
       };
