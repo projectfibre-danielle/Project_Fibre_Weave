@@ -14,6 +14,8 @@ export default function PickPanel({
   lastPick,
   color,
   yarnName = '',
+  shuttleStep = null,
+  edges = null,
 }) {
   return (
     <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
@@ -26,6 +28,16 @@ export default function PickPanel({
             Pick {pickNumber}
             <span className="ml-2 font-body text-lg font-semibold text-muted-foreground">of {totalPicks}</span>
           </p>
+          {shuttleStep && edges && (
+            <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-body font-semibold text-primary">
+              <span>{shuttleStep.layer === 'T' ? 'Top (T)' : shuttleStep.layer === 'B' ? 'Bottom (B)' : 'Top + Bottom'}</span>
+              <span aria-hidden="true">·</span>
+              <span>{shuttleStep.arrow} {shuttleStep.route}</span>
+              <span className="text-[10px] font-normal text-muted-foreground">
+                (Fold: {edges.foldSide === 'left' ? 'Left' : 'Right'})
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
           <span

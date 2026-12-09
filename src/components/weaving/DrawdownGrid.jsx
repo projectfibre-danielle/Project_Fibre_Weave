@@ -56,6 +56,50 @@ function LayerCells({
   );
 }
 
+function ShuttlePathSpacer({
+  shuttlePaths = [],
+  width,
+  height,
+  cornerClass,
+  layerLabel,
+}) {
+  if (width <= 0 || height <= 0) return null;
+  const showFull = width >= 68;
+  const showPickAndArrow = width >= 38 && width < 68;
+  const showArrowOnly = width >= 18 && width < 38;
+
+  return (
+    <div
+      className={`flex flex-col overflow-hidden border border-dashed border-border/50 bg-muted/15 select-none ${cornerClass}`}
+      style={{ width, height }}
+      aria-label={`${layerLabel} shuttle travel`}
+    >
+      {shuttlePaths.map((step) => {
+        const tip = `Pick ${step.pick + 1} (${step.layer}): ${step.route} (${step.arrow})`;
+        return (
+          <div
+            key={`${step.layer}-${step.pick}`}
+            title={tip}
+            data-shuttle-pick={step.pick + 1}
+            data-shuttle-route={step.route}
+            data-shuttle-dir={step.direction}
+            className="flex items-center justify-center px-1 font-mono text-[9px] font-semibold leading-none text-muted-foreground whitespace-nowrap border-b border-border/20 last:border-b-0"
+            style={{ width, height: CELL }}
+          >
+            {showFull
+              ? `P${step.pick + 1} ${step.arrow} ${step.shortRoute}`
+              : showPickAndArrow
+                ? `${step.pick + 1}${step.arrow}`
+                : showArrowOnly
+                  ? step.arrow
+                  : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function DrawdownGrid({
   threading,
   tieUp,
@@ -70,10 +114,19 @@ export default function DrawdownGrid({
   countermarch = false,
   doubleWidth = false,
   treadleLayers = [],
+  foldSide = 'left',
   tieUpStates = [],
   mirror = false,
 }) {
-  const { rows: fullRows, endIndices: fullEnds, pickIndices: fullPicks, filtered, top, bottom } = useMemo(
+  const {
+    rows: fullRows,
+    endIndices: fullEnds,
+    pickIndices: fullPicks,
+    filtered,
+    edges,
+    top,
+    bottom,
+  } = useMemo(
     () =>
       computeDrawdownData({
         threading,
@@ -88,6 +141,7 @@ export default function DrawdownGrid({
         countermarch,
         doubleWidth,
         treadleLayers,
+        foldSide,
         mirror,
       }),
     [
@@ -103,6 +157,7 @@ export default function DrawdownGrid({
       countermarch,
       doubleWidth,
       treadleLayers,
+      foldSide,
       mirror,
     ]
   );
@@ -114,15 +169,21 @@ export default function DrawdownGrid({
   const bottomRows = bottom.pickIndices.length;
   const hasTopBlock = topCols > 0 && topRows > 0;
   const hasBottomBlock = bottomCols > 0 && bottomRows > 0;
+  const displayWidth = filtered ? Math.max(slotWidth, (bottomCols + topCols) * CELL) : slotWidth;
+  const compactEdges = displayWidth < 130;
+  const leftEdgeText = compactEdges && edges.leftLabel === 'Selvedge' ? 'Selv' : edges.leftLabel;
+  const rightEdgeText = compactEdges && edges.rightLabel === 'Selvedge' ? 'Selv' : edges.rightLabel;
 
   return (
     <div
       className={`flex flex-col ${filtered ? 'items-end' : 'items-start'}`}
       style={{ minWidth: slotWidth }}
+      data-fold-side={doubleWidth ? edges.foldSide : undefined}
+      data-selvedge-side={doubleWidth ? edges.selvedgeSide : undefined}
     >
       <span
         className="flex flex-wrap items-center justify-center gap-1 text-center text-xs font-body font-semibold text-primary mb-1 uppercase tracking-wider leading-tight"
-        style={{ width: slotWidth, maxWidth: slotWidth }}
+        style={{ width: displayWidth, maxWidth: displayWidth }}
       >
         <span>{doubleWidth ? 'Drawdown · Double Width' : 'Drawdown'}</span>
         {filtered && (
@@ -131,6 +192,36 @@ export default function DrawdownGrid({
           </span>
         )}
       </span>
+
+      {doubleWidth && (
+        <div
+          data-testid="double-width-edges"
+          className="mb-1 flex items-center justify-between gap-1 text-[9px] font-body font-semibold uppercase tracking-wider select-none"
+          style={{ width: displayWidth, maxWidth: displayWidth }}
+        >
+          <span
+            data-edge="left"
+            className={`rounded px-1.5 py-0.5 leading-none border ${
+              edges.foldSide === 'left'
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-muted/50 text-muted-foreground'
+            }`}
+          >
+            {leftEdgeText}
+          </span>
+          <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+          <span
+            data-edge="right"
+            className={`rounded px-1.5 py-0.5 leading-none border ${
+              edges.foldSide === 'right'
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-muted/50 text-muted-foreground'
+            }`}
+          >
+            {rightEdgeText}
+          </span>
+        </div>
+      )}
 
       {!filtered ? (
         <LayerCells
@@ -154,16 +245,17 @@ export default function DrawdownGrid({
           data-testid="split-drawdown"
           style={{ minWidth: (bottomCols + topCols) * CELL }}
         >
-          {/* Top half: empty Top-Left spacer + Top Layer (T) in Top-Right */}
+          {/* Top half: Top-Left shuttle spacer + Top Layer (T) in Top-Right */}
           {topRows > 0 && (
             <div className="flex items-stretch">
               {bottomCols > 0 && (
-                <div
-                  className="flex items-center justify-center overflow-hidden rounded-tl-md border border-dashed border-border/50 bg-muted/15 px-1 text-center font-body text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/80 select-none"
-                  style={{ width: bottomCols * CELL, height: topRows * CELL }}
-                >
-                  {bottomCols * CELL >= 64 && topRows * CELL >= 24 ? 'Top (T) →' : null}
-                </div>
+                <ShuttlePathSpacer
+                  shuttlePaths={top.shuttlePaths}
+                  width={bottomCols * CELL}
+                  height={topRows * CELL}
+                  cornerClass="rounded-tl-md"
+                  layerLabel="Top (T)"
+                />
               )}
               {hasTopBlock ? (
                 <div data-layer-quadrant="top-right">
@@ -187,7 +279,7 @@ export default function DrawdownGrid({
             </div>
           )}
 
-          {/* Bottom half: Bottom Layer (B) in Bottom-Left + empty Bottom-Right spacer */}
+          {/* Bottom half: Bottom Layer (B) in Bottom-Left + Bottom-Right shuttle spacer */}
           {bottomRows > 0 && (
             <div className="flex items-stretch">
               {hasBottomBlock ? (
@@ -210,12 +302,13 @@ export default function DrawdownGrid({
                 </div>
               )}
               {topCols > 0 && (
-                <div
-                  className="flex items-center justify-center overflow-hidden rounded-br-md border border-dashed border-border/50 bg-muted/15 px-1 text-center font-body text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/80 select-none"
-                  style={{ width: topCols * CELL, height: bottomRows * CELL }}
-                >
-                  {topCols * CELL >= 64 && bottomRows * CELL >= 24 ? '← Bottom (B)' : null}
-                </div>
+                <ShuttlePathSpacer
+                  shuttlePaths={bottom.shuttlePaths}
+                  width={topCols * CELL}
+                  height={bottomRows * CELL}
+                  cornerClass="rounded-br-md"
+                  layerLabel="Bottom (B)"
+                />
               )}
             </div>
           )}

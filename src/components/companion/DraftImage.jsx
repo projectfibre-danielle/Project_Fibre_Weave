@@ -53,6 +53,7 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
   const weftPicks = draft.weft_picks || 0;
   const warpBrackets = threadingBrackets || draft.threading_brackets || [];
   const doubleWidth = Boolean(draft.double_width);
+  const foldSide = draft.fold_side === 'right' ? 'right' : 'left';
   const treadleLayers = normalizeTreadleLayers(draft.treadle_layers, treadles);
 
   if (mode === 'warp') {
@@ -135,6 +136,7 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
           sinkingShaft={!!draft.sinking_shaft}
           countermarch={!!draft.countermarch}
           doubleWidth={doubleWidth}
+          foldSide={foldSide}
           treadleLayers={treadleLayers}
           mirror
         />

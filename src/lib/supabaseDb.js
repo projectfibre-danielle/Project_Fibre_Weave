@@ -40,6 +40,7 @@ function extractMissingColumn(error) {
 
 const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
 const TREADLE_LAYERS_STORAGE_PREFIX = 'pfw:treadle-layers:';
+const FOLD_SIDE_STORAGE_PREFIX = 'pfw:fold-side:';
 
 function readCachedDoubleWidth(draftId) {
   if (!draftId || typeof window === 'undefined') return null;
@@ -86,7 +87,28 @@ function writeCachedTreadleLayers(draftId, layers) {
   }
 }
 
-function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers) {
+function readCachedFoldSide(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${FOLD_SIDE_STORAGE_PREFIX}${draftId}`);
+    if (raw === 'right') return 'right';
+    if (raw === 'left') return 'left';
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function writeCachedFoldSide(draftId, foldSide) {
+  if (!draftId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${FOLD_SIDE_STORAGE_PREFIX}${draftId}`, foldSide === 'right' ? 'right' : 'left');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers, explicitFoldSide) {
   if (!row || typeof row !== 'object') return row;
   let next = row;
 
@@ -113,6 +135,16 @@ function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers) {
     if (cachedLayers !== null) next = { ...next, treadle_layers: cachedLayers };
   }
 
+  if (next.fold_side === 'left' || next.fold_side === 'right') {
+    writeCachedFoldSide(next.id, next.fold_side);
+  } else if (explicitFoldSide === 'left' || explicitFoldSide === 'right') {
+    writeCachedFoldSide(next.id, explicitFoldSide);
+    next = { ...next, fold_side: explicitFoldSide };
+  } else {
+    const cachedFoldSide = readCachedFoldSide(next.id);
+    if (cachedFoldSide !== null) next = { ...next, fold_side: cachedFoldSide };
+  }
+
   return next;
 }
 
@@ -126,6 +158,9 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('double_width' in next) {
     next.double_width = Boolean(next.double_width);
+  }
+  if ('fold_side' in next) {
+    next.fold_side = next.fold_side === 'right' ? 'right' : 'left';
   }
   if ('treadle_layers' in next) {
     next.treadle_layers = Array.isArray(next.treadle_layers)
@@ -260,6 +295,7 @@ export const weavingDraftsApi = {
     const clean = sanitizeDraftPayload(payload);
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
+    const hasFoldSide = 'fold_side' in clean;
     try {
       const created = await mutateWithColumnFallback(
         { ...clean, user_id: userId },
@@ -268,7 +304,8 @@ export const weavingDraftsApi = {
       return hydrateDraftExtras(
         created,
         hasDoubleWidth ? clean.double_width : undefined,
-        hasTreadleLayers ? clean.treadle_layers : undefined
+        hasTreadleLayers ? clean.treadle_layers : undefined,
+        hasFoldSide ? clean.fold_side : undefined
       );
     } catch (error) {
       const msg = String(error?.message || '');
@@ -297,6 +334,7 @@ export const weavingDraftsApi = {
     const clean = sanitizeDraftPayload(payload);
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
+    const hasFoldSide = 'fold_side' in clean;
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
       (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
@@ -304,7 +342,8 @@ export const weavingDraftsApi = {
     return hydrateDraftExtras(
       updated,
       hasDoubleWidth ? clean.double_width : undefined,
-      hasTreadleLayers ? clean.treadle_layers : undefined
+      hasTreadleLayers ? clean.treadle_layers : undefined,
+      hasFoldSide ? clean.fold_side : undefined
     );
   },
 

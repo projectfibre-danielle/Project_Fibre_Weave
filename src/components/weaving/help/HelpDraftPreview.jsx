@@ -37,8 +37,13 @@ const DW_TIE_UP = [
   [true, true, false, true],
 ];
 const DW_TREADLE_LAYERS = ['T', 'T', 'B', 'B'];
+// T, B, B, T sequence: Pick 1 (T), Pick 2 (B), Pick 3 (B), Pick 4 (T)
+const DW_TREADLING_ORDER = [0, 2, 3, 1];
+const DW_TREADLING = Array.from({ length: PICKS }, (_, p) =>
+  Array.from({ length: TREADLES }, (_, t) => t === DW_TREADLING_ORDER[p % DW_TREADLING_ORDER.length])
+);
 const DW_WARP_COLORS = Array.from({ length: ENDS }, (_, e) => (e % 4 < 2 ? DW_TOP_WARP : DW_BOT_WARP));
-const DW_WEFT_COLORS = Array.from({ length: PICKS }, (_, p) => (p % 4 < 2 ? '#e8b4c8' : '#d6cad8'));
+const DW_WEFT_COLORS = Array.from({ length: PICKS }, (_, p) => (DW_TREADLE_LAYERS[DW_TREADLING_ORDER[p % 4]] === 'T' ? '#e8b4c8' : '#d6cad8'));
 
 // Display order matches DraftLayout: shaft 1 on bottom row, threading mirrored right-to-left.
 const THREADING_VIEW = Array.from({ length: SHAFTS }, (_, r) =>
@@ -64,13 +69,14 @@ const DRAWDOWN_MIRRORED = Array.from({ length: PICKS }, (_, pick) => {
 const DW_DRAWDOWN = computeDrawdownData({
   threading: THREADING,
   tieUp: DW_TIE_UP,
-  treadling: TREADLING,
+  treadling: DW_TREADLING,
   warpEnds: ENDS,
   weftPicks: PICKS,
   shafts: SHAFTS,
   treadles: TREADLES,
   doubleWidth: true,
   treadleLayers: DW_TREADLE_LAYERS,
+  foldSide: 'left',
   mirror: true,
 });
 
@@ -200,7 +206,7 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
           {isBars && 'Paint Warp & Weft bars'}
           {isYarn && 'Two-color yarn swatches'}
           {isCopy && 'Select · Copy · Repeat'}
-          {isDoubleWidth && 'T / B above tie-up · Top ↗ / Bottom ↙'}
+          {isDoubleWidth && 'Fold: Left | T ↗ · B ↙ · T,B,B,T'}
           {!isBars && !isYarn && !isCopy && !isDoubleWidth && '4 shafts · 4 treadles · Right-to-left threading'}
         </span>
       </div>
@@ -215,6 +221,17 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
           <div className="flex flex-wrap items-center gap-1">
             <MiniLoomToggle label="Multi-peddle" paper={paper} />
             <MiniLoomToggle label="Double Width" checked={isDoubleWidth} paper={paper} />
+            {isDoubleWidth && (
+              <div
+                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium leading-none ${
+                  paper ? 'border-[#e8d5e0] bg-white text-[#8a7080]' : 'border-primary/30 bg-card text-muted-foreground'
+                }`}
+              >
+                <span>Fold:</span>
+                <span className="rounded-full bg-primary px-1 py-0.5 text-primary-foreground">Left</span>
+                <span className="px-1">Right</span>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -295,17 +312,41 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
           <div className="flex flex-col items-start" style={{ minWidth: leftGridW }}>
             {isDoubleWidth ? (
               <div className="flex flex-col items-end">
+                <div
+                  className="mb-0.5 flex items-center justify-between gap-1 text-[7px] font-body font-semibold uppercase tracking-wider"
+                  style={{ width: leftGridW }}
+                >
+                  <span className="rounded border border-primary/40 bg-primary/15 px-1 py-0.5 leading-none text-primary">
+                    Fold
+                  </span>
+                  <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                  <span
+                    className={`rounded border px-1 py-0.5 leading-none ${
+                      paper ? 'border-[#e8d5e0] bg-white text-[#8a7080]' : 'border-border bg-muted/50 text-muted-foreground'
+                    }`}
+                  >
+                    Selvedge
+                  </span>
+                </div>
                 <div className="flex items-stretch">
                   <div
-                    className={`flex items-center justify-center rounded-tl-md border border-dashed ${borderClass} ${
+                    className={`flex flex-col overflow-hidden rounded-tl-md border border-dashed ${borderClass} ${
                       paper ? 'bg-[#fdfafc] text-[#8a7080]' : 'bg-muted/30 text-muted-foreground'
-                    } px-1 text-center font-body text-[7px] font-semibold uppercase tracking-normal whitespace-nowrap`}
+                    }`}
                     style={{
                       width: DW_DRAWDOWN.bottom.endIndices.length * CELL,
                       height: DW_DRAWDOWN.top.pickIndices.length * CELL,
                     }}
                   >
-                    Top (T) →
+                    {DW_DRAWDOWN.top.shuttlePaths.map((step) => (
+                      <div
+                        key={`mini-t-${step.pick}`}
+                        className="flex items-center justify-center font-mono text-[6px] font-semibold leading-none whitespace-nowrap"
+                        style={{ height: CELL }}
+                      >
+                        P{step.pick + 1} {step.arrow} {step.shortRoute}
+                      </div>
+                    ))}
                   </div>
                   <MiniDrawdown
                     data={DW_DRAWDOWN.top.rows}
@@ -324,15 +365,23 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
                     borderClass={borderClass}
                   />
                   <div
-                    className={`flex items-center justify-center rounded-br-md border border-dashed ${borderClass} ${
+                    className={`flex flex-col overflow-hidden rounded-br-md border border-dashed ${borderClass} ${
                       paper ? 'bg-[#fdfafc] text-[#8a7080]' : 'bg-muted/30 text-muted-foreground'
-                    } px-1 text-center font-body text-[7px] font-semibold uppercase tracking-normal whitespace-nowrap`}
+                    }`}
                     style={{
                       width: DW_DRAWDOWN.top.endIndices.length * CELL,
                       height: DW_DRAWDOWN.bottom.pickIndices.length * CELL,
                     }}
                   >
-                    ← Bottom (B)
+                    {DW_DRAWDOWN.bottom.shuttlePaths.map((step) => (
+                      <div
+                        key={`mini-b-${step.pick}`}
+                        className="flex items-center justify-center font-mono text-[6px] font-semibold leading-none whitespace-nowrap"
+                        style={{ height: CELL }}
+                      >
+                        P{step.pick + 1} {step.arrow} {step.shortRoute}
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -355,7 +404,7 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
 
           <Region active={isCopy} faded={faded(isCopy)} paper={paper} width={rightGridW}>
             <MiniGrid
-              data={TREADLING}
+              data={isDoubleWidth ? DW_TREADLING : TREADLING}
               onColor="hsl(var(--treadling-fill))"
               cell={CELL}
               borderClass={borderClass}

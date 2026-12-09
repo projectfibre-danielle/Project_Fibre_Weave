@@ -11,7 +11,7 @@ const SECTIONS = [
     label: 'Drafting',
     figure: 'overview',
     secondaryFigure: 'doubleWidth',
-    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the main toolbar to reveal T / B layer buttons above the tie-up and split the drawdown into Top layer (T, top-right) and Bottom layer (B, bottom-left).',
+    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the main toolbar to reveal Fold: Left | Right and T / B layer buttons above the tie-up, split the drawdown into Top (T, top-right) and Bottom (B, bottom-left), and trace Selvedge → Fold shuttle paths.',
     groups: [
       {
         title: 'Reading the four draft grids',
@@ -23,13 +23,14 @@ const SECTIONS = [
         ],
       },
       {
-        title: 'Double Width toggle, T / B treadles & split drawdown',
+        title: 'Double Width, Fold: Left | Right, T / B treadles & shuttle path',
         tips: [
-          'Click Double Width in the main toolbar (beside Tabletop/multiple treadle peddles at once) to activate the Double Width Reed Sley Plan and reveal a T / B layer toggle directly above each tie-up column (below Sinking Shaft Loom and Countermarch Loom).',
-          'Tap any T / B button above the tie-up to assign that treadle to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown splits to show the Top layer (T) in the top-right and the Bottom layer (B) in the bottom-left while keeping your full draft intact underneath.',
-          'Picks map strictly to their assigned layer: picks pressing T treadles render only in the Top (T) quadrant, picks pressing B treadles render only in the Bottom (B) quadrant, and mixed multi-treadle picks pressing both T and B treadles route each treadle’s contribution to its own layer.',
-          'Bottom (B) layer across every loom mode: Rising Shaft evaluates only bottom-layer warp ends (lifted bottom shafts = warp-up, inactive/resting = weft-up, top clearing lifts excluded); Sinking Shaft renders actively sunk bottom shafts as weft-up and resting shafts as warp-up; and Countermarch evaluates rising (O) and sinking (X) actions on bottom shafts independently of top clearing lifts.',
-          'Click Double Width again to turn it off, hide the T / B toggles above the tie-up, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, or T / B assignments.',
+          'Click Double Width in the main toolbar to reveal the segmented Fold: Left | Right control beside it and T / B layer toggles above the Tie-up (below Sinking Shaft Loom and Countermarch Loom). Choosing Fold: Left automatically sets the Right edge as Selvedge; choosing Fold: Right sets the Left edge as Selvedge.',
+          'Tap any T / B button above the tie-up to assign that treadle to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown places the Top (T) layer in the top-right and the Bottom (B) layer in the bottom-left with clear Fold and Selvedge edge labels.',
+          'Picks map strictly to their assigned layer and trace sequential shuttle travel relative to Fold: Left | Right: in a T, B, B, T sequence, Pick 1 reads Top Selvedge → Fold, Pick 2 reads Bottom Fold → Selvedge, Pick 3 reads Bottom Selvedge → Fold, and Pick 4 reads Top Fold → Selvedge.',
+          'In a B, T, T, B sequence, Pick 1 reads Bottom Selvedge → Fold, Pick 2 reads Top Fold → Selvedge, Pick 3 reads Top Selvedge → Fold, and Pick 4 reads Bottom Fold → Selvedge.',
+          'Bottom (B) layer across every loom mode: Rising Shaft evaluates only bottom-layer ends (lifted bottom shafts = warp-up, inactive/resting = weft-up, top clearing lifts excluded); Sinking Shaft renders actively sunk bottom shafts as weft-up and non-sunk/resting shafts as warp-up; and Countermarch evaluates lifted (O) and sunk (X) bottom shafts independently.',
+          'Click Double Width again to turn it off, hide the Fold and T / B controls, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, Fold side, or T / B assignments.',
         ],
       },
       {
@@ -113,7 +114,7 @@ const SECTIONS = [
           'Toggle Double Width anytime from the main toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
           'Enter your single-layer cloth EPI and full unfolded width: Enter the actual finished single-layer EPI (or EPC) of your cloth and the full unfolded width (for example, 60" wide at 8 EPI), rather than manually doubling the EPI in Project Notes.',
           'Why the app keeps single-layer EPI: Keeping your single-layer EPI ensures total warp ends, winding counts, and yarn yardage/meterage remain accurate for the full unfolded cloth.',
-          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan so both layers share each dent, reveals T / B treadle layer toggles above the Tie-up (below Sinking Shaft Loom and Countermarch Loom), and splits the Drawdown into Top layer (T) in the top-right and Bottom layer (B) in the bottom-left. Toggle it off anytime to revert to the full single-grid drawdown and single-layer sleying.',
+          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan, reveals Fold: Left | Right in the toolbar plus T / B toggles above the Tie-up, labels the active Fold and opposite Selvedge edges, splits the Drawdown into Top (T) top-right and Bottom (B) bottom-left, and shows directional shuttle travel (Selvedge → Fold / Fold → Selvedge) for sequences like T, B, B, T or B, T, T, B.',
         ],
       },
       {
@@ -218,7 +219,7 @@ const SECTIONS = [
         tips: [
           'Choose File → Save as .wif to download a standard Weaving Interchange Format file for sharing or opening in other weaving apps.',
           'Import .wif files from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library.',
-          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including the Top-Right / Bottom-Left split drawdown when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes.',
+          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including Top-Right / Bottom-Left split drawdown, Fold / Selvedge edge labels, and per-pick shuttle arrows when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes.',
         ],
       },
     ],

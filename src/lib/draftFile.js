@@ -33,7 +33,7 @@ function normalizeColors(arr, count, fallback) {
 }
 
 // Build the editable file object for the given draft.
-export function draftToFile(draft, title, notes) {
+export function draftToFile(draft, title, notes, { doubleWidth = false, foldSide = 'left' } = {}) {
   return {
     format: 'crossweave-draft',
     version: 1,
@@ -43,6 +43,8 @@ export function draftToFile(draft, title, notes) {
     treadles: draft.treadles,
     warp_ends: draft.warpEnds,
     weft_picks: draft.weftPicks,
+    double_width: Boolean(doubleWidth),
+    fold_side: foldSide === 'right' ? 'right' : 'left',
     threading: draft.threading,
     tie_up: draft.tieUp,
     treadling: draft.treadling,
@@ -68,6 +70,8 @@ export function fileToDraft(data) {
   return {
     title: data?.title || 'Untitled Draft',
     notes: data?.notes || '',
+    doubleWidth: Boolean(data?.double_width),
+    foldSide: data?.fold_side === 'right' ? 'right' : 'left',
     state: {
       shafts,
       treadles,

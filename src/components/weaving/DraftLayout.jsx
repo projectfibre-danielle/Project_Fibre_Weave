@@ -12,7 +12,7 @@ export default function DraftLayout({
   draft, threadingDisplay, tieUpDisplay, countermarchDisplay = [], cp, eraserMode, zoom, barMode,
   sinkingShaft = false, onToggleSinkingShaft,
   countermarch = false, onToggleCountermarch,
-  doubleWidth = false, treadleLayers = [], onToggleTreadleLayer,
+  doubleWidth = false, foldSide = 'left', treadleLayers = [], onToggleTreadleLayer,
   onThreadingToggle, onTieUpToggle, onTreadlingToggle, onThreadingPaste,
   onTieUpPaste, onTreadlingPaste, onWarpColorChange, onWeftColorChange, onPaintRange,
   threadingBrackets = [], treadlingBrackets = [], treadlingRepeatParts = null, onRemoveBracket,
@@ -129,6 +129,7 @@ export default function DraftLayout({
           countermarch={countermarch}
           tieUpStates={draft.tieUpStates}
           doubleWidth={doubleWidth}
+          foldSide={foldSide}
           treadleLayers={treadleLayers}
         />
         <DraftGrid

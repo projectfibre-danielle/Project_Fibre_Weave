@@ -14,6 +14,7 @@ import PickSequence from '@/components/companion/PickSequence';
 import TieUpPlan from '@/components/companion/TieUpPlan';
 import useCompanionSession from '@/hooks/useCompanionSession';
 import { detectRepeat, pickSequence, yarnNameFor } from '@/lib/companionPlans';
+import { computePickShuttleSequence } from '@/lib/drawdown';
 import DraftImage from '@/components/companion/DraftImage';
 import WeftColorRuns from '@/components/companion/WeftColorRuns';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
@@ -57,6 +58,16 @@ export default function WeavingCompanion() {
   const lastPick = total > 0 && current >= total - 1;
   const repeat = detectRepeat(picks.map((pressed) => pressed.join('+')));
   const woven = total ? Math.round((current / total) * 100) : 0;
+  const shuttlePlan = draft.double_width
+    ? computePickShuttleSequence({
+        treadling: draft.treadling,
+        treadleLayers: draft.treadle_layers,
+        weftPicks: draft.weft_picks || total,
+        treadles: draft.treadles || 6,
+        foldSide: draft.fold_side === 'right' ? 'right' : 'left',
+      })
+    : null;
+  const currentShuttle = shuttlePlan?.byPick?.[current] || null;
   const lengthInfo = lengthNeeded({
     plannedLength: draft.planned_length,
     fringe: draft.fringe,
@@ -191,6 +202,8 @@ export default function WeavingCompanion() {
           lastPick={lastPick}
           color={weftColor}
           yarnName={yarnNameFor(draft.yarn_details || [], weftColor)}
+          shuttleStep={currentShuttle}
+          edges={shuttlePlan?.edges || null}
         />
 
         <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -249,6 +262,7 @@ export default function WeavingCompanion() {
           picks={picks}
           current={current}
           brackets={draft.treadling_brackets || []}
+          shuttleByPick={shuttlePlan?.byPick || null}
           onJump={(index) => session.moveTo(index)}
         />
 
