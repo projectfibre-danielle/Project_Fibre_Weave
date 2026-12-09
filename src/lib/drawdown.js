@@ -28,12 +28,13 @@ export function getDoubleWidthEdges(foldSide = 'left') {
   };
 }
 
-export function describeShuttleStep({ from, to, foldSide = 'left' }) {
+export function describeShuttleStep({ from, to, foldSide = 'left', inverted = false }) {
   const normalized = normalizeFoldSide(foldSide);
   const goingToFold = from === 'selvedge' && to === 'fold';
   // Left Fold / Right Selvedge: Selvedge -> Fold travels Right -> Left; Fold -> Selvedge travels Left -> Right.
   // Right Fold / Left Selvedge: Selvedge -> Fold travels Left -> Right; Fold -> Selvedge travels Right -> Left.
-  const direction =
+  // When a layer is unfolded across the fold (inverted = true), its Fold and Selvedge edges swap horizontally.
+  let direction =
     normalized === 'left'
       ? goingToFold
         ? 'rtl'
@@ -41,6 +42,9 @@ export function describeShuttleStep({ from, to, foldSide = 'left' }) {
       : goingToFold
         ? 'ltr'
         : 'rtl';
+  if (inverted) {
+    direction = direction === 'ltr' ? 'rtl' : 'ltr';
+  }
   const arrow = direction === 'ltr' ? '→' : '←';
   const route = goingToFold ? 'Selvedge → Fold' : 'Fold → Selvedge';
   const shortRoute = goingToFold ? 'S→F' : 'F→S';
@@ -199,19 +203,47 @@ export function computePickShuttleSequence({
 
     const hasTop = pressed.some((t) => layers[t] !== 'B');
     const hasBottom = pressed.some((t) => layers[t] === 'B');
-    const layer = hasTop && hasBottom ? 'T+B' : hasBottom ? 'B' : 'T';
 
-    const from = shuttleAt;
-    const to = from === 'selvedge' ? 'fold' : 'selvedge';
-    shuttleAt = to;
+    if (hasTop && hasBottom) {
+      const topFrom = shuttleAt;
+      const topTo = topFrom === 'selvedge' ? 'fold' : 'selvedge';
+      shuttleAt = topTo;
+      const topEntry = {
+        pick,
+        layer: 'T',
+        ...describeShuttleStep({ from: topFrom, to: topTo, foldSide: normalizedFoldSide }),
+      };
 
-    const entry = {
-      pick,
-      layer,
-      ...describeShuttleStep({ from, to, foldSide: normalizedFoldSide }),
-    };
-    byPick[pick] = entry;
-    sequence.push(entry);
+      const botFrom = shuttleAt;
+      const botTo = botFrom === 'selvedge' ? 'fold' : 'selvedge';
+      shuttleAt = botTo;
+      const botEntry = {
+        pick,
+        layer: 'B',
+        ...describeShuttleStep({ from: botFrom, to: botTo, foldSide: normalizedFoldSide }),
+      };
+
+      byPick[pick] = {
+        ...topEntry,
+        layer: 'T+B',
+        top: topEntry,
+        bottom: botEntry,
+      };
+      sequence.push(topEntry, botEntry);
+    } else {
+      const layer = hasBottom ? 'B' : 'T';
+      const from = shuttleAt;
+      const to = from === 'selvedge' ? 'fold' : 'selvedge';
+      shuttleAt = to;
+
+      const entry = {
+        pick,
+        layer,
+        ...describeShuttleStep({ from, to, foldSide: normalizedFoldSide }),
+      };
+      byPick[pick] = entry;
+      sequence.push(entry);
+    }
   }
 
   return {
@@ -325,10 +357,14 @@ export function computeDrawdownData({
         const shaft = resolveThreadingShaft(threading[end]);
         return shaft >= 0 && resolved.topShafts.has(shaft);
       });
-      const bottomEndIndices = baseEndOrder.filter((end) => {
-        const shaft = resolveThreadingShaft(threading[end]);
-        return shaft >= 0 && !resolved.topShafts.has(shaft);
-      });
+      // Orient the bottom-left layer unfolded across the fold by reversing its warp ends
+      // relative to baseEndOrder so patterns like 2/2 twill houndstooth connect across the fold.
+      const bottomEndIndices = baseEndOrder
+        .filter((end) => {
+          const shaft = resolveThreadingShaft(threading[end]);
+          return shaft >= 0 && !resolved.topShafts.has(shaft);
+        })
+        .reverse();
 
       const topPickIndices = [];
       const bottomPickIndices = [];
@@ -336,6 +372,7 @@ export function computeDrawdownData({
       const bottomRows = [];
       const topShuttlePaths = [];
       const bottomShuttlePaths = [];
+      const splitShuttleSequence = [];
 
       let shuttleAt = 'selvedge';
       const advanceShuttle = (pick, layer) => {
@@ -345,7 +382,12 @@ export function computeDrawdownData({
         return {
           pick,
           layer,
-          ...describeShuttleStep({ from, to, foldSide: normalizedFoldSide }),
+          ...describeShuttleStep({
+            from,
+            to,
+            foldSide: normalizedFoldSide,
+            inverted: layer === 'B',
+          }),
         };
       };
 
@@ -353,29 +395,34 @@ export function computeDrawdownData({
         const pressed = pressedByPick(pick);
         if (pressed.length === 0) continue;
         // Route T-assigned treadles strictly to Top layer and B-assigned treadles
-        // strictly to Bottom layer; mixed multi-treadle picks contribute each layer's
-        // assigned treadles to its own quadrant without dropping or duplicating either.
+        // strictly to Bottom layer; mixed multi-treadle picks advance each layer's
+        // shuttle pass independently so Top and Bottom shuttle metadata stays accurate.
         const topPressed = pressed.filter((t) => resolved.layers[t] !== 'B');
         const bottomPressed = pressed.filter((t) => resolved.layers[t] === 'B');
         if (topPressed.length > 0 && bottomPressed.length > 0) {
-          const step = advanceShuttle(pick, 'T+B');
+          const topStep = advanceShuttle(pick, 'T');
           topPickIndices.push(pick);
           topRows.push(evaluateLayerRow(topPressed, topEndIndices));
-          topShuttlePaths.push({ ...step, layer: 'T' });
+          topShuttlePaths.push(topStep);
+          splitShuttleSequence.push(topStep);
 
+          const bottomStep = advanceShuttle(pick, 'B');
           bottomPickIndices.push(pick);
           bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
-          bottomShuttlePaths.push({ ...step, layer: 'B' });
+          bottomShuttlePaths.push(bottomStep);
+          splitShuttleSequence.push(bottomStep);
         } else if (topPressed.length > 0) {
           const step = advanceShuttle(pick, 'T');
           topPickIndices.push(pick);
           topRows.push(evaluateLayerRow(topPressed, topEndIndices));
           topShuttlePaths.push(step);
+          splitShuttleSequence.push(step);
         } else if (bottomPressed.length > 0) {
           const step = advanceShuttle(pick, 'B');
           bottomPickIndices.push(pick);
           bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
           bottomShuttlePaths.push(step);
+          splitShuttleSequence.push(step);
         }
       }
 
@@ -386,7 +433,7 @@ export function computeDrawdownData({
         filtered: true,
         foldSide: normalizedFoldSide,
         edges,
-        shuttleSequence: shuttlePlan.sequence,
+        shuttleSequence: splitShuttleSequence,
         top: {
           rows: topRows,
           endIndices: topEndIndices,
