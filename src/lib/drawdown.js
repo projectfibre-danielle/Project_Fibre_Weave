@@ -199,47 +199,19 @@ export function computePickShuttleSequence({
 
     const hasTop = pressed.some((t) => layers[t] !== 'B');
     const hasBottom = pressed.some((t) => layers[t] === 'B');
+    const layer = hasTop && hasBottom ? 'T+B' : hasBottom ? 'B' : 'T';
 
-    if (hasTop && hasBottom) {
-      const topFrom = shuttleAt;
-      const topTo = topFrom === 'selvedge' ? 'fold' : 'selvedge';
-      shuttleAt = topTo;
-      const topEntry = {
-        pick,
-        layer: 'T',
-        ...describeShuttleStep({ from: topFrom, to: topTo, foldSide: normalizedFoldSide }),
-      };
+    const from = shuttleAt;
+    const to = from === 'selvedge' ? 'fold' : 'selvedge';
+    shuttleAt = to;
 
-      const botFrom = shuttleAt;
-      const botTo = botFrom === 'selvedge' ? 'fold' : 'selvedge';
-      shuttleAt = botTo;
-      const botEntry = {
-        pick,
-        layer: 'B',
-        ...describeShuttleStep({ from: botFrom, to: botTo, foldSide: normalizedFoldSide }),
-      };
-
-      byPick[pick] = {
-        ...topEntry,
-        layer: 'T+B',
-        top: topEntry,
-        bottom: botEntry,
-      };
-      sequence.push(topEntry, botEntry);
-    } else {
-      const layer = hasBottom ? 'B' : 'T';
-      const from = shuttleAt;
-      const to = from === 'selvedge' ? 'fold' : 'selvedge';
-      shuttleAt = to;
-
-      const entry = {
-        pick,
-        layer,
-        ...describeShuttleStep({ from, to, foldSide: normalizedFoldSide }),
-      };
-      byPick[pick] = entry;
-      sequence.push(entry);
-    }
+    const entry = {
+      pick,
+      layer,
+      ...describeShuttleStep({ from, to, foldSide: normalizedFoldSide }),
+    };
+    byPick[pick] = entry;
+    sequence.push(entry);
   }
 
   return {
@@ -385,35 +357,22 @@ export function computeDrawdownData({
       for (const pick of allPicks) {
         const pressed = pressedByPick(pick);
         if (pressed.length === 0) continue;
-        // Route T-assigned treadles strictly to Top layer and B-assigned treadles
-        // strictly to Bottom layer; mixed multi-treadle picks advance each layer's
-        // shuttle pass independently so Top and Bottom shuttle metadata stays accurate.
         const topPressed = pressed.filter((t) => resolved.layers[t] !== 'B');
         const bottomPressed = pressed.filter((t) => resolved.layers[t] === 'B');
-        if (topPressed.length > 0 && bottomPressed.length > 0) {
-          const topStep = advanceShuttle(pick, 'T');
-          topPickIndices.push(pick);
-          topRows.push(evaluateLayerRow(topPressed, topEndIndices));
-          topShuttlePaths.push(topStep);
-          splitShuttleSequence.push(topStep);
-
-          const bottomStep = advanceShuttle(pick, 'B');
-          bottomPickIndices.push(pick);
-          bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
-          bottomShuttlePaths.push(bottomStep);
-          splitShuttleSequence.push(bottomStep);
-        } else if (topPressed.length > 0) {
-          const step = advanceShuttle(pick, 'T');
+        const hasTop = topPressed.length > 0;
+        const hasBottom = bottomPressed.length > 0;
+        const layer = hasTop && hasBottom ? 'T+B' : hasBottom ? 'B' : 'T';
+        const step = advanceShuttle(pick, layer);
+        splitShuttleSequence.push(step);
+        if (hasTop) {
           topPickIndices.push(pick);
           topRows.push(evaluateLayerRow(topPressed, topEndIndices));
           topShuttlePaths.push(step);
-          splitShuttleSequence.push(step);
-        } else if (bottomPressed.length > 0) {
-          const step = advanceShuttle(pick, 'B');
+        }
+        if (hasBottom) {
           bottomPickIndices.push(pick);
           bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
           bottomShuttlePaths.push(step);
-          splitShuttleSequence.push(step);
         }
       }
 
