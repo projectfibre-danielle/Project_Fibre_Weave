@@ -42,8 +42,8 @@ export function describeShuttleStep({ from, to, foldSide = 'left' }) {
         ? 'ltr'
         : 'rtl';
   const arrow = direction === 'ltr' ? '→' : '←';
-  const route = goingToFold ? 'Selvedge → Fold' : 'Fold → Selvedge';
-  const shortRoute = goingToFold ? 'S→F' : 'F→S';
+  const route = goingToFold ? `Selvedge ${arrow} Fold` : `Fold ${arrow} Selvedge`;
+  const shortRoute = goingToFold ? `S${arrow}F` : `F${arrow}S`;
   return { from, to, direction, arrow, route, shortRoute };
 }
 
