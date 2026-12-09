@@ -76,6 +76,24 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
         </div>
         <div className="flex flex-col items-center">
           <Caption>Tie-up</Caption>
+          {doubleWidth && (
+            <div
+              className="mb-1 overflow-hidden rounded-md border border-border"
+              style={{ display: 'grid', gridTemplateColumns: `repeat(${treadles}, ${CELL}px)` }}
+            >
+              {treadleLayers.map((layer, t) => (
+                <div
+                  key={t}
+                  className={`flex items-center justify-center border-[0.5px] border-border/40 font-mono text-[10px] font-bold leading-none ${
+                    layer === 'T' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                  }`}
+                  style={{ width: CELL, height: CELL }}
+                >
+                  {layer}
+                </div>
+              ))}
+            </div>
+          )}
           <StaticGrid
             rows={shafts}
             cols={treadles}
@@ -106,30 +124,11 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
           countermarch={!!draft.countermarch}
           doubleWidth={doubleWidth}
           treadleLayers={treadleLayers}
-          alignWithLayerBar={doubleWidth}
           mirror
         />
       </div>
       <div className="flex flex-col items-center">
         <Caption>Treadling</Caption>
-        {doubleWidth && (
-          <div
-            className="mb-1 overflow-hidden rounded-md border border-border"
-            style={{ display: 'grid', gridTemplateColumns: `repeat(${treadles}, ${CELL}px)` }}
-          >
-            {treadleLayers.map((layer, t) => (
-              <div
-                key={t}
-                className={`flex items-center justify-center border-[0.5px] border-border/40 font-mono text-[10px] font-bold leading-none ${
-                  layer === 'T' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                }`}
-                style={{ width: CELL, height: CELL }}
-              >
-                {layer}
-              </div>
-            ))}
-          </div>
-        )}
         <StaticGrid
           rows={weftPicks}
           cols={treadles}
@@ -137,12 +136,12 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
           getColor={() => 'hsl(var(--treadling-fill))'}
         />
       </div>
-      <div className={`flex flex-col items-center ${doubleWidth ? 'mt-6' : ''}`}>
+      <div className="flex flex-col items-center">
         <Caption>Weft</Caption>
         <ColorStrip colors={draft.weft_colors || []} direction="vertical" />
       </div>
       {/* The treadling repeats sit to the right of the weft colors */}
-      <div className={doubleWidth ? 'mt-[44px]' : 'mt-5'}>
+      <div className="mt-5">
         <RepeatBrackets
           brackets={draft.treadling_brackets || []}
           count={weftPicks}
