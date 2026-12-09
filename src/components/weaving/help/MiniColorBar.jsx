@@ -18,9 +18,21 @@ export default function MiniColorBar({ colors, direction = 'horizontal', cell = 
         height: horizontal ? cell : colors.length * cell,
       }}
     >
-      {colors.map((color, i) => (
-        <div key={i} style={{ width: cell, height: cell, background: color }} />
-      ))}
+      {colors.map((color, i) => {
+        const hasDivider = i < colors.length - 1;
+        const dividerClass = hasDivider
+          ? horizontal
+            ? 'border-r border-r-black/45 shadow-[inset_-0.5px_0_0_rgba(255,255,255,0.55)]'
+            : 'border-b border-b-black/45 shadow-[inset_0_-0.5px_0_rgba(255,255,255,0.55)]'
+          : '';
+        return (
+          <div
+            key={i}
+            className={dividerClass}
+            style={{ width: cell, height: cell, background: color }}
+          />
+        );
+      })}
     </div>
   );
 }

@@ -17,9 +17,21 @@ function ColorStrip({ colors = [], direction = 'horizontal' }) {
         gridTemplateRows: horizontal ? `${CELL}px` : `repeat(${colors.length}, ${CELL}px)`,
       }}
     >
-      {colors.map((color, index) => (
-        <div key={index} style={{ width: CELL, height: CELL, background: color }} />
-      ))}
+      {colors.map((color, index) => {
+        const hasDivider = index < colors.length - 1;
+        const dividerClass = hasDivider
+          ? horizontal
+            ? 'border-r-[1.5px] border-r-black/55 shadow-[inset_-1px_0_0_rgba(255,255,255,0.6)]'
+            : 'border-b-[1.5px] border-b-black/55 shadow-[inset_0_-1px_0_rgba(255,255,255,0.6)]'
+          : '';
+        return (
+          <div
+            key={index}
+            className={dividerClass}
+            style={{ width: CELL, height: CELL, background: color }}
+          />
+        );
+      })}
     </div>
   );
 }
