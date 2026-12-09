@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { assignBracketLanes } from '@/lib/threadingRepeats';
 
-export default function PickSequence({ picks, current, brackets = [], onJump }) {
+export default function PickSequence({ picks, current, brackets = [], shuttleByPick = null, onJump }) {
   const [openBracket, setOpenBracket] = useState(null);
 
   if (!picks.length) {
@@ -75,18 +75,24 @@ export default function PickSequence({ picks, current, brackets = [], onJump }) 
             : done
               ? 'border-border bg-muted text-muted-foreground'
               : 'border-border bg-card text-foreground hover:border-primary/40';
+          const step = shuttleByPick?.[index];
           return (
             <button
               key={index}
               type="button"
               onClick={() => onJump(index)}
-              title={`Pick ${index + 1}`}
-              className={`flex h-10 w-10 flex-col items-center justify-center rounded-lg border font-body font-semibold tabular-nums transition-colors ${state} ${
+              title={step ? `Pick ${index + 1} · ${step.layer} · ${step.arrow} ${step.route}` : `Pick ${index + 1}`}
+              className={`flex h-11 min-w-[2.5rem] px-1 flex-col items-center justify-center rounded-lg border font-body font-semibold tabular-nums transition-colors ${state} ${
                 marked && !active ? 'ring-2 ring-primary/60' : ''
               }`}
             >
               <span className="text-[9px] font-normal opacity-70">{index + 1}</span>
-              <span className="text-xs">{treadles.length ? treadles.join('+') : '·'}</span>
+              <span className="text-xs leading-tight">{treadles.length ? treadles.join('+') : '·'}</span>
+              {step && (
+                <span className="text-[9px] leading-none opacity-85">
+                  {step.layer} {step.arrow}
+                </span>
+              )}
             </button>
           );
         })}

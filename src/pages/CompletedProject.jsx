@@ -289,6 +289,7 @@ export default function CompletedProject() {
       countermarch: !!draft.countermarch,
       multipleTreadles: !!draft.multiple_treadles && !draft.countermarch,
       doubleWidth: Boolean(draft.double_width ?? projectNotes?.double_width),
+      foldSide: draft.fold_side === 'right' ? 'right' : 'left',
       threadingBrackets,
       treadlingBrackets: draft.treadling_brackets || [],
       treadlingRepeatParts: treadling,

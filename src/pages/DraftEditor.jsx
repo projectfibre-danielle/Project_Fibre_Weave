@@ -33,6 +33,7 @@ import HelpDialog from '@/components/weaving/HelpDialog';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
 import DoubleWidthToggle from '@/components/weaving/DoubleWidthToggle';
+import FoldSideToggle from '@/components/weaving/FoldSideToggle';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
 const DEFAULT_WEFT_COLOR = '#e8b4c8';
@@ -43,6 +44,7 @@ const EMPTY_PROJECT_NOTES = {
   reed_dpi: '',
   reed_length: '',
   double_width: false,
+  fold_side: 'left',
   planned_width: '',
   planned_length: '',
   fringe: '',
@@ -64,6 +66,7 @@ function projectNotesFromDraft(d) {
     reed_dpi: d.reed_dpi || '',
     reed_length: d.reed_length != null ? String(d.reed_length) : '',
     double_width: Boolean(d.double_width),
+    fold_side: d.fold_side === 'right' ? 'right' : 'left',
     planned_width: d.planned_width || '',
     planned_length: d.planned_length || '',
     fringe: d.fringe != null ? String(d.fringe) : '',
@@ -303,6 +306,7 @@ export default function DraftEditor() {
         countermarch,
         multipleTreadles,
         doubleWidth: Boolean(projectNotes.double_width),
+        foldSide: projectNotes.fold_side === 'right' ? 'right' : 'left',
         threadingBrackets,
         treadlingBrackets: draft.treadlingBrackets || [],
         treadlingRepeatParts: treadlingParts,
@@ -408,6 +412,10 @@ export default function DraftEditor() {
 
   const handleToggleDoubleWidth = useCallback(() => {
     setProjectNotes((prev) => ({ ...prev, double_width: !prev.double_width }));
+  }, []);
+
+  const handleChangeFoldSide = useCallback((side) => {
+    setProjectNotes((prev) => ({ ...prev, fold_side: side === 'right' ? 'right' : 'left' }));
   }, []);
 
   const handleWarpColorChange = (index, color) => {
@@ -579,12 +587,16 @@ export default function DraftEditor() {
     }
   };
 
-  const handleImport = ({ title: t, notes: n, state, multipleTreadles: multi }) => {
+  const handleImport = ({ title: t, notes: n, state, multipleTreadles: multi, doubleWidth: importedDw, foldSide: importedFold }) => {
     setLimitMessage('');
     setDraftId(null);
     setTitle(t);
     setNotes(n);
-    setProjectNotes(EMPTY_PROJECT_NOTES);
+    setProjectNotes({
+      ...EMPTY_PROJECT_NOTES,
+      double_width: Boolean(importedDw),
+      fold_side: importedFold === 'right' ? 'right' : 'left',
+    });
     setCountermarch(false);
     // An imported file that presses several peddles per pick switches the mode on.
     if (multi) setMultipleTreadles(true);
@@ -959,6 +971,7 @@ export default function DraftEditor() {
     countermarch,
     onToggleCountermarch: handleToggleCountermarch,
     doubleWidth: Boolean(projectNotes.double_width),
+    foldSide: projectNotes.fold_side === 'right' ? 'right' : 'left',
     treadleLayers: normalizeTreadleLayers(draft.treadleLayers, draft.treadles),
     onToggleTreadleLayer: handleToggleTreadleLayer,
     onThreadingToggle: handleThreadingToggle,
@@ -1162,6 +1175,12 @@ export default function DraftEditor() {
             checked={Boolean(projectNotes.double_width)}
             onChange={handleToggleDoubleWidth}
           />
+          {Boolean(projectNotes.double_width) && (
+            <FoldSideToggle
+              foldSide={projectNotes.fold_side === 'right' ? 'right' : 'left'}
+              onChange={handleChangeFoldSide}
+            />
+          )}
           <div className="h-5 w-px bg-border" />
 
           {/* Draw/Erase — first press always returns to drawing from Select or Paste */}

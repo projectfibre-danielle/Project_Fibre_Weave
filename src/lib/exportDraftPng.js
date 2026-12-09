@@ -12,7 +12,7 @@ import {
 } from '@/lib/projectMath';
 import { assignBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
-import { computeDrawdownData, normalizeTreadleLayers } from '@/lib/drawdown';
+import { computeDrawdownData, normalizeFoldSide, normalizeTreadleLayers } from '@/lib/drawdown';
 
 const CELL = 18;
 const PAD = 28;
@@ -347,12 +347,14 @@ export async function exportDraftPng({
   countermarch = false,
   multipleTreadles = false,
   doubleWidth: doubleWidthProp,
+  foldSide: foldSideProp,
   threadingBrackets = [],
   treadlingBrackets = [],
   treadlingRepeatParts = null,
 }) {
   const { shafts, treadles, warpEnds, weftPicks } = draft;
   const doubleWidth = doubleWidthProp !== undefined ? Boolean(doubleWidthProp) : Boolean(projectNotes?.double_width);
+  const foldSide = normalizeFoldSide(foldSideProp !== undefined ? foldSideProp : projectNotes?.fold_side);
   const treadleLayers = normalizeTreadleLayers(draft.treadleLayers, treadles);
   await ensureExportFontsReady();
   const theme = readExportTheme();
@@ -367,7 +369,7 @@ export async function exportDraftPng({
     countermarch && 'Countermarch Loom',
     sinkingShaft && 'Sinking Shaft Loom',
     !countermarch && multipleTreadles && 'Tabletop/multiple treadle peddles',
-    doubleWidth && 'Double Width',
+    doubleWidth && `Double Width · Fold: ${foldSide === 'right' ? 'Right' : 'Left'}`,
   ].filter(Boolean);
 
   const threadingW = warpEnds * CELL;
@@ -389,6 +391,7 @@ export async function exportDraftPng({
     countermarch,
     doubleWidth,
     treadleLayers,
+    foldSide,
     mirror: true,
   });
   const topCols = drawdownData.top.endIndices.length;
@@ -456,7 +459,8 @@ export async function exportDraftPng({
 
   const hasSplitContent = (topCols > 0 && topRows > 0) || (bottomCols > 0 && bottomRows > 0);
   const emptyFilteredHintH = drawdownData.filtered && !hasSplitContent ? 64 : 0;
-  const bottomRowH = 16 + Math.max(splitDrawdownH, emptyFilteredHintH, treadlingH);
+  const edgeHeaderH = doubleWidth ? 20 : 0;
+  const bottomRowH = 16 + edgeHeaderH + Math.max(splitDrawdownH, emptyFilteredHintH, treadlingH);
 
   // Notes geometry (pre-wrapped per column so wide values like Double Width sleying never overlap)
   const notesData = buildNotesData({
@@ -700,7 +704,7 @@ export async function exportDraftPng({
   ctx.fillStyle = theme.labelInk;
   ctx.textAlign = 'left';
   if (doubleWidth) {
-    ctx.fillText('✓ Double Width', rightX, modeLabelY);
+    ctx.fillText(`✓ Double Width (Fold: ${foldSide === 'right' ? 'R' : 'L'})`, rightX, modeLabelY);
     modeLabelY -= 14;
   }
   if (countermarch) {
@@ -769,7 +773,7 @@ export async function exportDraftPng({
 
   // ── Bottom Row: Drawdown + Treadling + Weft + Brackets ────────────────────
   const bottomY = topRowBottom + 10;
-  const gridStartY = bottomY + 16;
+  const gridStartY = bottomY + 16 + edgeHeaderH;
 
   // Labels (ensure Drawdown label never spills onto Treadling on narrow drafts)
   ctx.fillStyle = theme.labelInk;
@@ -788,6 +792,47 @@ export async function exportDraftPng({
 
   const weftX = rightX + tieUpW + GAP;
   ctx.fillText('WEFT', weftX + CELL / 2, bottomY);
+
+  if (doubleWidth) {
+    const edgeSpanW = drawdownData.filtered && hasSplitContent ? splitDrawdownW : drawdownW;
+    const edgeSpanX = drawdownData.filtered && hasSplitContent ? leftX + drawdownW - splitDrawdownW : leftX;
+    const edgeY = bottomY + 15;
+    const isFoldLeft = drawdownData.edges.foldSide === 'left';
+    const compact = edgeSpanW < 140;
+    const leftText = isFoldLeft ? 'FOLD' : compact ? 'SELV' : 'SELVEDGE';
+    const rightText = isFoldLeft ? (compact ? 'SELV' : 'SELVEDGE') : 'FOLD';
+
+    ctx.font = `700 8px ${fontStack}`;
+    const drawEdgeTag = (text, x, alignRight, isFold) => {
+      const padX = 5;
+      const w = Math.min(edgeSpanW / 2 - 4, ctx.measureText(text).width + padX * 2);
+      const bx = alignRight ? x - w : x;
+      drawRoundedRect(ctx, bx, edgeY, w, 14, 4);
+      ctx.fillStyle = isFold ? theme.badgeFill : '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = isFold ? theme.primary : theme.border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = isFold ? theme.labelInk : theme.muted;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + w / 2, edgeY + 7);
+      return { bx, w };
+    };
+
+    const leftTag = drawEdgeTag(leftText, edgeSpanX, false, isFoldLeft);
+    const rightTag = drawEdgeTag(rightText, edgeSpanX + edgeSpanW, true, !isFoldLeft);
+    const lineStart = leftTag.bx + leftTag.w + 4;
+    const lineEnd = rightTag.bx - 4;
+    if (lineEnd > lineStart + 6) {
+      ctx.strokeStyle = theme.cellGridLine;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(lineStart, edgeY + 7);
+      ctx.lineTo(lineEnd, edgeY + 7);
+      ctx.stroke();
+    }
+  }
 
   const drawLayerBlock = (rowsData, endIndices, pickIndices, originX, originY) => {
     const rCount = pickIndices.length;
@@ -849,21 +894,35 @@ export async function exportDraftPng({
     const topLayerH = topRows * CELL;
     const bottomLayerH = bottomRows * CELL;
 
-    // Empty Top-Left quadrant spacer + optional non-overlapping indicator
-    if (bottomLayerW > 0 && topLayerH > 0) {
+    const drawShuttleSpacer = (shuttlePaths, sx, sy, sw, sh) => {
+      if (sw <= 0 || sh <= 0) return;
       ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
-      ctx.strokeRect(splitOriginX, gridStartY, bottomLayerW, topLayerH);
+      ctx.strokeRect(sx, sy, sw, sh);
       ctx.setLineDash([]);
-      ctx.font = `600 9px ${fontStack}`;
-      if (ctx.measureText('TOP (T) →').width <= bottomLayerW - 10 && topLayerH >= 24) {
-        ctx.fillStyle = theme.muted;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'center';
-        ctx.fillText('TOP (T) →', splitOriginX + bottomLayerW / 2, gridStartY + topLayerH / 2);
-      }
-    }
+      ctx.font = `600 8px ${fontStack}`;
+      ctx.fillStyle = theme.muted;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      shuttlePaths.forEach((step, idx) => {
+        const ry = sy + idx * CELL + CELL / 2;
+        const fullLabel = `P${step.pick + 1} ${step.arrow} ${step.shortRoute}`;
+        const midLabel = `${step.pick + 1}${step.arrow}`;
+        const label =
+          sw >= 64
+            ? fullLabel
+            : sw >= 34
+              ? midLabel
+              : sw >= 16
+                ? step.arrow
+                : '';
+        if (label) ctx.fillText(label, sx + sw / 2, ry);
+      });
+    };
+
+    // Top-Left shuttle spacer aligned row-for-row with Top Layer (T)
+    drawShuttleSpacer(drawdownData.top.shuttlePaths, splitOriginX, gridStartY, bottomLayerW, topLayerH);
 
     // Top-Right: Top Layer (T)
     drawLayerBlock(
@@ -883,21 +942,14 @@ export async function exportDraftPng({
       gridStartY + topLayerH
     );
 
-    // Empty Bottom-Right quadrant spacer + optional non-overlapping indicator
-    if (topLayerW > 0 && bottomLayerH > 0) {
-      ctx.strokeStyle = theme.cellGridLine;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      ctx.strokeRect(splitOriginX + bottomLayerW, gridStartY + topLayerH, topLayerW, bottomLayerH);
-      ctx.setLineDash([]);
-      ctx.font = `600 9px ${fontStack}`;
-      if (ctx.measureText('← BOTTOM (B)').width <= topLayerW - 10 && bottomLayerH >= 24) {
-        ctx.fillStyle = theme.muted;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'center';
-        ctx.fillText('← BOTTOM (B)', splitOriginX + bottomLayerW + topLayerW / 2, gridStartY + topLayerH + bottomLayerH / 2);
-      }
-    }
+    // Bottom-Right shuttle spacer aligned row-for-row with Bottom Layer (B)
+    drawShuttleSpacer(
+      drawdownData.bottom.shuttlePaths,
+      splitOriginX + bottomLayerW,
+      gridStartY + topLayerH,
+      topLayerW,
+      bottomLayerH
+    );
   }
 
   // Treadling cells
