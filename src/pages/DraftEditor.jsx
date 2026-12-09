@@ -11,6 +11,7 @@ import DraftLayout from '@/components/weaving/DraftLayout';
 import pasteDraftPattern from '@/lib/pasteDraftPattern';
 import { draftFromText } from '@/lib/draftFile';
 import { exportDraftPng } from '@/lib/exportDraftPng';
+import { normalizeTreadleLayers } from '@/lib/drawdown';
 import ColorPicker from '@/components/weaving/ColorPicker';
 import PaletteManager from '@/components/weaving/PaletteManager';
 import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '@/lib/yarnEffects';
@@ -114,6 +115,7 @@ function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 
     tieUp: createEmptyGrid(treadles, shafts),
     tieUpStates: createEmptyNumberGrid(treadles, shafts),
     treadling: createEmptyGrid(weftPicks, treadles),
+    treadleLayers: Array(treadles).fill('T'),
     warpColors: createColorArray(warpEnds, DEFAULT_WARP_COLOR),
     weftColors: createColorArray(weftPicks, DEFAULT_WEFT_COLOR),
     threadingBrackets: [],
@@ -232,6 +234,7 @@ export default function DraftEditor() {
           sinking_shaft: data.sinking_shaft,
           countermarch: data.countermarch,
           multiple_treadles: data.multiple_treadles,
+          treadle_layers: data.treadle_layers,
         });
       } catch {
         // Primary draft save succeeded; skip blocking on optional revision logging
@@ -278,6 +281,7 @@ export default function DraftEditor() {
       ...projectNotes,
       threading_brackets: draft.threadingBrackets || [],
       treadling_brackets: draft.treadlingBrackets || [],
+      treadle_layers: normalizeTreadleLayers(draft.treadleLayers, draft.treadles),
       sinking_shaft: sinkingShaft,
       countermarch,
       multiple_treadles: multipleTreadles,
@@ -296,6 +300,7 @@ export default function DraftEditor() {
         sinkingShaft,
         countermarch,
         multipleTreadles,
+        doubleWidth: Boolean(projectNotes.double_width),
         threadingBrackets,
         treadlingBrackets: draft.treadlingBrackets || [],
         treadlingRepeatParts: treadlingParts,
@@ -347,6 +352,7 @@ export default function DraftEditor() {
     }
 
     for (let t = 0; t < commonTreadles; t++) {
+      newState.treadleLayers[t] = draft.treadleLayers?.[t] === 'B' ? 'B' : 'T';
       for (let s = 0; s < commonShafts; s++) {
         newState.tieUp[t][s] = draft.tieUp[t]?.[s] || false;
         newState.tieUpStates[t][s] = draft.tieUpStates?.[t]?.[s] || (draft.tieUp[t]?.[s] ? 1 : 0);
@@ -414,6 +420,16 @@ export default function DraftEditor() {
     })};
     pushState(next);
   }, [draft, pushState, eraserMode, multipleTreadles]);
+
+  const handleToggleTreadleLayer = useCallback((treadle) => {
+    const nextLayers = normalizeTreadleLayers(draft.treadleLayers, draft.treadles);
+    nextLayers[treadle] = nextLayers[treadle] === 'B' ? 'T' : 'B';
+    pushState({ ...draft, treadleLayers: nextLayers });
+  }, [draft, pushState]);
+
+  const handleToggleDoubleWidth = useCallback(() => {
+    setProjectNotes((prev) => ({ ...prev, double_width: !prev.double_width }));
+  }, []);
 
   const handleWarpColorChange = (index, color) => {
     const next = { ...draft, warpColors: draft.warpColors.map((c, i) => i === index ? color : c) };
@@ -545,6 +561,7 @@ export default function DraftEditor() {
       tieUp: d.tie_up || createEmptyGrid(d.treadles || 6, d.shafts || 4),
       tieUpStates: d.countermarch_tie_up || createEmptyNumberGrid(d.treadles || 6, d.shafts || 4),
       treadling: d.treadling || createEmptyGrid(d.weft_picks || 24, d.treadles || 6),
+      treadleLayers: normalizeTreadleLayers(d.treadle_layers, d.treadles || 6),
       warpColors: d.warp_colors || createColorArray(d.warp_ends || 24, DEFAULT_WARP_COLOR),
       weftColors: d.weft_colors || createColorArray(d.weft_picks || 24, DEFAULT_WEFT_COLOR),
       threadingBrackets: d.threading_brackets || [],
@@ -592,7 +609,12 @@ export default function DraftEditor() {
     setCountermarch(false);
     // An imported file that presses several peddles per pick switches the mode on.
     if (multi) setMultipleTreadles(true);
-    pushState({ ...state, threadingBrackets: [], treadlingBrackets: [] });
+    pushState({
+      ...state,
+      treadleLayers: normalizeTreadleLayers(state.treadleLayers, state.treadles),
+      threadingBrackets: [],
+      treadlingBrackets: [],
+    });
     syncActiveColors(state);
   };
 
@@ -612,6 +634,7 @@ export default function DraftEditor() {
       tieUp: rev.tie_up || createEmptyGrid(rev.treadles || 4, rev.shafts || 4),
       tieUpStates: rev.countermarch_tie_up || createEmptyNumberGrid(rev.treadles || 4, rev.shafts || 4),
       treadling: rev.treadling || createEmptyGrid(rev.weft_picks || 24, rev.treadles || 4),
+      treadleLayers: normalizeTreadleLayers(rev.treadle_layers, rev.treadles || 4),
       warpColors: rev.warp_colors || createColorArray(rev.warp_ends || 24, DEFAULT_WARP_COLOR),
       weftColors: rev.weft_colors || createColorArray(rev.weft_picks || 24, DEFAULT_WEFT_COLOR),
       threadingBrackets: rev.threading_brackets || [],
@@ -956,6 +979,9 @@ export default function DraftEditor() {
     onToggleSinkingShaft: () => setSinkingShaft((v) => !v),
     countermarch,
     onToggleCountermarch: handleToggleCountermarch,
+    doubleWidth: Boolean(projectNotes.double_width),
+    treadleLayers: normalizeTreadleLayers(draft.treadleLayers, draft.treadles),
+    onToggleTreadleLayer: handleToggleTreadleLayer,
     onThreadingToggle: handleThreadingToggle,
     onTieUpToggle: handleTieUpToggle,
     onTreadlingToggle: handleTreadlingToggle,
@@ -1067,9 +1093,11 @@ export default function DraftEditor() {
           sinkingShaft={sinkingShaft}
           countermarch={countermarch}
           multipleTreadles={multipleTreadles}
+          doubleWidth={Boolean(projectNotes.double_width)}
           onToggleSinkingShaft={() => setSinkingShaft((v) => !v)}
           onToggleCountermarch={handleToggleCountermarch}
           onToggleMultipleTreadles={() => setMultipleTreadles((v) => !v)}
+          onToggleDoubleWidth={handleToggleDoubleWidth}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo}

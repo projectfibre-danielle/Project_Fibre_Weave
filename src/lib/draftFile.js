@@ -46,6 +46,7 @@ export function draftToFile(draft, title, notes) {
     threading: draft.threading,
     tie_up: draft.tieUp,
     treadling: draft.treadling,
+    treadle_layers: Array.from({ length: draft.treadles }, (_, t) => (draft.treadleLayers?.[t] === 'B' ? 'B' : 'T')),
     warp_colors: draft.warpColors,
     weft_colors: draft.weftColors,
   };
@@ -75,6 +76,7 @@ export function fileToDraft(data) {
       threading: normalizeGrid(data?.threading, warpEnds, shafts),
       tieUp: normalizeGrid(data?.tie_up, treadles, shafts),
       treadling: normalizeGrid(data?.treadling, weftPicks, treadles),
+      treadleLayers: Array.from({ length: treadles }, (_, t) => (data?.treadle_layers?.[t] === 'B' ? 'B' : 'T')),
       warpColors: normalizeColors(data?.warp_colors, warpEnds, DEFAULT_WARP_COLOR),
       weftColors: normalizeColors(data?.weft_colors, weftPicks, DEFAULT_WEFT_COLOR),
     },

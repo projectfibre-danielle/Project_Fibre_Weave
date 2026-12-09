@@ -1,9 +1,10 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Settings } from 'lucide-react';
 import MiniGrid from './MiniGrid';
 import MiniColorBar from './MiniColorBar';
 import MiniDrawdown from './MiniDrawdown';
 import { marledColors, ombreColors } from '@/lib/yarnEffects';
+import { computeDrawdownData } from '@/lib/drawdown';
 
 const SHAFTS = 4;
 const TREADLES = 4;
@@ -13,6 +14,8 @@ const CELL = 10;
 
 const WARP_COLOR = '#2d1f3d';
 const WEFT_COLOR = '#e8b4c8';
+const DW_TOP_WARP = '#2d1f3d';
+const DW_BOT_WARP = '#8a7080';
 
 // A 2/2 twill: straight threading, twill tie-up, straight treadling.
 const THREADING = Array.from({ length: ENDS }, (_, e) =>
@@ -25,12 +28,27 @@ const TREADLING = Array.from({ length: PICKS }, (_, p) =>
   Array.from({ length: TREADLES }, (_, t) => t === p % TREADLES)
 );
 
+// Double-width example: shafts 1-2 = Top layer plain weave (T treadles 1 & 2),
+// shafts 3-4 = Bottom layer plain weave (B treadles 3 & 4 also lift top shafts 1 & 2).
+const DW_TIE_UP = [
+  [true, false, false, false],
+  [false, true, false, false],
+  [true, true, true, false],
+  [true, true, false, true],
+];
+const DW_TREADLE_LAYERS = ['T', 'T', 'B', 'B'];
+const DW_WARP_COLORS = Array.from({ length: ENDS }, (_, e) => (e % 4 < 2 ? DW_TOP_WARP : DW_BOT_WARP));
+const DW_WEFT_COLORS = Array.from({ length: PICKS }, (_, p) => (p % 4 < 2 ? '#e8b4c8' : '#d6cad8'));
+
 // Display order matches DraftLayout: shaft 1 on bottom row, threading mirrored right-to-left.
 const THREADING_VIEW = Array.from({ length: SHAFTS }, (_, r) =>
   Array.from({ length: ENDS }, (_, c) => THREADING[ENDS - 1 - c][SHAFTS - 1 - r])
 );
 const TIE_UP_VIEW = Array.from({ length: SHAFTS }, (_, r) =>
   Array.from({ length: TREADLES }, (_, t) => TIE_UP[t][SHAFTS - 1 - r])
+);
+const DW_TIE_UP_VIEW = Array.from({ length: SHAFTS }, (_, r) =>
+  Array.from({ length: TREADLES }, (_, t) => DW_TIE_UP[t][SHAFTS - 1 - r])
 );
 
 // Mirrored drawdown matching DraftLayout (end index mapped right-to-left).
@@ -43,6 +61,19 @@ const DRAWDOWN_MIRRORED = Array.from({ length: PICKS }, (_, pick) => {
   });
 });
 
+const DW_DRAWDOWN = computeDrawdownData({
+  threading: THREADING,
+  tieUp: DW_TIE_UP,
+  treadling: TREADLING,
+  warpEnds: ENDS,
+  weftPicks: PICKS,
+  shafts: SHAFTS,
+  treadles: TREADLES,
+  doubleWidth: true,
+  treadleLayers: DW_TREADLE_LAYERS,
+  mirror: true,
+});
+
 const WARP_COLORS = Array(ENDS).fill(WARP_COLOR);
 const WEFT_COLORS = Array(PICKS).fill(WEFT_COLOR);
 
@@ -50,13 +81,13 @@ const WEFT_COLORS = Array(PICKS).fill(WEFT_COLOR);
 const OMBRE_WARP = ombreColors(WARP_COLOR, WEFT_COLOR, ENDS);
 const MARLED_WEFT = marledColors(WARP_COLOR, WEFT_COLOR, PICKS);
 
-function Region({ label, labelPos = 'top', active = false, faded = false, paper = false, width, children }) {
+function Region({ label, labelPos = 'top', active = false, faded = false, paper = false, width, className = '', children }) {
   const labelColor = paper ? 'text-[#8a7080]' : 'text-muted-foreground';
   return (
-    <div className={`flex flex-col items-start ${faded ? 'opacity-25' : ''}`}>
+    <div className={`flex flex-col items-start ${faded ? 'opacity-25' : ''} ${className}`}>
       {label && labelPos === 'top' && (
         <span
-          className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mb-0.5 ${labelColor}`}
+          className={`flex justify-center whitespace-nowrap text-[8px] font-body font-semibold uppercase tracking-wider mb-0.5 ${labelColor}`}
           style={width ? { width } : undefined}
         >
           {label}
@@ -67,7 +98,7 @@ function Region({ label, labelPos = 'top', active = false, faded = false, paper 
       </div>
       {label && labelPos === 'bottom' && (
         <span
-          className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+          className={`flex justify-center whitespace-nowrap text-[8px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
           style={width ? { width } : undefined}
         >
           {label}
@@ -134,12 +165,22 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
   const isBars = highlight === 'bars';
   const isCopy = highlight === 'copy';
   const isYarn = highlight === 'yarn';
+  const isDoubleWidth = highlight === 'doubleWidth';
+  const showToolbarStrip = highlight === 'overview' || isDoubleWidth;
   const anyHighlight = isBars || isCopy;
 
-  const warpColors = isYarn ? OMBRE_WARP : WARP_COLORS;
-  const weftColors = isYarn ? MARLED_WEFT : WEFT_COLORS;
+  const warpColors = isYarn ? OMBRE_WARP : isDoubleWidth ? DW_WARP_COLORS : WARP_COLORS;
+  const weftColors = isYarn ? MARLED_WEFT : isDoubleWidth ? DW_WEFT_COLORS : WEFT_COLORS;
   const mirroredWarpColors = [...warpColors].reverse();
-  const mirroredDrawdown = DRAWDOWN_MIRRORED;
+  const mirroredDrawdown = isDoubleWidth ? DW_DRAWDOWN.rows : DRAWDOWN_MIRRORED;
+  const drawdownWarpColors = isDoubleWidth
+    ? DW_DRAWDOWN.endIndices.map((end) => warpColors[end] || DW_TOP_WARP)
+    : mirroredWarpColors;
+  const drawdownWeftColors = isDoubleWidth
+    ? DW_DRAWDOWN.pickIndices.map((pick) => weftColors[pick] || WEFT_COLOR)
+    : weftColors;
+  const tieUpView = isDoubleWidth ? DW_TIE_UP_VIEW : TIE_UP_VIEW;
+
   const leftGridW = ENDS * CELL + 2;
   const rightGridW = TREADLES * CELL + 2;
   const labelColor = paper ? 'text-[#8a7080]' : 'text-muted-foreground';
@@ -155,24 +196,47 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
     >
       <div className="flex items-center justify-between gap-3 mb-2">
         <span className={`text-[10px] font-body font-semibold uppercase tracking-wider ${labelColor}`}>
-          {isYarn ? 'Ombré warp · Marled weft' : 'Example Draft'}
+          {isYarn ? 'Ombré warp · Marled weft' : isDoubleWidth ? 'Double Width · Top Layer (T)' : 'Example Draft'}
         </span>
         <span className={`text-[10px] font-body font-semibold ${paper ? 'text-[#8a4a68]' : 'text-primary'}`}>
           {isBars && 'Paint Warp & Weft bars'}
           {isYarn && 'Two-color yarn swatches'}
           {isCopy && 'Select · Copy · Repeat'}
-          {!isBars && !isYarn && !isCopy && '4 shafts · 4 treadles · Right-to-left threading'}
+          {isDoubleWidth && 'T / B treadles · Top-layer drawdown'}
+          {!isBars && !isYarn && !isCopy && !isDoubleWidth && '4 shafts · 4 treadles · Right-to-left threading'}
         </span>
       </div>
+
+      {showToolbarStrip && (
+        <div
+          className={`mb-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2 py-1 ${
+            paper ? 'border-[#e8d5e0] bg-[#fdfafc]' : 'border-border/70 bg-card/80'
+          }`}
+        >
+          <span className={`font-body text-[9px] font-medium ${labelColor}`}>Top toolbar:</span>
+          <div className="flex flex-wrap items-center gap-1">
+            <span
+              className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[8px] font-body font-medium leading-none ${
+                paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 bg-background text-primary'
+              }`}
+            >
+              <Settings className="h-2 w-2" /> Loom
+            </span>
+            <MiniLoomToggle label="Double Width" checked={isDoubleWidth} paper={paper} />
+          </div>
+        </div>
+      )}
 
       {/* Matches DraftLayout.jsx 1:1 */}
       <div className="inline-flex flex-col gap-1">
         {/* Top row: [Brackets + Warp colors + Threading] | [Loom toggles + Tie-up] */}
         <div className="flex gap-1.5 items-end">
           <div className="flex flex-col items-start gap-0.5">
-            <div className={faded(isCopy)}>
-              <MiniHorizontalBracket start={4} end={11} label="2x" />
-            </div>
+            {!isDoubleWidth && (
+              <div className={faded(isCopy)}>
+                <MiniHorizontalBracket start={4} end={11} label="2x" />
+              </div>
+            )}
             <Region
               label={isYarn ? 'Warp — ombré' : 'Warp colors'}
               active={isBars || isYarn}
@@ -205,7 +269,7 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
               <MiniLoomToggle label="Countermarch Loom" paper={paper} />
             </div>
             <Region faded={faded(false)} paper={paper} width={rightGridW}>
-              <MiniGrid data={TIE_UP_VIEW} onColor="hsl(var(--tieup-fill))" cell={CELL} borderClass={borderClass} />
+              <MiniGrid data={tieUpView} onColor="hsl(var(--tieup-fill))" cell={CELL} borderClass={borderClass} />
               <span
                 className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
                 style={{ width: rightGridW }}
@@ -216,19 +280,47 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
           </div>
         </div>
 
-        {/* Bottom row: [Drawdown] | [Treadling] | [Weft bar] | [Repeat bracket] */}
-        <div className="flex gap-1.5 items-start">
-          <Region label="Drawdown" labelPos="bottom" faded={faded(false)} paper={paper} width={leftGridW}>
-            <MiniDrawdown
-              data={mirroredDrawdown}
-              warpColors={mirroredWarpColors}
-              weftColors={weftColors}
-              cell={CELL}
-              borderClass={borderClass}
-            />
-          </Region>
+        {/* Bottom row: [Drawdown] | [T/B + Treadling] | [Weft bar] | [Repeat bracket] */}
+        <div className="flex gap-2.5 items-start">
+          <div className="flex flex-col items-end" style={{ minWidth: leftGridW }}>
+            <div className={`flex flex-col ${isDoubleWidth ? 'items-end' : 'items-start'}`}>
+              <div className={isDoubleWidth ? 'mt-3.5' : ''}>
+                <MiniDrawdown
+                  data={mirroredDrawdown}
+                  warpColors={drawdownWarpColors}
+                  weftColors={drawdownWeftColors}
+                  cell={CELL}
+                  borderClass={borderClass}
+                />
+              </div>
+              <span
+                className={`flex justify-center whitespace-nowrap text-[8px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+                style={{ width: isDoubleWidth ? DW_DRAWDOWN.endIndices.length * CELL + 2 : leftGridW }}
+              >
+                {isDoubleWidth ? 'Top Layer (T)' : 'Drawdown'}
+              </span>
+            </div>
+          </div>
 
-          <Region label="Treadling" labelPos="bottom" active={isCopy} faded={faded(isCopy)} paper={paper} width={rightGridW}>
+          <Region active={isCopy} faded={faded(isCopy)} paper={paper} width={rightGridW}>
+            {isDoubleWidth && (
+              <div
+                className={`mb-0.5 overflow-hidden rounded border ${borderClass}`}
+                style={{ display: 'grid', gridTemplateColumns: `repeat(${TREADLES}, ${CELL}px)` }}
+              >
+                {DW_TREADLE_LAYERS.map((layer, idx) => (
+                  <div
+                    key={idx}
+                    className={`flex items-center justify-center font-mono text-[8px] font-bold leading-none ${
+                      layer === 'T' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                    }`}
+                    style={{ width: CELL, height: CELL }}
+                  >
+                    {layer}
+                  </div>
+                ))}
+              </div>
+            )}
             <MiniGrid
               data={TREADLING}
               onColor="hsl(var(--treadling-fill))"
@@ -236,6 +328,12 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
               borderClass={borderClass}
               selection={isCopy ? { r0: 4, c0: 0, r1: 11, c1: TREADLES - 1 } : null}
             />
+            <span
+              className={`flex justify-center whitespace-nowrap text-[8px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
+              style={{ width: rightGridW }}
+            >
+              Treadling
+            </span>
           </Region>
 
           <Region
@@ -245,13 +343,16 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
             faded={faded(isBars)}
             paper={paper}
             width={CELL + 2}
+            className={isDoubleWidth ? 'mt-3.5' : ''}
           >
             <MiniColorBar colors={weftColors} direction="vertical" cell={CELL} borderClass={borderClass} />
           </Region>
 
-          <div className={faded(isCopy)}>
-            <MiniVerticalBracket start={4} end={11} label="2x" />
-          </div>
+          {!isDoubleWidth && (
+            <div className={faded(isCopy)}>
+              <MiniVerticalBracket start={4} end={11} label="2x" />
+            </div>
+          )}
         </div>
       </div>
     </div>

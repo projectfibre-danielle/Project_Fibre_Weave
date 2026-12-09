@@ -60,12 +60,17 @@ function ProjectNotesPreview() {
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-muted/30 p-2.5">
-          <span className="block font-body text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Reed Sley Plan
-          </span>
-          <p className="mt-0.5 font-heading text-sm text-foreground">Sley 1-1-1-1-2 ends per dent</p>
-          <p className="font-body text-[10px] text-muted-foreground">Repeats every 5 dents · 2 times per inch</p>
+        <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="font-body text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Reed Sley Plan
+            </span>
+            <span className="rounded bg-primary/15 px-1.5 py-0.5 font-body text-[9px] font-semibold text-primary">
+              Double Width Ready
+            </span>
+          </div>
+          <p className="font-heading text-sm text-foreground">Sley 1-1-1-1-2 ends per dent</p>
+          <p className="font-body text-[10px] text-muted-foreground">Doubles automatically when Double Width is on</p>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/30 p-2.5">
@@ -241,6 +246,9 @@ function ExportsPreview() {
         <span className="font-heading text-sm text-foreground">Editor toolbar &amp; PNG sheet</span>
         <div className="flex flex-wrap items-center gap-1">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
+            Double Width
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <FileCode2 className="h-2.5 w-2.5" /> File (.wif)
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
@@ -259,15 +267,20 @@ function ExportsPreview() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-heading text-sm font-bold text-[#2d1f3d]">2/2 Twill Scarf</p>
-            <span className="inline-block rounded-full border border-[#e8b4c8] bg-white px-2 py-0.5 font-body text-[9px] font-semibold text-[#8a4a68]">
-              Sinking Shaft Loom
-            </span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+              <span className="inline-block rounded-full border border-[#e8b4c8] bg-white px-2 py-0.5 font-body text-[9px] font-semibold text-[#8a4a68]">
+                Sinking Shaft Loom
+              </span>
+              <span className="inline-block rounded-full border border-[#e8b4c8] bg-white px-2 py-0.5 font-body text-[9px] font-semibold text-[#8a4a68]">
+                Double Width
+              </span>
+            </div>
           </div>
           <span className="font-body text-[10px] text-[#8a7080]">EPI 12 · PPI 12 · Total Ends 240</span>
         </div>
 
         <div className="overflow-x-auto bg-white">
-          <HelpDraftPreview highlight="overview" paper />
+          <HelpDraftPreview highlight="doubleWidth" paper />
         </div>
 
         <div className="border-t border-[#e8d5e0] pt-1.5 text-center font-body text-[9px] tracking-wide text-[#8a7080]">

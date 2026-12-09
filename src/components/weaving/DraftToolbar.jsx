@@ -39,8 +39,8 @@ function LoomModeButton({ on, disabled = false, onClick, title, children }) {
 export default function DraftToolbar({
   title, onTitleChange,
   shafts, treadles, warpEnds, weftPicks,
-  sinkingShaft, countermarch, multipleTreadles,
-  onToggleSinkingShaft, onToggleCountermarch, onToggleMultipleTreadles,
+  sinkingShaft, countermarch, multipleTreadles, doubleWidth = false,
+  onToggleSinkingShaft, onToggleCountermarch, onToggleMultipleTreadles, onToggleDoubleWidth,
   onSettingsChange,
   onUndo, onRedo, canUndo, canRedo,
   onSave, onDownload, isSaving, draftId,
@@ -134,6 +134,15 @@ export default function DraftToolbar({
                 >
                   Multi-peddle
                 </LoomModeButton>
+                {onToggleDoubleWidth && (
+                  <LoomModeButton
+                    on={doubleWidth}
+                    onClick={onToggleDoubleWidth}
+                    title="Double-width mode — assign T/B treadle layers, preview top layer only, and double reed sleying"
+                  >
+                    Double Width
+                  </LoomModeButton>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -165,6 +174,31 @@ export default function DraftToolbar({
             <Button onClick={handleApply} className="rounded-full mt-2">Apply</Button>
           </DialogContent>
         </Dialog>
+
+        {onToggleDoubleWidth && (
+          <Button
+            type="button"
+            variant={doubleWidth ? 'default' : 'outline'}
+            size="sm"
+            onClick={onToggleDoubleWidth}
+            aria-pressed={doubleWidth}
+            title="Double Width — show T/B treadle layer toggles, preview top layer only, and double reed sleying"
+            className={`rounded-full gap-1.5 whitespace-nowrap shrink-0 ${
+              doubleWidth
+                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                : 'border-primary/30 text-primary hover:bg-primary/10'
+            }`}
+          >
+            <span
+              className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border ${
+                doubleWidth ? 'border-primary-foreground bg-primary-foreground/20' : 'border-primary/40'
+              }`}
+            >
+              {doubleWidth && <Check className="h-2.5 w-2.5" />}
+            </span>
+            Double Width
+          </Button>
+        )}
 
         {draftId ? (
           <>
