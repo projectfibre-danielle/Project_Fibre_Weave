@@ -22,6 +22,7 @@ import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePo
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
+import { resizeDraftState } from '@/lib/resizeDraft';
 import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
@@ -336,41 +337,12 @@ export default function DraftEditor() {
   };
 
   const handleSettingsChange = ({ shafts, treadles, warpEnds, weftPicks }) => {
-    const newState = buildInitialState(shafts, treadles, warpEnds, weftPicks);
-    const commonEnds = Math.min(warpEnds, draft.warpEnds);
-    const commonPicks = Math.min(weftPicks, draft.weftPicks);
-    const commonShafts = Math.min(shafts, draft.shafts);
-    const commonTreadles = Math.min(treadles, draft.treadles);
-
-    const warpOffset = warpEnds - draft.warpEnds;
-    for (let newE = 0; newE < warpEnds; newE++) {
-      const oldE = newE - warpOffset;
-      if (oldE < 0 || oldE >= draft.warpEnds) continue;
-      for (let s = 0; s < commonShafts; s++) {
-        newState.threading[newE][s] = draft.threading[oldE]?.[s] || false;
-      }
-      newState.warpColors[newE] = draft.warpColors[oldE] || DEFAULT_WARP_COLOR;
-    }
-
-    for (let t = 0; t < commonTreadles; t++) {
-      newState.treadleLayers[t] = draft.treadleLayers?.[t] === 'B' ? 'B' : 'T';
-      for (let s = 0; s < commonShafts; s++) {
-        newState.tieUp[t][s] = draft.tieUp[t]?.[s] || false;
-        newState.tieUpStates[t][s] = draft.tieUpStates?.[t]?.[s] || (draft.tieUp[t]?.[s] ? 1 : 0);
-      }
-    }
-
-    for (let p = 0; p < commonPicks; p++) {
-      for (let t = 0; t < commonTreadles; t++) {
-        newState.treadling[p][t] = draft.treadling[p]?.[t] || false;
-      }
-      newState.weftColors[p] = draft.weftColors[p] || DEFAULT_WEFT_COLOR;
-    }
-
-    // Brackets only stay while the range they mark still exists.
-    newState.threadingBrackets = (draft.threadingBrackets || []).filter((b) => b.end < warpEnds);
-    newState.treadlingBrackets = (draft.treadlingBrackets || []).filter((b) => b.end < weftPicks);
-
+    const newState = resizeDraftState(
+      draft,
+      { shafts, treadles, warpEnds, weftPicks },
+      { defaultWarpColor: DEFAULT_WARP_COLOR, defaultWeftColor: DEFAULT_WEFT_COLOR }
+    );
+    if (cp.mode !== null) cp.cancel();
     pushState(newState);
   };
 
