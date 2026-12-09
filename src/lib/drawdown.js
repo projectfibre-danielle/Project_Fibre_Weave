@@ -80,9 +80,12 @@ export function resolveTopLayerShafts({
     const s = resolveThreadingShaft(threading[e]);
     if (s >= 0) threadedShafts.add(s);
   }
+  const activeShafts = threadedShafts.size > 0
+    ? threadedShafts
+    : new Set(Array.from({ length: shafts }, (_, s) => s));
 
   const tiedByTop = new Set();
-  for (let s = 0; s < shafts; s++) {
+  for (const s of activeShafts) {
     if (topTreadles.some((t) => !!tieUp[t]?.[s])) {
       tiedByTop.add(s);
     }
@@ -103,10 +106,9 @@ export function resolveTopLayerShafts({
   //    tiedByTop already isolates the Top shafts cleanly, so toggling Rising <-> Sinking
   //    never flips Top vs Bottom layers.
   // 2) If user natively authored a Sinking tie-up (where every Bottom shaft is marked/sunk
-  //    on ALL T treadles so tiedByTop covers every threaded shaft), Top shafts are the ones
+  //    on ALL T treadles so tiedByTop covers every active shaft), Top shafts are the ones
   //    left untied (lifted) on at least one T treadle.
-  const activeCount = threadedShafts.size || shafts;
-  if (tiedByTop.size > 0 && tiedByTop.size < activeCount) {
+  if (tiedByTop.size > 0 && tiedByTop.size < activeShafts.size) {
     return {
       filterActive: true,
       layers,
@@ -117,14 +119,14 @@ export function resolveTopLayerShafts({
   }
 
   const untiedByTop = new Set();
-  for (let s = 0; s < shafts; s++) {
+  for (const s of activeShafts) {
     if (topTreadles.some((t) => !tieUp[t]?.[s])) {
       untiedByTop.add(s);
     }
   }
 
   const topShafts =
-    untiedByTop.size > 0 && untiedByTop.size < activeCount ? untiedByTop : tiedByTop;
+    untiedByTop.size > 0 && untiedByTop.size < activeShafts.size ? untiedByTop : tiedByTop;
 
   return { filterActive: true, layers, topTreadles, bottomTreadles, topShafts };
 }
@@ -169,18 +171,37 @@ export function computeDrawdownData({
     return pressed;
   };
 
-  const buildRows = (pickList, endList) =>
-    pickList.map((pick) => {
-      const pressed = pressedByPick(pick);
+  const evaluateLayerRow = (layerPressed, endList) => {
+    if (countermarch) {
+      const hasExplicitLift = endList.some((end) => {
+        const s = resolveThreadingShaft(threading[end]);
+        return s >= 0 && layerPressed.some((t) => tieUpStates?.[t]?.[s] === 1);
+      });
+      const hasExplicitSink = endList.some((end) => {
+        const s = resolveThreadingShaft(threading[end]);
+        return s >= 0 && layerPressed.some((t) => tieUpStates?.[t]?.[s] === 2);
+      });
       return endList.map((end) => {
         const shaft = resolveThreadingShaft(threading[end]);
-        const tied = shaft >= 0 && pressed.some((t) => !!tieUp[t]?.[shaft]);
-        const lifted = shaft >= 0 && pressed.some((t) => tieUpStates?.[t]?.[shaft] === 1);
-        return countermarch
-          ? lifted
-          : shaft >= 0 && pressed.length > 0 && (sinkingShaft ? !tied : tied);
+        if (shaft < 0) return false;
+        const lifted = layerPressed.some((t) => tieUpStates?.[t]?.[shaft] === 1);
+        const sunk = layerPressed.some((t) => tieUpStates?.[t]?.[shaft] === 2);
+        if (hasExplicitLift) return lifted;
+        if (hasExplicitSink) return !sunk;
+        return false;
       });
+    }
+
+    return endList.map((end) => {
+      const shaft = resolveThreadingShaft(threading[end]);
+      if (shaft < 0 || layerPressed.length === 0) return false;
+      const tied = layerPressed.some((t) => !!tieUp[t]?.[shaft]);
+      return sinkingShaft ? !tied : tied;
     });
+  };
+
+  const buildRows = (pickList, endList) =>
+    pickList.map((pick) => evaluateLayerRow(pressedByPick(pick), endList));
 
   if (doubleWidth && effectiveTreadles > 0) {
     const resolved = resolveTopLayerShafts({
@@ -206,19 +227,26 @@ export function computeDrawdownData({
 
       const topPickIndices = [];
       const bottomPickIndices = [];
+      const topRows = [];
+      const bottomRows = [];
+
       for (const pick of allPicks) {
         const pressed = pressedByPick(pick);
         if (pressed.length === 0) continue;
-        // Any pick involving a 'B' treadle belongs to Bottom layer (handles direct tie-ups too);
-        // picks pressing only 'T' treadles belong to Top layer.
-        const hasBottom = pressed.some((t) => resolved.layers[t] === 'B');
-        const hasTop = pressed.some((t) => resolved.layers[t] === 'T');
-        if (hasBottom) bottomPickIndices.push(pick);
-        else if (hasTop) topPickIndices.push(pick);
+        // Route T-assigned treadles strictly to Top layer and B-assigned treadles
+        // strictly to Bottom layer; mixed multi-treadle picks contribute each layer's
+        // assigned treadles to its own quadrant without dropping or duplicating either.
+        const topPressed = pressed.filter((t) => resolved.layers[t] !== 'B');
+        const bottomPressed = pressed.filter((t) => resolved.layers[t] === 'B');
+        if (topPressed.length > 0) {
+          topPickIndices.push(pick);
+          topRows.push(evaluateLayerRow(topPressed, topEndIndices));
+        }
+        if (bottomPressed.length > 0) {
+          bottomPickIndices.push(pick);
+          bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
+        }
       }
-
-      const topRows = buildRows(topPickIndices, topEndIndices);
-      const bottomRows = buildRows(bottomPickIndices, bottomEndIndices);
 
       return {
         rows: topRows,
