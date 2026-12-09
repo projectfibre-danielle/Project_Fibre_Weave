@@ -126,7 +126,7 @@ export default function DrawdownGrid({
       >
         <span>{doubleWidth ? 'Drawdown · Double Width' : 'Drawdown'}</span>
         {filtered && (
-          <span className="rounded-full bg-primary/10 px-1.5 py-0.2 text-[10px] font-medium normal-case tracking-normal text-primary tabular-nums">
+          <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none normal-case tracking-normal text-primary tabular-nums">
             T {topCols}×{topRows} · B {bottomCols}×{bottomRows}
           </span>
         )}
