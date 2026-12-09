@@ -11,30 +11,30 @@ const SECTIONS = [
     label: 'Drafting',
     figure: 'overview',
     secondaryFigure: 'doubleWidth',
-    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the top toolbar to reveal T / B treadle layer buttons and preview only the Top layer (T) in the drawdown.',
+    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the main toolbar to reveal T / B layer buttons above the tie-up and split the drawdown into Top layer (T, top-right) and Bottom layer (B, bottom-left).',
     groups: [
       {
         title: 'Reading the four draft grids',
         tips: [
           'Threading (top left) shows which shaft carries each warp end, read from right to left starting at warp end 1, with the Warp colors bar and repeat brackets directly above.',
-          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom and Countermarch Loom toggles right above it.',
+          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom and Countermarch Loom toggles (plus T / B layer toggles in Double Width mode) right above it.',
           'Treadling (bottom right) shows which treadle is pressed for each weft pick from top to bottom, flanked by the vertical Weft bar and repeat brackets.',
           'Drawdown (bottom left) previews the woven cloth in real time as you edit threading, tie-up, treadling, or yarn colors.',
         ],
       },
       {
-        title: 'Double Width toggle, T / B treadles & top-layer drawdown',
+        title: 'Double Width toggle, T / B treadles & split drawdown',
         tips: [
-          'Click Double Width in the top toolbar to activate the Double Width Reed Sley Plan and reveal a T / B toggle button directly above each treadle column.',
-          'Tap any treadle column header to assign that pedal to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown filters to show only the Top layer (T) picks and warp ends while keeping your full draft intact underneath.',
-          'Compatible with every loom mode: Rising Shaft vs. Sinking Shaft accurately inverts warp-up and weft-up interlacements on the Top layer without flipping Top and Bottom layers; Countermarch uses lifted (O) shafts on T treadles; and Multi-peddle treats picks using only T treadles as Top picks and picks including any B treadle as Bottom picks.',
-          'Click Double Width again to turn it off, hide the T / B toggles, and restore the full two-layer drawdown without losing any threading, tie-up, treadling, or T / B assignments.',
+          'Click Double Width in the main toolbar (beside Tabletop/multiple treadle peddles at once) to activate the Double Width Reed Sley Plan and reveal a T / B layer toggle directly above each tie-up column (below Sinking Shaft Loom and Countermarch Loom).',
+          'Tap any T / B button above the tie-up to assign that treadle to the Top layer (T) or Bottom layer (B). Top-layer vs. bottom-layer activity is derived dynamically from those T / B assignments and your tie-up—when at least one treadle is set to B, the Drawdown splits to show the Top layer (T) in the top-right and the Bottom layer (B) in the bottom-left while keeping your full draft intact underneath.',
+          'Compatible with every loom mode: Rising Shaft vs. Sinking Shaft accurately inverts warp-up and weft-up interlacements in both Top (T) and Bottom (B) quadrants without swapping layers; Countermarch uses lifted (O) shafts to derive layer activity and shed heights; and Multi-peddle treats picks using only T treadles as Top picks and picks including any B treadle as Bottom picks.',
+          'Click Double Width again to turn it off, hide the T / B toggles above the tie-up, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, or T / B assignments.',
         ],
       },
       {
         title: 'Loom setup, quick draws & turn draft',
         tips: [
-          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–200), or toggle Sinking Shaft, Countermarch, Multi-peddle, and Double Width.',
+          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–200), or toggle Sinking Shaft, Countermarch, and Multi-peddle (Double Width sits right in the main toolbar).',
           'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
           'Turn on Multiple peddles when weaving on a table loom or pressing more than one treadle per pick.',
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
@@ -109,10 +109,10 @@ const SECTIONS = [
       {
         title: 'Double-Width Weaving',
         tips: [
-          'Toggle Double Width anytime from the top toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
+          'Toggle Double Width anytime from the main toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
           'Enter your single-layer cloth EPI and full unfolded width: Enter the actual finished single-layer EPI (or EPC) of your cloth and the full unfolded width (for example, 60" wide at 8 EPI), rather than manually doubling the EPI in Project Notes.',
           'Why the app keeps single-layer EPI: Keeping your single-layer EPI ensures total warp ends, winding counts, and yarn yardage/meterage remain accurate for the full unfolded cloth.',
-          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan so both layers share each dent, reveals T / B treadle layer toggles above Treadling, and filters the Drawdown to preview only the Top layer (T). Toggle it off anytime to revert to the full drawdown and single-layer sleying.',
+          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan so both layers share each dent, reveals T / B treadle layer toggles above the Tie-up (below Sinking Shaft Loom and Countermarch Loom), and splits the Drawdown into Top layer (T) in the top-right and Bottom layer (B) in the bottom-left. Toggle it off anytime to revert to the full single-grid drawdown and single-layer sleying.',
         ],
       },
       {
@@ -217,7 +217,7 @@ const SECTIONS = [
         tips: [
           'Choose File → Save as .wif to download a standard Weaving Interchange Format file for sharing or opening in other weaving apps.',
           'Import .wif files from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library.',
-          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids, yarn colors, repeat brackets, loom badges, and Project Notes.',
+          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including the Top-Right / Bottom-Left split drawdown when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes.',
         ],
       },
     ],

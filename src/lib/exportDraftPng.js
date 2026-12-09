@@ -391,10 +391,12 @@ export async function exportDraftPng({
     treadleLayers,
     mirror: true,
   });
-  const filteredCols = drawdownData.endIndices.length;
-  const filteredRows = drawdownData.pickIndices.length;
-  const filteredDrawdownW = filteredCols * CELL;
-  const filteredDrawdownH = filteredRows * CELL;
+  const topCols = drawdownData.top.endIndices.length;
+  const topRows = drawdownData.top.pickIndices.length;
+  const bottomCols = drawdownData.bottom.endIndices.length;
+  const bottomRows = drawdownData.bottom.pickIndices.length;
+  const splitDrawdownW = drawdownData.filtered ? (bottomCols + topCols) * CELL : drawdownW;
+  const splitDrawdownH = drawdownData.filtered ? (topRows + bottomRows) * CELL : treadlingH;
 
   const positionedThreadingBrackets = assignBracketLanes(threadingBrackets);
   const hBracketLanes = positionedThreadingBrackets.length
@@ -419,7 +421,8 @@ export async function exportDraftPng({
   const topLeftH = hBracketsH + warpBarBlockH + threadingBlockH;
 
   const loomModeLines = (sinkingShaft ? 1 : 0) + (countermarch ? 1 : 0) + (doubleWidth ? 1 : 0);
-  const topRightH = loomModeLines * 16 + threadingH + 16;
+  const treadleLayerBarH = doubleWidth ? CELL + 6 : 0;
+  const topRightH = loomModeLines * 16 + treadleLayerBarH + threadingH + 16;
   const topRowH = Math.max(topLeftH, topRightH);
 
   const draftTotalW = drawdownW + GAP + Math.max(tieUpW, treadles * CELL) + GAP + CELL + (rightBracketsW ? GAP + rightBracketsW : 0);
@@ -451,9 +454,9 @@ export async function exportDraftPng({
   if (badgeRows.length) headerH += badgeRows.length * 24 + 2;
   headerH += 16;
 
-  const treadleLayerBarH = doubleWidth ? CELL + 6 : 0;
-  const emptyFilteredHintH = filteredCols === 0 || filteredRows === 0 ? 64 : 0;
-  const bottomRowH = 16 + treadleLayerBarH + Math.max(filteredDrawdownH, emptyFilteredHintH, treadlingH);
+  const hasSplitContent = (topCols > 0 && topRows > 0) || (bottomCols > 0 && bottomRows > 0);
+  const emptyFilteredHintH = drawdownData.filtered && !hasSplitContent ? 64 : 0;
+  const bottomRowH = 16 + Math.max(splitDrawdownH, emptyFilteredHintH, treadlingH);
 
   // Notes geometry (pre-wrapped per column so wide values like Double Width sleying never overlap)
   const notesData = buildNotesData({
@@ -674,9 +677,10 @@ export async function exportDraftPng({
   ctx.font = `600 10px ${fontStack}`;
   ctx.fillText('THREADING', leftX + threadingW / 2, threadingLabelY);
 
-  // Tie-up (top right)
+  // Tie-up (top right) with T / B bar above Tie-up and loom mode labels above that
   const tieUpY = threadingY;
-  let modeLabelY = tieUpY - 14;
+  const layerBarY = tieUpY - 6 - CELL;
+  let modeLabelY = (doubleWidth ? layerBarY : tieUpY) - 14;
   ctx.font = `600 9px ${fontStack}`;
   ctx.fillStyle = theme.labelInk;
   ctx.textAlign = 'left';
@@ -690,6 +694,27 @@ export async function exportDraftPng({
   }
   if (sinkingShaft) {
     ctx.fillText('✓ Sinking Shaft Loom', rightX, modeLabelY);
+  }
+
+  // T / B treadle layer bar directly above Tie-up columns when Double Width is active
+  if (doubleWidth) {
+    for (let t = 0; t < treadles; t++) {
+      const layer = treadleLayers[t] === 'B' ? 'B' : 'T';
+      const lx = rightX + t * CELL;
+      ctx.fillStyle = layer === 'T' ? theme.primary : '#ffffff';
+      ctx.fillRect(lx, layerBarY, CELL, CELL);
+      ctx.strokeStyle = theme.cellGridLine;
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(lx, layerBarY, CELL, CELL);
+      ctx.fillStyle = layer === 'T' ? '#ffffff' : theme.muted;
+      ctx.font = `700 10px ${fontStack}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(layer, lx + CELL / 2, layerBarY + CELL / 2 + 0.5);
+    }
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rightX, layerBarY, tieUpW, CELL);
   }
 
   for (let r = 0; r < shafts; r++) {
@@ -729,20 +754,19 @@ export async function exportDraftPng({
 
   // ── Bottom Row: Drawdown + Treadling + Weft + Brackets ────────────────────
   const bottomY = topRowBottom + 10;
-  const layerBarY = bottomY + 16;
-  const gridStartY = layerBarY + treadleLayerBarH;
+  const gridStartY = bottomY + 16;
 
   // Labels (ensure Drawdown label never spills onto Treadling on narrow drafts)
   ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  const drawdownLabelFull = doubleWidth ? 'DRAWDOWN · TOP (T)' : 'DRAWDOWN';
+  const drawdownLabelFull = doubleWidth ? 'DRAWDOWN · T/B SPLIT' : 'DRAWDOWN';
   const drawdownLabel =
     ctx.measureText(drawdownLabelFull).width <= drawdownW - 4
       ? drawdownLabelFull
       : doubleWidth
-        ? 'TOP (T)'
+        ? 'T / B'
         : 'DRAWDOWN';
   ctx.fillText(drawdownLabel, leftX + drawdownW / 2, bottomY);
   ctx.fillText('TREADLING', rightX + tieUpW / 2, bottomY);
@@ -750,37 +774,18 @@ export async function exportDraftPng({
   const weftX = rightX + tieUpW + GAP;
   ctx.fillText('WEFT', weftX + CELL / 2, bottomY);
 
-  // T / B treadle layer bar directly above Treadling columns when Double Width is active
-  if (doubleWidth) {
-    for (let t = 0; t < treadles; t++) {
-      const layer = treadleLayers[t] === 'B' ? 'B' : 'T';
-      const lx = rightX + t * CELL;
-      ctx.fillStyle = layer === 'T' ? theme.primary : '#ffffff';
-      ctx.fillRect(lx, layerBarY, CELL, CELL);
-      ctx.strokeStyle = theme.cellGridLine;
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(lx, layerBarY, CELL, CELL);
-      ctx.fillStyle = layer === 'T' ? '#ffffff' : theme.muted;
-      ctx.font = `700 10px ${fontStack}`;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      ctx.fillText(layer, lx + CELL / 2, layerBarY + CELL / 2 + 0.5);
-    }
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rightX, layerBarY, tieUpW, CELL);
-  }
+  const drawLayerBlock = (rowsData, endIndices, pickIndices, originX, originY) => {
+    const rCount = pickIndices.length;
+    const cCount = endIndices.length;
+    if (rCount === 0 || cCount === 0) return;
 
-  // Drawdown cells (Top-Layer-Only when Double Width is active)
-  const drawdownOriginX = drawdownData.filtered ? leftX + drawdownW - filteredDrawdownW : leftX;
-  if (filteredCols > 0 && filteredRows > 0) {
-    for (let rowIdx = 0; rowIdx < filteredRows; rowIdx++) {
-      const pick = drawdownData.pickIndices[rowIdx];
-      for (let colIdx = 0; colIdx < filteredCols; colIdx++) {
-        const warpUp = drawdownData.rows[rowIdx][colIdx];
-        const end = drawdownData.endIndices[colIdx];
-        const cx = drawdownOriginX + colIdx * CELL;
-        const cy = gridStartY + rowIdx * CELL;
+    for (let rowIdx = 0; rowIdx < rCount; rowIdx++) {
+      const pick = pickIndices[rowIdx];
+      for (let colIdx = 0; colIdx < cCount; colIdx++) {
+        const warpUp = rowsData[rowIdx][colIdx];
+        const end = endIndices[colIdx];
+        const cx = originX + colIdx * CELL;
+        const cy = originY + rowIdx * CELL;
         const color = warpUp
           ? (draft.warpColors[end] || theme.thread)
           : (draft.weftColors[pick] || theme.accentLine);
@@ -789,24 +794,29 @@ export async function exportDraftPng({
         // Draw seam lines only where float changes
         ctx.strokeStyle = theme.seam;
         ctx.lineWidth = 0.75;
-        if (rowIdx === 0 || drawdownData.rows[rowIdx - 1][colIdx] !== warpUp) {
+        if (rowIdx === 0 || rowsData[rowIdx - 1][colIdx] !== warpUp) {
           ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + CELL, cy); ctx.stroke();
         }
-        if (rowIdx === filteredRows - 1 || drawdownData.rows[rowIdx + 1][colIdx] !== warpUp) {
+        if (rowIdx === rCount - 1 || rowsData[rowIdx + 1][colIdx] !== warpUp) {
           ctx.beginPath(); ctx.moveTo(cx, cy + CELL); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
         }
-        if (colIdx === 0 || drawdownData.rows[rowIdx][colIdx - 1] !== warpUp) {
+        if (colIdx === 0 || rowsData[rowIdx][colIdx - 1] !== warpUp) {
           ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + CELL); ctx.stroke();
         }
-        if (colIdx === filteredCols - 1 || drawdownData.rows[rowIdx][colIdx + 1] !== warpUp) {
+        if (colIdx === cCount - 1 || rowsData[rowIdx][colIdx + 1] !== warpUp) {
           ctx.beginPath(); ctx.moveTo(cx + CELL, cy); ctx.lineTo(cx + CELL, cy + CELL); ctx.stroke();
         }
       }
     }
     ctx.strokeStyle = theme.border;
     ctx.lineWidth = 1;
-    ctx.strokeRect(drawdownOriginX, gridStartY, filteredDrawdownW, filteredDrawdownH);
-  } else {
+    ctx.strokeRect(originX, originY, cCount * CELL, rCount * CELL);
+  };
+
+  // Drawdown cells: standard full grid or split Top-Right (T) / Bottom-Left (B)
+  if (!drawdownData.filtered) {
+    drawLayerBlock(drawdownData.rows, drawdownData.endIndices, drawdownData.pickIndices, leftX, gridStartY);
+  } else if (!hasSplitContent) {
     ctx.strokeStyle = theme.border;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
@@ -816,7 +826,63 @@ export async function exportDraftPng({
     ctx.font = `500 10px ${fontStack}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
-    ctx.fillText('No Top (T) layer picks/ends', leftX + drawdownW / 2, gridStartY + emptyFilteredHintH / 2);
+    ctx.fillText('Assign T/B treadles & tie-up to split drawdown', leftX + drawdownW / 2, gridStartY + emptyFilteredHintH / 2);
+  } else {
+    const splitOriginX = leftX + drawdownW - splitDrawdownW;
+    const bottomLayerW = bottomCols * CELL;
+    const topLayerW = topCols * CELL;
+    const topLayerH = topRows * CELL;
+    const bottomLayerH = bottomRows * CELL;
+
+    // Empty Top-Left quadrant spacer + optional non-overlapping indicator
+    if (bottomLayerW > 0 && topLayerH > 0) {
+      ctx.strokeStyle = theme.cellGridLine;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(splitOriginX, gridStartY, bottomLayerW, topLayerH);
+      ctx.setLineDash([]);
+      ctx.font = `600 9px ${fontStack}`;
+      if (ctx.measureText('TOP (T) →').width <= bottomLayerW - 10 && topLayerH >= 24) {
+        ctx.fillStyle = theme.muted;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText('TOP (T) →', splitOriginX + bottomLayerW / 2, gridStartY + topLayerH / 2);
+      }
+    }
+
+    // Top-Right: Top Layer (T)
+    drawLayerBlock(
+      drawdownData.top.rows,
+      drawdownData.top.endIndices,
+      drawdownData.top.pickIndices,
+      splitOriginX + bottomLayerW,
+      gridStartY
+    );
+
+    // Bottom-Left: Bottom Layer (B)
+    drawLayerBlock(
+      drawdownData.bottom.rows,
+      drawdownData.bottom.endIndices,
+      drawdownData.bottom.pickIndices,
+      splitOriginX,
+      gridStartY + topLayerH
+    );
+
+    // Empty Bottom-Right quadrant spacer + optional non-overlapping indicator
+    if (topLayerW > 0 && bottomLayerH > 0) {
+      ctx.strokeStyle = theme.cellGridLine;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(splitOriginX + bottomLayerW, gridStartY + topLayerH, topLayerW, bottomLayerH);
+      ctx.setLineDash([]);
+      ctx.font = `600 9px ${fontStack}`;
+      if (ctx.measureText('← BOTTOM (B)').width <= topLayerW - 10 && bottomLayerH >= 24) {
+        ctx.fillStyle = theme.muted;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText('← BOTTOM (B)', splitOriginX + bottomLayerW + topLayerW / 2, gridStartY + topLayerH + bottomLayerH / 2);
+      }
+    }
   }
 
   // Treadling cells

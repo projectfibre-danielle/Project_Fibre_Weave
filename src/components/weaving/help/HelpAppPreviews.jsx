@@ -243,11 +243,8 @@ function ExportsPreview() {
   return (
     <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border/70 pb-2.5 font-body text-[10px]">
-        <span className="font-heading text-sm text-foreground">Editor toolbar &amp; PNG sheet</span>
+        <span className="font-heading text-sm text-foreground">Editor toolbars &amp; PNG sheet</span>
         <div className="flex flex-wrap items-center gap-1">
-          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
-            Double Width
-          </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <FileCode2 className="h-2.5 w-2.5" /> File (.wif)
           </span>

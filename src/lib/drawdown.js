@@ -130,9 +130,10 @@ export function resolveTopLayerShafts({
 }
 
 /**
- * Compute drawdown grid cells and filtered end/pick indices.
+ * Compute drawdown grid cells and split Top (T) / Bottom (B) layer data.
  * When doubleWidth is active and at least one treadle is assigned 'B',
- * only Top-layer picks and Top-layer warp ends are returned.
+ * returns separate `top` (Top-Right) and `bottom` (Bottom-Left) grids
+ * along with legacy `rows`/`endIndices`/`pickIndices` aliases for `top`.
  */
 export function computeDrawdownData({
   threading = [],
@@ -159,9 +160,27 @@ export function computeDrawdownData({
   );
   const allPicks = Array.from({ length: weftPicks }, (_, pick) => pick);
 
-  let filterActive = false;
-  let endIndices = baseEndOrder;
-  let pickIndices = allPicks;
+  const pressedByPick = (pick) => {
+    const pressed = [];
+    const len = treadling[pick]?.length || effectiveTreadles;
+    for (let t = 0; t < len; t++) {
+      if (treadling[pick]?.[t]) pressed.push(t);
+    }
+    return pressed;
+  };
+
+  const buildRows = (pickList, endList) =>
+    pickList.map((pick) => {
+      const pressed = pressedByPick(pick);
+      return endList.map((end) => {
+        const shaft = resolveThreadingShaft(threading[end]);
+        const tied = shaft >= 0 && pressed.some((t) => !!tieUp[t]?.[shaft]);
+        const lifted = shaft >= 0 && pressed.some((t) => tieUpStates?.[t]?.[shaft] === 1);
+        return countermarch
+          ? lifted
+          : shaft >= 0 && pressed.length > 0 && (sinkingShaft ? !tied : tied);
+      });
+    });
 
   if (doubleWidth && effectiveTreadles > 0) {
     const resolved = resolveTopLayerShafts({
@@ -176,48 +195,65 @@ export function computeDrawdownData({
     });
 
     if (resolved.filterActive) {
-      filterActive = true;
-      endIndices = baseEndOrder.filter((end) => {
+      const topEndIndices = baseEndOrder.filter((end) => {
         const shaft = resolveThreadingShaft(threading[end]);
         return shaft >= 0 && resolved.topShafts.has(shaft);
       });
-
-      pickIndices = allPicks.filter((pick) => {
-        const pressed = [];
-        for (let t = 0; t < effectiveTreadles; t++) {
-          if (treadling[pick]?.[t]) pressed.push(t);
-        }
-        if (pressed.length === 0) return false;
-        // Multi-treadle compatibility: a Bottom pick in direct tie-up often lifts
-        // Top treadles/shafts alongside a Bottom treadle. Any pick involving a
-        // 'B' treadle belongs to the Bottom layer; Top picks use only 'T' treadles.
-        const hasTop = pressed.some((t) => resolved.layers[t] === 'T');
-        const hasBottom = pressed.some((t) => resolved.layers[t] === 'B');
-        return hasTop && !hasBottom;
+      const bottomEndIndices = baseEndOrder.filter((end) => {
+        const shaft = resolveThreadingShaft(threading[end]);
+        return shaft >= 0 && !resolved.topShafts.has(shaft);
       });
+
+      const topPickIndices = [];
+      const bottomPickIndices = [];
+      for (const pick of allPicks) {
+        const pressed = pressedByPick(pick);
+        if (pressed.length === 0) continue;
+        // Any pick involving a 'B' treadle belongs to Bottom layer (handles direct tie-ups too);
+        // picks pressing only 'T' treadles belong to Top layer.
+        const hasBottom = pressed.some((t) => resolved.layers[t] === 'B');
+        const hasTop = pressed.some((t) => resolved.layers[t] === 'T');
+        if (hasBottom) bottomPickIndices.push(pick);
+        else if (hasTop) topPickIndices.push(pick);
+      }
+
+      const topRows = buildRows(topPickIndices, topEndIndices);
+      const bottomRows = buildRows(bottomPickIndices, bottomEndIndices);
+
+      return {
+        rows: topRows,
+        endIndices: topEndIndices,
+        pickIndices: topPickIndices,
+        filtered: true,
+        top: {
+          rows: topRows,
+          endIndices: topEndIndices,
+          pickIndices: topPickIndices,
+        },
+        bottom: {
+          rows: bottomRows,
+          endIndices: bottomEndIndices,
+          pickIndices: bottomPickIndices,
+        },
+      };
     }
   }
 
-  const rows = pickIndices.map((pick) => {
-    const pressed = [];
-    for (let t = 0; t < (treadling[pick]?.length || effectiveTreadles); t++) {
-      if (treadling[pick]?.[t]) pressed.push(t);
-    }
-
-    return endIndices.map((end) => {
-      const shaft = resolveThreadingShaft(threading[end]);
-      const tied = shaft >= 0 && pressed.some((t) => !!tieUp[t]?.[shaft]);
-      const lifted = shaft >= 0 && pressed.some((t) => tieUpStates?.[t]?.[shaft] === 1);
-      return countermarch
-        ? lifted
-        : shaft >= 0 && pressed.length > 0 && (sinkingShaft ? !tied : tied);
-    });
-  });
-
+  const fullRows = buildRows(allPicks, baseEndOrder);
   return {
-    rows,
-    endIndices,
-    pickIndices,
-    filtered: filterActive,
+    rows: fullRows,
+    endIndices: baseEndOrder,
+    pickIndices: allPicks,
+    filtered: false,
+    top: {
+      rows: fullRows,
+      endIndices: baseEndOrder,
+      pickIndices: allPicks,
+    },
+    bottom: {
+      rows: [],
+      endIndices: [],
+      pickIndices: [],
+    },
   };
 }

@@ -31,6 +31,7 @@ import DraftHistory from '@/components/weaving/DraftHistory';
 import HelpDialog from '@/components/weaving/HelpDialog';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
+import DoubleWidthToggle from '@/components/weaving/DoubleWidthToggle';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
 const DEFAULT_WEFT_COLOR = '#e8b4c8';
@@ -1093,11 +1094,9 @@ export default function DraftEditor() {
           sinkingShaft={sinkingShaft}
           countermarch={countermarch}
           multipleTreadles={multipleTreadles}
-          doubleWidth={Boolean(projectNotes.double_width)}
           onToggleSinkingShaft={() => setSinkingShaft((v) => !v)}
           onToggleCountermarch={handleToggleCountermarch}
           onToggleMultipleTreadles={() => setMultipleTreadles((v) => !v)}
-          onToggleDoubleWidth={handleToggleDoubleWidth}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo}
@@ -1180,6 +1179,10 @@ export default function DraftEditor() {
             checked={multipleTreadles}
             onChange={() => setMultipleTreadles((v) => !v)}
             disabled={countermarch}
+          />
+          <DoubleWidthToggle
+            checked={Boolean(projectNotes.double_width)}
+            onChange={handleToggleDoubleWidth}
           />
           <div className="h-5 w-px bg-border" />
 
