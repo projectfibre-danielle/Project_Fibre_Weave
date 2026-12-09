@@ -22,7 +22,7 @@ import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePo
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
-import { resizeDraftState } from '@/lib/resizeDraft';
+import { resizeDraftState, resizeWarpCount } from '@/lib/resizeDraft';
 import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
@@ -337,11 +337,17 @@ export default function DraftEditor() {
   };
 
   const handleSettingsChange = ({ shafts, treadles, warpEnds, weftPicks }) => {
-    const newState = resizeDraftState(
-      draft,
-      { shafts, treadles, warpEnds, weftPicks },
-      { defaultWarpColor: DEFAULT_WARP_COLOR, defaultWeftColor: DEFAULT_WEFT_COLOR }
-    );
+    const onlyWarpChanged =
+      shafts === draft.shafts &&
+      treadles === draft.treadles &&
+      weftPicks === draft.weftPicks;
+    const newState = onlyWarpChanged
+      ? resizeWarpCount(draft, warpEnds, { defaultWarpColor: DEFAULT_WARP_COLOR })
+      : resizeDraftState(
+          draft,
+          { shafts, treadles, warpEnds, weftPicks },
+          { defaultWarpColor: DEFAULT_WARP_COLOR, defaultWeftColor: DEFAULT_WEFT_COLOR }
+        );
     if (cp.mode !== null) cp.cancel();
     pushState(newState);
   };
