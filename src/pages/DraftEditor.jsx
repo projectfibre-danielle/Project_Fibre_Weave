@@ -18,10 +18,12 @@ import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat, RotateCw } from 'lucide-react';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat, RotateCw, FlipHorizontal2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
+import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
+import { mirrorDraftParts } from '@/lib/mirrorDraft';
 import { resizeDraftState, resizeWarpCount } from '@/lib/resizeDraft';
 import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
@@ -149,6 +151,7 @@ export default function DraftEditor() {
   const [newDraftOpen, setNewDraftOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [turnDraftOpen, setTurnDraftOpen] = useState(false);
+  const [mirrorDraftOpen, setMirrorDraftOpen] = useState(false);
   const [limitMessage, setLimitMessage] = useState('');
   const draftRef = useRef(null);
   const queryClient = useQueryClient();
@@ -443,6 +446,16 @@ export default function DraftEditor() {
       nextColors = Array(count).fill(color);
     }
     pushState({ ...draft, [key]: nextColors });
+  };
+
+  const handleCopyColorsToBoth = (source) => {
+    if (source === 'warp') {
+      setActiveWeftColor(activeWarpColor);
+      toast.success('Weft paint color matched to Warp');
+    } else {
+      setActiveWarpColor(activeWeftColor);
+      toast.success('Warp paint color matched to Weft');
+    }
   };
 
   // Paint the active color (solid, ombré, or marled) — or the armed brush — on the dragged span
@@ -809,6 +822,13 @@ export default function DraftEditor() {
     }
   };
 
+  const handleApplyMirror = (selection) => {
+    const mirrored = mirrorDraftParts(draft, selection);
+    if (cp.mode !== null) cp.cancel();
+    pushState(mirrored);
+    toast.success('Mirror applied');
+  };
+
   const handleSelectPalette = (colors, name, id = null) => {
     const safeColors = Array.isArray(colors) ? colors : [];
     if (safeColors.length > 0) {
@@ -1098,6 +1118,12 @@ export default function DraftEditor() {
         </DialogContent>
       </Dialog>
 
+      <MirrorDraftDialog
+        open={mirrorDraftOpen}
+        onOpenChange={setMirrorDraftOpen}
+        onApply={handleApplyMirror}
+      />
+
       <div className="max-w-7xl mx-auto space-y-4">
         <h1 className="sr-only">Project Fibre: Weave — Multi-Shaft Weaving Draft Editor</h1>
         {/* Toolbar */}
@@ -1146,28 +1172,54 @@ export default function DraftEditor() {
 
         {/* Color + tool controls */}
         <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
-          <ColorPicker
-            color={activeWarpColor}
-            onChange={setActiveWarpColor}
-            label="Warp"
-            unit="ends"
-            onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
-            onFillAll={() => handleFillAll('warp')}
-            swatches={activePalette?.colors}
-            swatchName={activePalette?.name}
-            onClearSwatches={() => setActivePalette(null)}
-          />
-          <ColorPicker
-            color={activeWeftColor}
-            onChange={setActiveWeftColor}
-            label="Weft"
-            unit="picks"
-            onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
-            onFillAll={() => handleFillAll('weft')}
-            swatches={activePalette?.colors}
-            swatchName={activePalette?.name}
-            onClearSwatches={() => setActivePalette(null)}
-          />
+          <div className="flex items-center gap-1.5" role="group" aria-label="Warp color controls">
+            <ColorPicker
+              color={activeWarpColor}
+              onChange={setActiveWarpColor}
+              label="Warp"
+              unit="ends"
+              onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
+              onFillAll={() => handleFillAll('warp')}
+              onCopyToBoth={() => handleCopyColorsToBoth('warp')}
+              swatches={activePalette?.colors}
+              swatchName={activePalette?.name}
+              onClearSwatches={() => setActivePalette(null)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleCopyColorsToBoth('warp')}
+              title="Set Weft paint box color to match Warp paint box color"
+              className="rounded-full h-8 px-2.5 gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
+            >
+              <Copy className="w-3 h-3" /> Copy to Both Warp &amp; Weft
+            </Button>
+          </div>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Weft color controls">
+            <ColorPicker
+              color={activeWeftColor}
+              onChange={setActiveWeftColor}
+              label="Weft"
+              unit="picks"
+              onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
+              onFillAll={() => handleFillAll('weft')}
+              onCopyToBoth={() => handleCopyColorsToBoth('weft')}
+              swatches={activePalette?.colors}
+              swatchName={activePalette?.name}
+              onClearSwatches={() => setActivePalette(null)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleCopyColorsToBoth('weft')}
+              title="Set Warp paint box color to match Weft paint box color"
+              className="rounded-full h-8 px-2.5 gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
+            >
+              <Copy className="w-3 h-3" /> Copy to Both Warp &amp; Weft
+            </Button>
+          </div>
           {yarnBrush && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
               <Sparkles className="w-3.5 h-3.5 text-primary" />
@@ -1319,6 +1371,15 @@ export default function DraftEditor() {
             className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap"
           >
             <RotateCw className="w-3.5 h-3.5" /> Turn Draft
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setMirrorDraftOpen(true)}
+            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
+          >
+            <FlipHorizontal2 className="w-3.5 h-3.5" /> Mirror / Flip
           </Button>
           <div className="h-5 w-px bg-border" />
           <PaletteManager
