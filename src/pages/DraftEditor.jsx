@@ -587,24 +587,43 @@ export default function DraftEditor() {
     }
   };
 
-  const handleImport = ({ title: t, notes: n, state, multipleTreadles: multi, doubleWidth: importedDw, foldSide: importedFold }) => {
+  const handleImport = ({
+    title: t,
+    notes: n,
+    state,
+    sinkingShaft: importedSinking = false,
+    countermarch: importedCountermarch = false,
+    multipleTreadles: multi = false,
+    doubleWidth: importedDw = false,
+    foldSide: importedFold = 'left',
+    projectNotes: importedProjectNotes = null,
+  }) => {
+    const nextCountermarch = Boolean(importedCountermarch);
+    const nextSinking = nextCountermarch ? false : Boolean(importedSinking);
+    const nextMulti = nextCountermarch ? false : Boolean(multi);
+    const normalizedTieUpStates = Array.isArray(state?.tieUpStates)
+      ? state.tieUpStates
+      : (state?.tieUp || []).map((row) => row.map((v) => (v ? 1 : 0)));
+
     setLimitMessage('');
     setDraftId(null);
-    setTitle(t);
-    setNotes(n);
+    setTitle(t || 'Imported Draft');
+    setNotes(n || '');
     setProjectNotes({
       ...EMPTY_PROJECT_NOTES,
-      double_width: Boolean(importedDw),
-      fold_side: importedFold === 'right' ? 'right' : 'left',
+      ...(importedProjectNotes && typeof importedProjectNotes === 'object' ? importedProjectNotes : {}),
+      double_width: Boolean(importedDw ?? importedProjectNotes?.double_width),
+      fold_side: (importedFold ?? importedProjectNotes?.fold_side) === 'right' ? 'right' : 'left',
     });
-    setCountermarch(false);
-    // An imported file that presses several peddles per pick switches the mode on.
-    if (multi) setMultipleTreadles(true);
+    setSinkingShaft(nextSinking);
+    setCountermarch(nextCountermarch);
+    setMultipleTreadles(nextMulti);
     pushState({
       ...state,
+      tieUpStates: normalizedTieUpStates,
       treadleLayers: normalizeTreadleLayers(state.treadleLayers, state.treadles),
-      threadingBrackets: [],
-      treadlingBrackets: [],
+      threadingBrackets: Array.isArray(state.threadingBrackets) ? state.threadingBrackets : [],
+      treadlingBrackets: Array.isArray(state.treadlingBrackets) ? state.treadlingBrackets : [],
     });
     syncActiveColors(state);
   };
@@ -791,14 +810,16 @@ export default function DraftEditor() {
   };
 
   const handleSelectPalette = (colors, name, id = null) => {
-    if (!colors?.length) return;
-    setActiveWarpColor(colors[0]);
-    if (colors.length > 1) setActiveWeftColor(colors[1]);
+    const safeColors = Array.isArray(colors) ? colors : [];
+    if (safeColors.length > 0) {
+      setActiveWarpColor(safeColors[0]);
+      if (safeColors.length > 1) setActiveWeftColor(safeColors[1]);
+    }
     if (!id || id === '__default__' || name === 'Default colors') {
       setActivePalette(null);
       return;
     }
-    setActivePalette({ id, name: name || 'Palette', colors });
+    setActivePalette({ id, name: name || 'Palette', colors: safeColors });
     if (String(name || '').trim().toLowerCase() === 'stash') {
       setProjectNotes((prev) => {
         const list = prev.yarn_details || [];
@@ -1310,6 +1331,11 @@ export default function DraftEditor() {
             draft={draft}
             title={title}
             notes={notes}
+            author={user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''}
+            projectNotes={projectNotes}
+            sinkingShaft={sinkingShaft}
+            countermarch={countermarch}
+            multipleTreadles={multipleTreadles}
             onImport={handleImport}
             onOpenFile={handleOpenDraftFile}
           />

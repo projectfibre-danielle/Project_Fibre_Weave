@@ -6,12 +6,31 @@ import { toast } from 'sonner';
 import { draftFromText } from '@/lib/draftFile';
 import { draftToWif } from '@/lib/wif';
 
-export default function DraftFileMenu({ draft, title, notes, onImport, onOpenFile }) {
+export default function DraftFileMenu({
+  draft,
+  title,
+  notes,
+  author = '',
+  projectNotes = null,
+  sinkingShaft = false,
+  countermarch = false,
+  multipleTreadles = false,
+  onImport,
+  onOpenFile,
+}) {
   const inputRef = useRef(null);
 
   const handleExport = () => {
     try {
-      const wif = draftToWif(draft, title, notes);
+      const wif = draftToWif(draft, title, notes, {
+        author,
+        projectNotes,
+        sinkingShaft,
+        countermarch,
+        multipleTreadles,
+        doubleWidth: Boolean(projectNotes?.double_width),
+        foldSide: projectNotes?.fold_side === 'right' ? 'right' : 'left',
+      });
       const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
       const filename = `${safeName}.wif`;
 
