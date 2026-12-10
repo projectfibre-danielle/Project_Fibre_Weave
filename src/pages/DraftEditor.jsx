@@ -905,7 +905,9 @@ export default function DraftEditor() {
 
   // Turning countermarch on keeps whatever tie-up already exists as lifted shafts.
   const handleToggleCountermarch = () => {
-    if (!countermarch) {
+    const next = !countermarch;
+    if (next) {
+      setSinkingShaft(false);
       // A countermarch loom uses one treadle peddle per pick, so the multi-peddle option goes off.
       setMultipleTreadles(false);
       const states = draft.tieUpStates || createEmptyNumberGrid(draft.treadles, draft.shafts);
@@ -914,7 +916,7 @@ export default function DraftEditor() {
         pushState({ ...draft, tieUpStates: draft.tieUp.map((row) => row.map((v) => (v ? 1 : 0))) });
       }
     }
-    setCountermarch((v) => !v);
+    setCountermarch(next);
   };
 
   // Keep the layout component stable so selection updates do not unmount the
@@ -967,7 +969,11 @@ export default function DraftEditor() {
       handleRemoveBracket(axis, index, bracket);
     },
     sinkingShaft,
-    onToggleSinkingShaft: () => setSinkingShaft((v) => !v),
+    onToggleSinkingShaft: () => {
+      const next = !sinkingShaft;
+      if (next) setCountermarch(false);
+      setSinkingShaft(next);
+    },
     countermarch,
     onToggleCountermarch: handleToggleCountermarch,
     doubleWidth: Boolean(projectNotes.double_width),
