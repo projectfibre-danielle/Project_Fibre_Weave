@@ -1,17 +1,21 @@
-import React, { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { StickyNote } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Plus, StickyNote } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import StashCard from '@/components/stash/StashCard';
+import StashFormDialog from '@/components/stash/StashFormDialog';
 import {
   formatLength,
   formatMeters,
@@ -126,6 +130,35 @@ export default function ProjectNotesPanel({
     queryKey: ['yarn-stash', user?.id],
     queryFn: () => yarnStashApi.list(),
     enabled: canLoad,
+  });
+
+  const queryClient = useQueryClient();
+  const [stashModalOpen, setStashModalOpen] = useState(false);
+  const [stashFormOpen, setStashFormOpen] = useState(false);
+  const [editingStash, setEditingStash] = useState(null);
+
+  const saveStashMutation = useMutation({
+    mutationFn: (data) => (editingStash
+      ? yarnStashApi.update(editingStash.id, data)
+      : yarnStashApi.create(data)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
+      setStashFormOpen(false);
+      setEditingStash(null);
+      toast.success('Yarn saved to your stash');
+    },
+    onError: (error) => toast.error('Could not save: ' + (error?.message || 'Unknown error')),
+  });
+
+  const deleteStashMutation = useMutation({
+    mutationFn: (id) => yarnStashApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
+      toast.success('Yarn removed');
+    },
+    onError: (error) => toast.error('Could not remove: ' + (error?.message || 'Unknown error')),
   });
 
   const length = lengthNeeded({
@@ -492,12 +525,13 @@ export default function ProjectNotesPanel({
               {unitPlural} → {outputUnitPlural}
             </span>
           </div>
-          <Link
-            to="/stash"
-            className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline"
+          <button
+            type="button"
+            onClick={() => setStashModalOpen(true)}
+            className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
           >
             <YarnBallIcon className="h-3.5 w-3.5" /> Open Yarn Stash
-          </Link>
+          </button>
         </div>
         <YarnTable
           rows={yarnRows}
@@ -559,6 +593,60 @@ export default function ProjectNotesPanel({
           className="min-h-[88px] resize-y rounded-xl border-border/60 text-sm focus:border-primary/50"
         />
       </div>
+
+      <Dialog open={stashModalOpen} onOpenChange={setStashModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl">Your yarn stash</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-body text-xs text-muted-foreground">
+                Every yarn color you add updates your &ldquo;stash&rdquo; palette in the Editor and checks yardage in Yarns Used.
+              </p>
+              <Button
+                size="sm"
+                onClick={() => { setEditingStash(null); setStashFormOpen(true); }}
+                className="rounded-full gap-1.5 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add yarn
+              </Button>
+            </div>
+
+            {stash.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border py-8 text-center">
+                <YarnBallIcon className="mx-auto mb-2 h-5 w-5 text-primary/50" />
+                <p className="font-heading text-base">Nothing in your stash yet</p>
+                <p className="font-body text-xs text-muted-foreground">
+                  Add a solid, ombré, or marled yarn color with its grams and yards to fill your shelf and build your &ldquo;stash&rdquo; color palette.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {stash.map((item) => (
+                  <StashCard
+                    key={item.id}
+                    item={item}
+                    onEdit={() => { setEditingStash(item); setStashFormOpen(true); }}
+                    onDelete={() => deleteStashMutation.mutate(item.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <StashFormDialog
+        open={stashFormOpen}
+        onOpenChange={(open) => {
+          setStashFormOpen(open);
+          if (!open) setEditingStash(null);
+        }}
+        initial={editingStash}
+        onSave={(data) => saveStashMutation.mutate(data)}
+        isSaving={saveStashMutation.isPending}
+      />
     </section>
   );
 }
