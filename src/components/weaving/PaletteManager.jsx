@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Palette, Trash2, Check, Pencil, Save, Sparkles } from 'lucide-react';
+import { Palette, Trash2, Check, Pencil, Plus, Save, Sparkles } from 'lucide-react';
 import { colorPalettesApi, syncStashPalette, yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,11 +9,11 @@ import { PRESET_COLORS } from '@/lib/colorPresets';
 import PaletteEditor from '@/components/weaving/palettes/PaletteEditor';
 import HelpDialog from '@/components/weaving/HelpDialog';
 
-function SwatchStrip({ colors, size = 'w-5 h-5' }) {
+function SwatchStrip({ colors, size = 'w-5 h-5', emptyMessage = 'Empty palette — edit to add your first color.' }) {
   if (!colors?.length) {
     return (
       <p className="font-body text-[11px] italic text-muted-foreground">
-        No colors yet — add yarns in Yarn Stash to fill this palette.
+        {emptyMessage}
       </p>
     );
   }
@@ -133,6 +133,7 @@ export default function PaletteManager({ currentPalette, activePaletteKey = '__d
 
         {editing ? (
           <PaletteEditor
+            key={editing.id || 'new'}
             initial={editing}
             saving={saveMutation.isPending}
             onSave={handleSave}
@@ -140,6 +141,15 @@ export default function PaletteManager({ currentPalette, activePaletteKey = '__d
           />
         ) : (
           <div className="space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditing({ name: '', colors: [] })}
+              className="rounded-full gap-1.5 w-full border-primary/30 text-primary hover:bg-primary/10"
+            >
+              <Plus className="w-3.5 h-3.5" /> New Palette
+            </Button>
             {/* Built-in original colors */}
             <div className="p-2 rounded-xl border border-border bg-muted/30 space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -201,13 +211,20 @@ export default function PaletteManager({ currentPalette, activePaletteKey = '__d
                           </span>
                         )}
                       </div>
-                      <SwatchStrip colors={p.colors || []} />
+                      <SwatchStrip
+                        colors={p.colors || []}
+                        emptyMessage={
+                          isStash
+                            ? 'No colors yet — add yarns in Yarn Stash to fill this palette.'
+                            : 'Empty palette — edit to add your first color.'
+                        }
+                      />
                     </div>
                     <UseToggleButton
                       active={isActive}
-                      disabled={!hasColors}
+                      disabled={isStash && !hasColors}
                       label={p.name || 'palette'}
-                      onClick={() => onSelectPalette(p.colors || [], p.name, p.id)}
+                      onClick={() => onSelectPalette(Array.isArray(p.colors) ? p.colors : [], p.name, p.id)}
                     />
                     {!isStash && (
                       <>

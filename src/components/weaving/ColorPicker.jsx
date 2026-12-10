@@ -71,17 +71,23 @@ export default function ColorPicker({
                 </button>
               )}
             </p>
-            <div className="grid grid-cols-6 gap-1.5">
-              {swatches.map((c, i) => (
-                <button
-                  type="button"
-                  key={`${c}-${i}`}
-                  className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${color === c ? 'border-primary ring-2 ring-primary/30 scale-110' : 'border-border/50'}`}
-                  style={{ background: c }}
-                  onClick={() => onChange(c)}
-                />
-              ))}
-            </div>
+            {swatches.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-muted/20 px-3 py-3 text-center text-[11px] font-body text-muted-foreground">
+                No colors in this palette yet. Pick a color below or switch back to presets.
+              </p>
+            ) : (
+              <div className="grid grid-cols-6 gap-1.5">
+                {swatches.map((c, i) => (
+                  <button
+                    type="button"
+                    key={`${c}-${i}`}
+                    className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${color === c ? 'border-primary ring-2 ring-primary/30 scale-110' : 'border-border/50'}`}
+                    style={{ background: c }}
+                    onClick={() => onChange(c)}
+                  />
+                ))}
+              </div>
+            )}
             {activeEffect.mode !== 'solid' ? (
               <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-2.5 py-1.5">
                 <span className="h-4 w-4 shrink-0 rounded-full border border-border" style={{ background: color }} />
