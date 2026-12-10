@@ -325,12 +325,10 @@ export function computeDrawdownData({
         const shaft = resolveThreadingShaft(threading[end]);
         return shaft >= 0 && resolved.topShafts.has(shaft);
       });
-      const bottomEndIndices = baseEndOrder
-        .filter((end) => {
-          const shaft = resolveThreadingShaft(threading[end]);
-          return shaft >= 0 && !resolved.topShafts.has(shaft);
-        })
-        .reverse();
+      const bottomEndIndices = baseEndOrder.filter((end) => {
+        const shaft = resolveThreadingShaft(threading[end]);
+        return shaft >= 0 && !resolved.topShafts.has(shaft);
+      });
 
       const topPickIndices = [];
       const bottomPickIndices = [];
@@ -373,7 +371,7 @@ export function computeDrawdownData({
         }
         if (hasBottom) {
           bottomPickIndices.push(pick);
-          bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices));
+          bottomRows.push(evaluateLayerRow(bottomPressed, bottomEndIndices).map((val) => !val));
           bottomShuttlePaths.push(step);
         }
       }
