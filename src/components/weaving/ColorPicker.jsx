@@ -3,7 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Paintbrush } from 'lucide-react';
+import { Copy, Paintbrush } from 'lucide-react';
 import { PRESET_COLORS } from '@/lib/colorPresets';
 import { marledColors, ombreColors, parseYarnEffect, solidHex } from '@/lib/yarnEffects';
 
@@ -17,6 +17,7 @@ export default function ColorPicker({
   unit,
   onArmEffect,
   onFillAll,
+  onCopyToBoth,
   swatches = PRESET_COLORS,
   swatchName,
   onClearSwatches,
@@ -120,6 +121,17 @@ export default function ColorPicker({
                 onClick={() => { onFillAll(); setOpen(false); }}
               >
                 Fill all {unit}
+              </Button>
+            )}
+            {onCopyToBoth && (
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-full w-full h-8 gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+                onClick={() => { onCopyToBoth(); }}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy to Both Warp &amp; Weft
               </Button>
             )}
             <p className="text-[11px] font-body text-muted-foreground italic pt-1">
