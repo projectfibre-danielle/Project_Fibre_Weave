@@ -2,7 +2,7 @@ import React from 'react';
 import {
   formatLength, formatMeters, gramsFor, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnSpec, yarnUsage,
 } from '@/lib/projectMath';
-import { threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 
 const ROWS = [
@@ -43,7 +43,11 @@ export default function ProjectNotesExport({
     customCount: projectNotes.treadling_repeats,
     mode: projectNotes.treadling_repeat_mode,
   });
-  const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+  const treadlingDisplay = getRepeatDisplayValue({
+    mode: projectNotes.treadling_repeat_mode || 'auto',
+    customValue: projectNotes.treadling_repeats,
+    plan: treadling,
+  });
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
@@ -51,6 +55,11 @@ export default function ProjectNotesExport({
     threadCount: warpEnds,
     customCount: projectNotes.threading_repeats,
     mode: projectNotes.threading_repeat_mode,
+  });
+  const threadingDisplay = getRepeatDisplayValue({
+    mode: projectNotes.threading_repeat_mode || 'auto',
+    customValue: projectNotes.threading_repeats,
+    plan: threading,
   });
   const yarns = yarnUsage({
     warpColors,
@@ -64,7 +73,7 @@ export default function ProjectNotesExport({
     lengthNeededCm: length?.cm,
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: repeats,
+    treadlingRepeats: treadling?.total ?? projectNotes.treadling_repeats,
   });
 
   const rows = ROWS
@@ -108,8 +117,8 @@ export default function ProjectNotesExport({
   }
 
   if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
-  if (threading) rows.push({ label: 'Threading repeats', value: threading.label });
-  if (repeats) rows.push({ label: 'Treadling repeats', value: `${repeats}x` });
+  if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
+  if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
 
   if (!rows.length && !notes.trim() && !yarns.length) return null;
 
