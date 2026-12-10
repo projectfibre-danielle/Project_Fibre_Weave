@@ -93,9 +93,13 @@ function createColorArray(count, color) {
   return Array(count).fill(color);
 }
 
-// The threading is drawn right to left, so selecting and pasting work on a mirrored copy.
-function mirrorThreading(grid, ends) {
-  return grid.map((row) => Array.from({ length: ends }, (_, i) => !!row[ends - 1 - i]));
+// The threading is drawn right to left, so selecting and pasting work on a mirrored copy of warp ends.
+function mirrorThreading(grid, ends, shafts) {
+  return Array.from({ length: ends }, (_, col) => {
+    const sourceRow = grid?.[ends - 1 - col] || [];
+    const rowLength = shafts ?? sourceRow.length;
+    return Array.from({ length: rowLength }, (_, shaft) => !!sourceRow[shaft]);
+  });
 }
 
 // A countermarch cell holds 0 (blank), 1 (lifted) or 2 (sunk).
@@ -488,7 +492,7 @@ export default function DraftEditor() {
   // Copy: called after selection is made — copying arms pasting itself
   const handleCopyThreading = () => {
     // Copied from the mirrored view so the pattern keeps its place on screen.
-    cp.copySelection(mirrorThreading(draft.threading, draft.warpEnds), 'threading');
+    cp.copySelection(mirrorThreading(draft.threading, draft.warpEnds, draft.shafts), 'threading');
     toast.success('Copied — tap the starting warp end to paste left');
   };
   const handleCopyTreadling = () => {
@@ -505,12 +509,12 @@ export default function DraftEditor() {
     if (!cp.clipboard) return;
     const ends = draft.warpEnds;
     const result = pasteDraftPattern({
-      grid: mirrorThreading(draft.threading, ends),
+      grid: mirrorThreading(draft.threading, ends, draft.shafts),
       clipboard: cp.clipboard, row, col, horizontal: true, direction: -1,
     });
     if (result.error) { toast.error(result.error); return; }
-    pushState({ ...draft, threading: mirrorThreading(result.grid, ends) });
-    toast.success('Pasted', { duration: 800 });
+    pushState({ ...draft, threading: mirrorThreading(result.grid, ends, draft.shafts) });
+    toast.success(result.clamped ? 'Pasted (clipped at grid edge)' : 'Pasted', { duration: 1000 });
   }, [cp.clipboard, draft, pushState]);
 
   const handleTreadlingPaste = useCallback((row, col) => {
