@@ -4,9 +4,12 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   FileCode2,
+  FlipHorizontal2,
   History,
+  House,
   Layers,
   Play,
   Plus,
@@ -204,6 +207,9 @@ function LibraryStashPreview() {
               <ArrowUpRight className="h-2.5 w-2.5" /> Open Draft
             </span>
             <span className="inline-flex items-center justify-center gap-1 rounded-full border border-primary/30 py-0.5 text-primary">
+              <Copy className="h-2.5 w-2.5" /> Make a Copy of Draft
+            </span>
+            <span className="inline-flex items-center justify-center gap-1 rounded-full border border-primary/30 py-0.5 text-primary">
               <Layers className="h-2.5 w-2.5" /> Warping Companion
             </span>
           </div>
@@ -245,6 +251,12 @@ function ExportsPreview() {
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border/70 pb-2.5 font-body text-[10px]">
         <span className="font-heading text-sm text-foreground">Editor toolbars &amp; PNG sheet</span>
         <div className="flex flex-wrap items-center gap-1">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary" title="Home → Draft Library">
+            <House className="h-2.5 w-2.5" /> Home → Library
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
+            <FlipHorizontal2 className="h-2.5 w-2.5" /> Mirror / Flip
+          </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <FileCode2 className="h-2.5 w-2.5" /> File (.wif)
           </span>

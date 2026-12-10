@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Trash2, ArrowUpRight, Layers, Play } from 'lucide-react';
+import { BookOpen, Copy, Trash2, ArrowUpRight, Layers, Play } from 'lucide-react';
 import moment from 'moment';
 
-export default function DraftCard({ draft, onOpen, onDelete }) {
+export default function DraftCard({ draft, onOpen, onDuplicate, duplicating = false, onDelete }) {
   return (
     <div className="manila-folder-compact flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3 transition-colors hover:bg-muted/50">
       <div className="flex items-start gap-2">
@@ -22,6 +22,16 @@ export default function DraftCard({ draft, onOpen, onDelete }) {
       <div className="flex flex-col gap-1.5">
         <Button size="sm" className="h-8 w-full rounded-full gap-1 text-xs" onClick={() => onOpen(draft)}>
           <ArrowUpRight className="h-3 w-3" /> Open Draft
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={duplicating}
+          className="h-8 w-full rounded-full gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10"
+          onClick={() => onDuplicate?.(draft)}
+        >
+          <Copy className="h-3 w-3" /> {duplicating ? 'Copying…' : 'Make a Copy of Draft'}
         </Button>
         <Button
           asChild

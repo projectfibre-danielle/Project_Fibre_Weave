@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Download, FileCode2, FlipHorizontal2, History, House, Palette, Plus, RotateCw, Save } from 'lucide-react';
 import MiniGrid from './MiniGrid';
 import MiniColorBar from './MiniColorBar';
 import MiniDrawdown from './MiniDrawdown';
@@ -213,12 +213,40 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
 
       {showToolbarStrip && (
         <div
-          className={`mb-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2 py-1 ${
+          className={`mb-2.5 space-y-1.5 rounded-xl border px-2 py-1.5 ${
             paper ? 'border-[#e8d5e0] bg-[#fdfafc]' : 'border-border/70 bg-card/80'
           }`}
         >
-          <span className={`font-body text-[9px] font-medium ${labelColor}`}>Main toolbar:</span>
+          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border/50 pb-1">
+            <div className="flex items-center gap-1">
+              <span
+                title="Home → Draft Library"
+                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium leading-none ${
+                  paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 bg-card text-primary'
+                }`}
+              >
+                <House className="h-2.5 w-2.5" /> Home → Library
+              </span>
+              <span className={`font-heading text-[9px] font-semibold ${paper ? 'text-[#2d1f3d]' : 'text-foreground'}`}>
+                2/2 Twill
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1 text-[7px] font-body">
+              <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+                <Save className="h-2 w-2" /> Save
+              </span>
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-1.5 py-0.5 font-medium text-primary-foreground">
+                <Download className="h-2 w-2" /> Export
+              </span>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-1">
+            <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#2d1f3d]' : 'border-border bg-card text-foreground'}`}>
+              <span className="h-2 w-2 rounded-full border border-border" style={{ background: WARP_COLOR }} /> Warp
+            </span>
+            <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#2d1f3d]' : 'border-border bg-card text-foreground'}`}>
+              <span className="h-2 w-2 rounded-full border border-border" style={{ background: WEFT_COLOR }} /> Weft
+            </span>
             <MiniLoomToggle label="Multi-peddle" paper={paper} />
             <MiniLoomToggle label="Double Width" checked={isDoubleWidth} paper={paper} />
             {isDoubleWidth && (
@@ -232,6 +260,24 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
                 <span className="px-1">Right</span>
               </div>
             )}
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+              <RotateCw className="h-2 w-2" /> Turn Draft
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 bg-primary/10 text-primary'}`}>
+              <FlipHorizontal2 className="h-2 w-2" /> Mirror / Flip
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+              <Palette className="h-2 w-2" /> Palettes
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+              <FileCode2 className="h-2 w-2" /> File
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+              <History className="h-2 w-2" /> History
+            </span>
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[7px] font-body font-medium text-primary-foreground">
+              <Plus className="h-2 w-2" /> New
+            </span>
           </div>
         </div>
       )}
