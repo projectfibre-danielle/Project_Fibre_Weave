@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { completedProjectsApi, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
+import { completedProjectsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,67 @@ export default function Library() {
       toast.success('Draft deleted');
     },
     onError: (err) => toast.error('Could not delete draft: ' + (err?.message || 'Unknown error')),
+  });
+
+  const cloneValue = (val) => (val == null ? val : JSON.parse(JSON.stringify(val)));
+
+  const buildDuplicateDraftPayload = (source) => {
+    const baseTitle = String(source?.title || 'Untitled Draft').trim() || 'Untitled Draft';
+    return {
+      title: `${baseTitle} (Copy)`,
+      shafts: source.shafts || 4,
+      treadles: source.treadles || 6,
+      warp_ends: source.warp_ends || 24,
+      weft_picks: source.weft_picks || 24,
+      threading: cloneValue(source.threading || []),
+      tie_up: cloneValue(source.tie_up || []),
+      countermarch_tie_up: cloneValue(source.countermarch_tie_up || []),
+      treadling: cloneValue(source.treadling || []),
+      warp_colors: cloneValue(source.warp_colors || []),
+      weft_colors: cloneValue(source.weft_colors || []),
+      color_palette: cloneValue(source.color_palette || []),
+      notes: source.notes || '',
+      epi: source.epi || '',
+      ppi: source.ppi || '',
+      reed_dpi: source.reed_dpi || '',
+      reed_length: source.reed_length ?? null,
+      double_width: Boolean(source.double_width),
+      fold_side: source.fold_side === 'right' ? 'right' : 'left',
+      planned_width: source.planned_width || '',
+      planned_length: source.planned_length || '',
+      fringe: source.fringe ?? null,
+      loom_waste: source.loom_waste || '',
+      take_up: source.take_up || '',
+      threading_repeats: source.threading_repeats || '',
+      threading_repeat_mode: source.threading_repeat_mode || 'auto',
+      treadling_repeats: source.treadling_repeats || '',
+      treadling_repeat_mode: source.treadling_repeat_mode || 'auto',
+      units: source.units || 'in',
+      take_up_mode: source.take_up_mode || 'percent',
+      yarn_details: cloneValue(source.yarn_details || []),
+      threading_brackets: cloneValue(source.threading_brackets || []),
+      treadling_brackets: cloneValue(source.treadling_brackets || []),
+      treadle_layers: cloneValue(source.treadle_layers || []),
+      sinking_shaft: Boolean(source.sinking_shaft),
+      countermarch: Boolean(source.countermarch),
+      multiple_treadles: Boolean(source.multiple_treadles) && !Boolean(source.countermarch),
+    };
+  };
+
+  const duplicateMutation = useMutation({
+    mutationFn: (source) => weavingDraftsApi.create(buildDuplicateDraftPayload(source)),
+    onSuccess: (copiedDraft) => {
+      queryClient.invalidateQueries({ queryKey: ['drafts', user?.id] });
+      toast.success(`Created "${copiedDraft?.title || 'Draft Copy'}"`);
+      navigate('/editor', { state: { draft: copiedDraft } });
+    },
+    onError: (err) => {
+      if (err instanceof DraftLimitError || err?.code === 'DRAFT_LIMIT_REACHED' || err?.code === 'FREE_DRAFT_LIMIT') {
+        toast.error(err?.message || `You can save up to ${MAX_DRAFTS} drafts. Delete a saved draft first.`);
+        return;
+      }
+      toast.error('Could not duplicate draft: ' + (err?.message || 'Unknown error'));
+    },
   });
 
   const deleteCompletedMutation = useMutation({
@@ -242,6 +303,8 @@ export default function Library() {
                   key={draft.id}
                   draft={draft}
                   onOpen={handleOpenDraft}
+                  onDuplicate={(item) => duplicateMutation.mutate(item)}
+                  duplicating={duplicateMutation.isPending && duplicateMutation.variables?.id === draft.id}
                   onDelete={(item) => deleteMutation.mutate(item.id)}
                 />
               ))}

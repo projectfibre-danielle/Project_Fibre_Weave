@@ -66,8 +66,8 @@ export default function DraftToolbar({
   return (
     <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
       <div className="flex items-center gap-2.5 mr-auto min-w-0">
-        <Button asChild variant="ghost" size="icon" title="Home" className="rounded-full h-8 w-8 shrink-0 text-primary hover:bg-primary/10">
-          <Link to="/" aria-label="Home">
+        <Button asChild variant="ghost" size="icon" title="Draft Library" className="rounded-full h-8 w-8 shrink-0 text-primary hover:bg-primary/10">
+          <Link to="/library" aria-label="Home — Draft Library">
             <House className="w-4 h-4" />
           </Link>
         </Button>

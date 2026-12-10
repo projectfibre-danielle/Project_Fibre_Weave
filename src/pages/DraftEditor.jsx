@@ -18,7 +18,7 @@ import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, BookOpen, Repeat, RotateCw, FlipHorizontal2 } from 'lucide-react';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, FlipHorizontal2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
@@ -1172,54 +1172,30 @@ export default function DraftEditor() {
 
         {/* Color + tool controls */}
         <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Warp color controls">
-            <ColorPicker
-              color={activeWarpColor}
-              onChange={setActiveWarpColor}
-              label="Warp"
-              unit="ends"
-              onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
-              onFillAll={() => handleFillAll('warp')}
-              onCopyToBoth={() => handleCopyColorsToBoth('warp')}
-              swatches={activePalette?.colors}
-              swatchName={activePalette?.name}
-              onClearSwatches={() => setActivePalette(null)}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleCopyColorsToBoth('warp')}
-              title="Set Weft paint box color to match Warp paint box color"
-              className="rounded-full h-8 px-2.5 gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
-            >
-              <Copy className="w-3 h-3" /> Copy to Both Warp &amp; Weft
-            </Button>
-          </div>
-          <div className="flex items-center gap-1.5" role="group" aria-label="Weft color controls">
-            <ColorPicker
-              color={activeWeftColor}
-              onChange={setActiveWeftColor}
-              label="Weft"
-              unit="picks"
-              onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
-              onFillAll={() => handleFillAll('weft')}
-              onCopyToBoth={() => handleCopyColorsToBoth('weft')}
-              swatches={activePalette?.colors}
-              swatchName={activePalette?.name}
-              onClearSwatches={() => setActivePalette(null)}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleCopyColorsToBoth('weft')}
-              title="Set Warp paint box color to match Weft paint box color"
-              className="rounded-full h-8 px-2.5 gap-1 text-xs border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
-            >
-              <Copy className="w-3 h-3" /> Copy to Both Warp &amp; Weft
-            </Button>
-          </div>
+          <ColorPicker
+            color={activeWarpColor}
+            onChange={setActiveWarpColor}
+            label="Warp"
+            unit="ends"
+            onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
+            onFillAll={() => handleFillAll('warp')}
+            onCopyToBoth={() => handleCopyColorsToBoth('warp')}
+            swatches={activePalette?.colors}
+            swatchName={activePalette?.name}
+            onClearSwatches={() => setActivePalette(null)}
+          />
+          <ColorPicker
+            color={activeWeftColor}
+            onChange={setActiveWeftColor}
+            label="Weft"
+            unit="picks"
+            onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
+            onFillAll={() => handleFillAll('weft')}
+            onCopyToBoth={() => handleCopyColorsToBoth('weft')}
+            swatches={activePalette?.colors}
+            swatchName={activePalette?.name}
+            onClearSwatches={() => setActivePalette(null)}
+          />
           {yarnBrush && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
               <Sparkles className="w-3.5 h-3.5 text-primary" />
@@ -1402,11 +1378,6 @@ export default function DraftEditor() {
           />
           <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
           <div className="h-5 w-px bg-border" />
-          <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
-            <Link to="/library">
-              <BookOpen className="w-3.5 h-3.5" /> Library
-            </Link>
-          </Button>
           <Button
             size="sm"
             onClick={() => setNewDraftOpen(true)}
