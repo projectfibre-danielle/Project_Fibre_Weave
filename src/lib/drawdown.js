@@ -325,10 +325,12 @@ export function computeDrawdownData({
         const shaft = resolveThreadingShaft(threading[end]);
         return shaft >= 0 && resolved.topShafts.has(shaft);
       });
-      const bottomEndIndices = baseEndOrder.filter((end) => {
-        const shaft = resolveThreadingShaft(threading[end]);
-        return shaft >= 0 && !resolved.topShafts.has(shaft);
-      });
+      const bottomEndIndices = baseEndOrder
+        .filter((end) => {
+          const shaft = resolveThreadingShaft(threading[end]);
+          return shaft >= 0 && !resolved.topShafts.has(shaft);
+        })
+        .reverse();
 
       const topPickIndices = [];
       const bottomPickIndices = [];

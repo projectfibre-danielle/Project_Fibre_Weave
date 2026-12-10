@@ -10,7 +10,7 @@ import {
   yarnSpec,
   yarnUsage,
 } from '@/lib/projectMath';
-import { assignBracketLanes, threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { assignBracketLanes, getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { computeDrawdownData, normalizeFoldSide, normalizeTreadleLayers } from '@/lib/drawdown';
 
@@ -245,7 +245,11 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     customCount: projectNotes.treadling_repeats,
     mode: projectNotes.treadling_repeat_mode,
   });
-  const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+  const treadlingDisplay = getRepeatDisplayValue({
+    mode: projectNotes.treadling_repeat_mode || 'auto',
+    customValue: projectNotes.treadling_repeats,
+    plan: treadling,
+  });
   const totalPicks = totalPicksNeeded({ weftPicks, treadlingRepeats: treadling?.total });
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
@@ -254,6 +258,11 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     threadCount: warpEnds,
     customCount: projectNotes.threading_repeats,
     mode: projectNotes.threading_repeat_mode,
+  });
+  const threadingDisplay = getRepeatDisplayValue({
+    mode: projectNotes.threading_repeat_mode || 'auto',
+    customValue: projectNotes.threading_repeats,
+    plan: threading,
   });
   const yarns = yarnUsage({
     warpColors,
@@ -267,7 +276,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     lengthNeededCm: length?.cm,
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: treadling?.total ?? repeats,
+    treadlingRepeats: treadling?.total ?? projectNotes.treadling_repeats,
   });
 
   const defs = [
@@ -324,9 +333,9 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
   }
 
   if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
-  if (threading) rows.push({ label: 'Threading repeats', value: threading.label });
+  if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
   if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends` });
-  if (repeats) rows.push({ label: 'Treadling repeats', value: `${repeats}x` });
+  if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
   if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
 
   return { units, rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };

@@ -16,6 +16,15 @@ export const formatRepeats = (value) => {
   return `${Math.round(n * 10) / 10}x`;
 };
 
+export function getRepeatDisplayValue({ mode, customValue, plan }) {
+  if (mode === 'custom') {
+    return String(customValue ?? '').trim();
+  }
+  const total = plan?.total ?? (typeof plan === 'number' ? plan : null);
+  if (total === null || total === undefined) return '';
+  return formatRepeats(total);
+}
+
 export function formatFractionRepeat(fraction) {
   const rounded = Math.round(fraction * 100) / 100;
   if (rounded <= 0) return '';

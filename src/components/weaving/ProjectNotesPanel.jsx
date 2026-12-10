@@ -22,7 +22,7 @@ import {
   unitLabel,
   yarnUsage,
 } from '@/lib/projectMath';
-import { formatRepeats, threadingRepeatPlan } from '@/lib/threadingRepeats';
+import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
 
@@ -273,7 +273,7 @@ export default function ProjectNotesPanel({
           <div className="flex items-center gap-1.5">
             <Input
               id="pn-threading_repeats"
-              value={repeatMode === 'custom' ? (projectNotes.threading_repeats || '') : (threading?.label || '')}
+              value={getRepeatDisplayValue({ mode: repeatMode, customValue: projectNotes.threading_repeats, plan: threading })}
               onChange={(event) => onChange('threading_repeats', event.target.value)}
               readOnly={repeatMode !== 'custom'}
               placeholder={repeatMode === 'custom' ? '6' : `Add ${settWarpLabel} and width`}
@@ -309,7 +309,7 @@ export default function ProjectNotesPanel({
           <div className="flex items-center gap-1.5">
             <Input
               id="pn-treadling_repeats"
-              value={treadlingMode === 'custom' ? (projectNotes.treadling_repeats || '') : (treadling ? formatRepeats(treadling.total) : '')}
+              value={getRepeatDisplayValue({ mode: treadlingMode, customValue: projectNotes.treadling_repeats, plan: treadling })}
               onChange={(event) => onChange('treadling_repeats', event.target.value)}
               readOnly={treadlingMode !== 'custom'}
               placeholder={treadlingMode === 'custom' ? '6' : `Add ${settWeftLabel} and length`}
