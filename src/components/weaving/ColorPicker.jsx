@@ -3,7 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Copy, Paintbrush } from 'lucide-react';
+import { ArrowRightLeft, Copy, Paintbrush } from 'lucide-react';
 import { PRESET_COLORS } from '@/lib/colorPresets';
 import { marledColors, ombreColors, parseYarnEffect, solidHex } from '@/lib/yarnEffects';
 
@@ -18,6 +18,8 @@ export default function ColorPicker({
   onArmEffect,
   onFillAll,
   onCopyToBoth,
+  onCopySequence,
+  copySequenceLabel,
   swatches = PRESET_COLORS,
   swatchName,
   onClearSwatches,
@@ -133,6 +135,19 @@ export default function ColorPicker({
                 <Copy className="w-3.5 h-3.5" />
                 Copy to Both Warp &amp; Weft
               </Button>
+            )}
+            {onCopySequence && copySequenceLabel && (
+              <div className="pt-2 mt-1 border-t border-border/70">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="rounded-full w-full h-8 gap-1.5 text-xs font-medium"
+                  onClick={() => { onCopySequence(); setOpen(false); }}
+                >
+                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                  {copySequenceLabel}
+                </Button>
+              </div>
             )}
             <p className="text-[11px] font-body text-muted-foreground italic pt-1">
               Pick a color or stash swatch, then tap or drag across the {unit} to paint it.

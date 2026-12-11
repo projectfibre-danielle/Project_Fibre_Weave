@@ -83,6 +83,7 @@ const SECTIONS = [
         tips: [
           'Pick active Warp and Weft colors in the toolbar, then drag across the horizontal warp bar or vertical weft bar in Paint mode.',
           'Open the Warp or Weft paint box and click Copy to Both Warp & Weft to match the other paint box’s active brush color without overwriting any already-painted warp ends or weft picks.',
+          'To build balanced plaids, checks, or color-and-weave effects quickly, open the Warp or Weft color picker and click Copy All Warp Colors to Weft (or Copy All Weft Colors to Warp). Matching lengths copy 1-for-1; shorter sequences repeat cleanly to fill and longer ones copy the first ends/picks without resizing, with full Undo / Redo support.',
           'Use Fill all inside a color picker to recolor the entire warp or weft at once.',
           'Switch the bar toggle from Paint to Picker when you want to tap an individual warp end or weft pick and assign its own color.',
         ],
