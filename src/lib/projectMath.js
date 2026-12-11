@@ -275,12 +275,24 @@ export function yarnUsage({
   warpColors = [], weftColors = [], epi, ppi, plannedWidth, units = 'in',
   lengthNeededInches, wovenLengthInches, lengthNeededCm, wovenLengthCm,
   threadingRepeats, treadlingRepeats: repeatCount,
+  totalWarpEnds, threadingRepeatMode = 'auto', expandedWarpColors = null,
 }) {
+  const effectiveWarpColors =
+    Array.isArray(expandedWarpColors) && expandedWarpColors.length > 0
+      ? expandedWarpColors
+      : warpColors;
+
   const warpCounts = new Map();
-  warpColors.forEach((color) => {
+  effectiveWarpColors.forEach((color) => {
     const key = swatchOf(color);
     warpCounts.set(key, (warpCounts.get(key) || 0) + 1);
   });
+  // Ensure any color present on the draft grid still appears even if expanded list omitted it.
+  warpColors.forEach((color) => {
+    const key = swatchOf(color);
+    if (!warpCounts.has(key)) warpCounts.set(key, 0);
+  });
+
   const weftCounts = new Map();
   weftColors.forEach((color) => {
     const key = swatchOf(color);
@@ -299,10 +311,24 @@ export function yarnUsage({
   const endsPerUnit = num(epi);
   const picksPerUnit = num(ppi);
   const threadRepeats = num(threadingRepeats) || 1;
+  const explicitEnds = num(totalWarpEnds);
+  const preferCustomEnds =
+    threadingRepeatMode === 'custom' && explicitEnds !== null && explicitEnds > 0;
 
-  // Sett (EPI/EPC and PPI/PPC) uses the active unit directly when known.
-  const totalEnds = endsPerUnit && widthInUnits ? endsPerUnit * widthInUnits : warpColors.length * threadRepeats;
+  // Sett (EPI/EPC and PPI/PPC) uses the active unit directly when known;
+  // custom threading repeats / manual brackets override width-based ends when active.
+  const totalEnds = preferCustomEnds
+    ? explicitEnds
+    : endsPerUnit && widthInUnits
+      ? endsPerUnit * widthInUnits
+      : explicitEnds && explicitEnds > 0
+        ? explicitEnds
+        : warpColors.length * threadRepeats;
   const totalPicks = picksPerUnit && wovenInUnits ? picksPerUnit * wovenInUnits : weftColors.length * (num(repeatCount) || 1);
+  const effectiveWidth = preferCustomEnds
+    ? (endsPerUnit && totalEnds ? totalEnds / endsPerUnit : widthInUnits)
+    : (widthInUnits || (endsPerUnit && explicitEnds ? explicitEnds / endsPerUnit : null));
+  const hasWarpPlan = Boolean((widthInUnits && widthInUnits > 0) || (explicitEnds && explicitEnds > 0));
 
   let warpInchesTotal = null;
   let weftInchesTotal = null;
@@ -310,13 +336,13 @@ export function yarnUsage({
   let weftCmTotal = null;
 
   if (isMetric) {
-    warpCmTotal = lengthInUnits && widthInUnits ? totalEnds * lengthInUnits : null;
-    weftCmTotal = wovenInUnits && widthInUnits ? totalPicks * widthInUnits : null;
+    warpCmTotal = lengthInUnits && hasWarpPlan ? totalEnds * lengthInUnits : null;
+    weftCmTotal = wovenInUnits && effectiveWidth ? totalPicks * effectiveWidth : null;
     warpInchesTotal = warpCmTotal !== null ? warpCmTotal / CM_PER_INCH : null;
     weftInchesTotal = weftCmTotal !== null ? weftCmTotal / CM_PER_INCH : null;
   } else {
-    warpInchesTotal = lengthInUnits && widthInUnits ? totalEnds * lengthInUnits : null;
-    weftInchesTotal = wovenInUnits && widthInUnits ? totalPicks * widthInUnits : null;
+    warpInchesTotal = lengthInUnits && hasWarpPlan ? totalEnds * lengthInUnits : null;
+    weftInchesTotal = wovenInUnits && effectiveWidth ? totalPicks * effectiveWidth : null;
     warpCmTotal = warpInchesTotal !== null ? warpInchesTotal * CM_PER_INCH : null;
     weftCmTotal = weftInchesTotal !== null ? weftInchesTotal * CM_PER_INCH : null;
   }
@@ -325,27 +351,28 @@ export function yarnUsage({
   const weftYardsTotal = weftInchesTotal !== null ? weftInchesTotal / INCHES_PER_YARD : null;
   const warpMetersTotal = warpCmTotal !== null ? warpCmTotal / CM_PER_METER : null;
   const weftMetersTotal = weftCmTotal !== null ? weftCmTotal / CM_PER_METER : null;
+  const warpDenominator = effectiveWarpColors.length;
 
   return colors.map((color) => {
     const ends = warpCounts.get(color) || 0;
     const picks = weftCounts.get(color) || 0;
     const usage = ends && picks ? 'warp and weft' : ends ? 'warp' : 'weft';
-    const warpFrac = warpColors.length ? ends / warpColors.length : 0;
+    const warpFrac = warpDenominator ? ends / warpDenominator : 0;
     const weftFrac = weftColors.length ? picks / weftColors.length : 0;
 
-    const warpInches = warpInchesTotal !== null && warpColors.length ? warpInchesTotal * warpFrac : null;
+    const warpInches = warpInchesTotal !== null && warpDenominator ? warpInchesTotal * warpFrac : null;
     const weftInches = weftInchesTotal !== null && weftColors.length ? weftInchesTotal * weftFrac : null;
     const inches = warpInches === null && weftInches === null ? null : (warpInches || 0) + (weftInches || 0);
 
-    const warpCm = warpCmTotal !== null && warpColors.length ? warpCmTotal * warpFrac : null;
+    const warpCm = warpCmTotal !== null && warpDenominator ? warpCmTotal * warpFrac : null;
     const weftCm = weftCmTotal !== null && weftColors.length ? weftCmTotal * weftFrac : null;
     const cm = warpCm === null && weftCm === null ? null : (warpCm || 0) + (weftCm || 0);
 
-    const warpYards = warpYardsTotal !== null && warpColors.length ? warpYardsTotal * warpFrac : null;
+    const warpYards = warpYardsTotal !== null && warpDenominator ? warpYardsTotal * warpFrac : null;
     const weftYards = weftYardsTotal !== null && weftColors.length ? weftYardsTotal * weftFrac : null;
     const yards = warpYards === null && weftYards === null ? null : (warpYards || 0) + (weftYards || 0);
 
-    const warpMeters = warpMetersTotal !== null && warpColors.length ? roundMeters(warpMetersTotal * warpFrac) : null;
+    const warpMeters = warpMetersTotal !== null && warpDenominator ? roundMeters(warpMetersTotal * warpFrac) : null;
     const weftMeters = weftMetersTotal !== null && weftColors.length ? roundMeters(weftMetersTotal * weftFrac) : null;
     const meters = warpCm === null && weftCm === null ? null : roundMeters(((warpCm || 0) + (weftCm || 0)) / CM_PER_METER);
 
@@ -380,6 +407,8 @@ export function projectLengthBreakdown({
   lengthInfo,
   threadingRepeats,
   treadlingRepeats: repeatCount,
+  totalWarpEnds,
+  threadingRepeatMode = 'auto',
   units = 'in',
 }) {
   const isMetric = units === 'cm';
@@ -391,13 +420,26 @@ export function projectLengthBreakdown({
     ? (lengthInfo?.wovenWithTakeUpCm ?? convertLength(lengthInfo?.wovenWithTakeUpInches, 'in', 'cm'))
     : (lengthInfo?.wovenWithTakeUpInches ?? convertLength(lengthInfo?.wovenWithTakeUpCm, 'cm', 'in'));
 
-  if (!widthInUnits || widthInUnits <= 0 || !lengthInUnits || lengthInUnits <= 0) return null;
-
   const endsPerUnit = num(epi);
   const picksPerUnit = num(ppi);
-  const totalEnds = endsPerUnit && widthInUnits
-    ? endsPerUnit * widthInUnits
-    : warpColorsLength * (num(threadingRepeats) || 1);
+  const explicitEnds = num(totalWarpEnds);
+  const preferCustomEnds =
+    threadingRepeatMode === 'custom' && explicitEnds !== null && explicitEnds > 0;
+
+  const totalEnds = preferCustomEnds
+    ? explicitEnds
+    : endsPerUnit && widthInUnits
+      ? endsPerUnit * widthInUnits
+      : explicitEnds && explicitEnds > 0
+        ? explicitEnds
+        : warpColorsLength * (num(threadingRepeats) || 1);
+  const effectiveWidth = preferCustomEnds
+    ? (endsPerUnit && totalEnds ? totalEnds / endsPerUnit : widthInUnits)
+    : (widthInUnits || (endsPerUnit && explicitEnds ? explicitEnds / endsPerUnit : null));
+
+  if (!lengthInUnits || lengthInUnits <= 0) return null;
+  if ((!effectiveWidth || effectiveWidth <= 0) && (!explicitEnds || explicitEnds <= 0)) return null;
+
   const totalPicks = picksPerUnit && wovenInUnits
     ? picksPerUnit * wovenInUnits
     : weftColorsLength * (num(repeatCount) || 1);
@@ -406,7 +448,7 @@ export function projectLengthBreakdown({
 
   const divisor = isMetric ? CM_PER_METER : INCHES_PER_YARD;
   const warpBase = totalEnds ? totalEnds * lengthInUnits : 0;
-  const weftBase = totalPicks && wovenInUnits ? totalPicks * widthInUnits : 0;
+  const weftBase = totalPicks && wovenInUnits && effectiveWidth ? totalPicks * effectiveWidth : 0;
   const totalBase = warpBase + weftBase;
 
   const warpOutput = isMetric ? roundMeters(warpBase / divisor) : warpBase / divisor;
@@ -417,7 +459,7 @@ export function projectLengthBreakdown({
     units,
     isMetric,
     divisor,
-    widthInUnits,
+    widthInUnits: effectiveWidth || 0,
     lengthInUnits,
     wovenInUnits,
     totalEnds,

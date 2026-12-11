@@ -125,7 +125,7 @@ const SECTIONS = [
       {
         title: 'Repeats, yarns used, stash check & more notes',
         tips: [
-          'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count.',
+          'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count, paste a custom threading sequence, and add any non-repeated border/lead-in warp ends — or bracket a repeat directly on the grid leaving edge threads outside.',
           'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage (or meterage in cm mode); grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
           'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
           'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',

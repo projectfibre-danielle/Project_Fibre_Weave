@@ -26,7 +26,13 @@ import {
   unitLabel,
   yarnUsage,
 } from '@/lib/projectMath';
-import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
+import {
+  getRepeatDisplayValue,
+  parseCustomThreadingSequence,
+  parseNonRepeatedWarpEnds,
+  summarizeManualThreadingBrackets,
+  threadingRepeatPlan,
+} from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
 
@@ -113,6 +119,7 @@ export default function ProjectNotesPanel({
   weftColors = [],
   warpEnds = 0,
   weftPicks = 0,
+  threadingBrackets = [],
   notes,
   onNotesChange,
 }) {
@@ -182,18 +189,44 @@ export default function ProjectNotesPanel({
     weftPicks,
     treadlingRepeats: treadling?.total,
   });
+  const customSeqInfo = parseCustomThreadingSequence(projectNotes.custom_threading_repeat);
+  const nonRepeatedInfo = parseNonRepeatedWarpEnds(projectNotes.non_repeated_warp_ends);
+  const manualBracketSummary = summarizeManualThreadingBrackets(threadingBrackets, warpEnds, warpColors);
+
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
     units,
     threadCount: warpEnds,
     customCount: projectNotes.threading_repeats,
+    customRepeatSequence: projectNotes.custom_threading_repeat,
+    nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
+    manualBrackets: threadingBrackets,
+    warpColors,
     mode: repeatMode,
   });
+  const preferCustomEnds = Boolean(
+    threading?.isCustom || (threading?.fromBrackets && !projectNotes.planned_width)
+  );
+  const displayRepeatLength =
+    threading?.repeatLength ??
+    (customSeqInfo.count > 0
+      ? customSeqInfo.count
+      : manualBracketSummary
+        ? manualBracketSummary.repeatLength
+        : warpEnds);
+  const displayNonRepeatedEnds =
+    threading?.nonRepeatedEnds ??
+    (nonRepeatedInfo.provided
+      ? nonRepeatedInfo.count
+      : manualBracketSummary
+        ? manualBracketSummary.nonRepeatedEnds
+        : 0);
   const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
     reedLength: projectNotes.reed_length,
     plannedWidth: projectNotes.planned_width,
     totalEnds: threading?.endsNeeded,
+    preferTotalEnds: preferCustomEnds,
     units,
     doubleWidth,
   });
@@ -210,6 +243,9 @@ export default function ProjectNotesPanel({
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: treadling?.total ?? repeats,
+    totalWarpEnds: threading?.endsNeeded,
+    threadingRepeatMode: preferCustomEnds ? 'custom' : repeatMode,
+    expandedWarpColors: threading?.expandedColors || null,
   });
   const breakdown = projectLengthBreakdown({
     warpColorsLength: warpColors.length,
@@ -220,6 +256,8 @@ export default function ProjectNotesPanel({
     lengthInfo: length,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: treadling?.total ?? repeats,
+    totalWarpEnds: threading?.endsNeeded,
+    threadingRepeatMode: preferCustomEnds ? 'custom' : repeatMode,
     units,
   });
 
@@ -309,7 +347,11 @@ export default function ProjectNotesPanel({
               value={getRepeatDisplayValue({ mode: repeatMode, customValue: projectNotes.threading_repeats, plan: threading })}
               onChange={(event) => onChange('threading_repeats', event.target.value)}
               readOnly={repeatMode !== 'custom'}
-              placeholder={repeatMode === 'custom' ? '6' : `Add ${settWarpLabel} and width`}
+              placeholder={
+                repeatMode === 'custom'
+                  ? (manualBracketSummary ? String(manualBracketSummary.repeatCount) : '1')
+                  : `Add ${settWarpLabel} and width`
+              }
               className={`h-9 rounded-xl text-sm tabular-nums ${repeatMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
             />
             <UnitToggle
@@ -319,17 +361,137 @@ export default function ProjectNotesPanel({
             />
           </div>
           <p className="text-[11px] leading-tight text-muted-foreground">
-            Auto calculates full repeats from {settWarpLabel} and planned width; Custom uses your count.
+            Auto calculates full repeats from {settWarpLabel} and planned width; Custom uses your repeat and non-repeated ends.
           </p>
         </div>
 
         <Calculated
           label="Total Ends"
-          value={threading?.endsNeeded ? `${threading.endsNeeded} ends` : ''}
-          hint={repeatMode === 'custom'
-            ? 'Your custom repeat count × warp ends in the draft'
-            : `${settWarpLabel} × planned weaving width across the threading`}
+          value={threading?.endsNeeded ? `${threading.endsNeeded.toLocaleString()} ends` : ''}
+          hint={
+            repeatMode === 'custom' || threading?.fromBrackets
+              ? threading?.endsNeeded
+                ? `(${threading.repeatLength} × ${Math.round(threading.repeatCount * 100) / 100}) + ${threading.nonRepeatedEnds} non-repeated${
+                    doubleWidth
+                      ? ` · ${Math.ceil(threading.endsNeeded / 2)} top / ${Math.floor(threading.endsNeeded / 2)} bottom`
+                      : ''
+                  }`
+                : 'Enter a repeat count, custom repeat sequence, or bracket repeat'
+              : `${settWarpLabel} × planned weaving width across the threading${
+                  doubleWidth && threading?.endsNeeded
+                    ? ` · ${Math.ceil(threading.endsNeeded / 2)} top / ${Math.floor(threading.endsNeeded / 2)} bottom`
+                    : ''
+                }`
+          }
         />
+
+        {repeatMode === 'custom' ? (
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-border bg-muted/25 p-3 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="pn-custom_threading_repeat" className="text-xs font-medium">
+                    Custom threading repeat
+                  </Label>
+                  <span className="text-[11px] font-medium tabular-nums text-primary">
+                    Repeat length: {displayRepeatLength} {displayRepeatLength === 1 ? 'end' : 'ends'}
+                  </span>
+                </div>
+                <Input
+                  id="pn-custom_threading_repeat"
+                  value={projectNotes.custom_threading_repeat || ''}
+                  onChange={(event) => onChange('custom_threading_repeat', event.target.value)}
+                  placeholder={
+                    manualBracketSummary
+                      ? `Draft bracket repeat (${manualBracketSummary.repeatLength} ends) or e.g. 1, 2, 3, 4`
+                      : `e.g. 1, 2, 3, 4 or 1 2 3 4 (blank = ${warpEnds} draft ends)`
+                  }
+                  className="h-9 rounded-xl text-sm font-mono"
+                />
+                <p className="text-[11px] leading-tight text-muted-foreground">
+                  Comma- or space-separated shaft numbers or entries; trailing commas and extra spaces are ignored.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="pn-non_repeated_warp_ends" className="text-xs font-medium">
+                    Non-repeated warp ends
+                  </Label>
+                  <span className="text-[11px] font-medium tabular-nums text-primary">
+                    Non-repeated ends: {displayNonRepeatedEnds} {displayNonRepeatedEnds === 1 ? 'end' : 'ends'}
+                  </span>
+                </div>
+                <Input
+                  id="pn-non_repeated_warp_ends"
+                  value={projectNotes.non_repeated_warp_ends ?? ''}
+                  onChange={(event) => onChange('non_repeated_warp_ends', event.target.value)}
+                  placeholder={
+                    manualBracketSummary
+                      ? `Draft non-repeated (${manualBracketSummary.nonRepeatedEnds} ends) or e.g. 8`
+                      : 'e.g. 8 or 1, 2, 3, 4, 4, 3, 2, 1'
+                  }
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <p className="text-[11px] leading-tight text-muted-foreground">
+                  Lead-in, edge, or unrepeated threads outside the repeat block (count or thread sequence).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+                <span>
+                  Repeat length: <strong className="text-foreground">{displayRepeatLength} {displayRepeatLength === 1 ? 'end' : 'ends'}</strong>
+                </span>
+                <span>
+                  Non-repeated ends: <strong className="text-foreground">{displayNonRepeatedEnds} {displayNonRepeatedEnds === 1 ? 'end' : 'ends'}</strong>
+                </span>
+                <span>
+                  Total warp ends:{' '}
+                  <strong className="text-primary">
+                    {threading?.endsNeeded ? `${threading.endsNeeded.toLocaleString()} ends` : '—'}
+                  </strong>
+                </span>
+              </div>
+              {doubleWidth && threading?.endsNeeded ? (
+                <span className="text-muted-foreground">
+                  Double-width layers: <strong className="text-foreground">{Math.ceil(threading.endsNeeded / 2)} top</strong> · <strong className="text-foreground">{Math.floor(threading.endsNeeded / 2)} bottom</strong>
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : manualBracketSummary ? (
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-border bg-muted/25 px-3 py-2 text-xs tabular-nums text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="font-medium text-foreground">Draft threading repeat:</span>
+              <span>
+                Repeat length: <strong className="text-foreground">{manualBracketSummary.repeatLength} {manualBracketSummary.repeatLength === 1 ? 'end' : 'ends'}</strong>
+              </span>
+              <span>
+                Non-repeated ends: <strong className="text-foreground">{manualBracketSummary.nonRepeatedEnds} {manualBracketSummary.nonRepeatedEnds === 1 ? 'end' : 'ends'}</strong>
+              </span>
+              <span>
+                Total warp ends:{' '}
+                <strong className="text-primary">
+                  {threading?.endsNeeded ? `${threading.endsNeeded.toLocaleString()} ends` : `${manualBracketSummary.endsNeeded.toLocaleString()} ends`}
+                </strong>
+              </span>
+            </div>
+            {doubleWidth && (threading?.endsNeeded || manualBracketSummary.endsNeeded) ? (
+              <span>
+                Double-width layers:{' '}
+                <strong className="text-foreground">
+                  {Math.ceil((threading?.endsNeeded || manualBracketSummary.endsNeeded) / 2)} top
+                </strong>{' '}
+                ·{' '}
+                <strong className="text-foreground">
+                  {Math.floor((threading?.endsNeeded || manualBracketSummary.endsNeeded) / 2)} bottom
+                </strong>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         <Calculated
           label="Length Needed"
@@ -400,13 +562,18 @@ export default function ProjectNotesPanel({
           ) : (
             <div className="space-y-1.5 tabular-nums">
               {sley.doubleWidth && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 font-body text-[11px] font-semibold text-primary">
                     Double-Width Sleying (Top + Bottom Layers)
                   </span>
                   {sley.centering && Number.isFinite(sley.centering.widthInUnits) && Number.isFinite(sley.centering.fullWidthInUnits) && (
                     <span className="text-xs text-muted-foreground">
                       On-loom width: <strong className="text-foreground">{Number(sley.centering.widthInUnits.toFixed(2))} {unitShort}</strong> ({Number(sley.centering.fullWidthInUnits.toFixed(2))} {unitShort} ÷ 2)
+                    </span>
+                  )}
+                  {sley.layerCounts && (
+                    <span className="text-xs text-muted-foreground">
+                      Layer counts: <strong className="text-foreground">{sley.layerCounts.topLayerEnds} top</strong> · <strong className="text-foreground">{sley.layerCounts.bottomLayerEnds} bottom</strong> ({sley.layerCounts.totalEnds.toLocaleString()} total)
                     </span>
                   )}
                 </div>
@@ -468,7 +635,7 @@ export default function ProjectNotesPanel({
                           Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
                         </p>
                       ) : (
-                        <p>Add Planned Weaving Width to calculate centered empty dents on each side.</p>
+                        <p>Add Planned Weaving Width or a custom threading repeat to calculate centered empty dents on each side.</p>
                       )}
                       {doubleWidth && (
                         <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5">

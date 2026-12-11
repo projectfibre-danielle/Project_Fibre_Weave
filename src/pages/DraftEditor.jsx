@@ -55,6 +55,8 @@ const EMPTY_PROJECT_NOTES = {
   take_up: '',
   threading_repeats: '',
   threading_repeat_mode: 'auto',
+  custom_threading_repeat: '',
+  non_repeated_warp_ends: '',
   treadling_repeats: '',
   treadling_repeat_mode: 'auto',
   units: 'in',
@@ -77,6 +79,8 @@ function projectNotesFromDraft(d) {
     take_up: d.take_up || '',
     threading_repeats: d.threading_repeats || '',
     threading_repeat_mode: d.threading_repeat_mode || 'auto',
+    custom_threading_repeat: d.custom_threading_repeat || '',
+    non_repeated_warp_ends: d.non_repeated_warp_ends != null ? String(d.non_repeated_warp_ends) : '',
     treadling_repeats: d.treadling_repeats || '',
     treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
     units: d.units || 'in',
@@ -1006,16 +1010,20 @@ export default function DraftEditor() {
     mode: projectNotes.treadling_repeat_mode,
   });
 
-  // The threading repeats come from EPI and planned width, or from the weaver's own count.
+  // The threading repeats come from EPI and planned width, custom sequence/count, or manual brackets.
   const threadingPlan = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
     units: projectNotes.units,
     threadCount: draft.warpEnds,
     customCount: projectNotes.threading_repeats,
+    customRepeatSequence: projectNotes.custom_threading_repeat,
+    nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
+    manualBrackets: draft.threadingBrackets,
+    warpColors: draft.warpColors,
     mode: projectNotes.threading_repeat_mode,
   });
-  const autoThreadingBrackets = threadingPlan?.brackets || [];
+  const autoThreadingBrackets = threadingPlan?.fromBrackets ? [] : (threadingPlan?.brackets || []);
   const manualThreadingBrackets = draft.threadingBrackets || [];
   const threadingBrackets = [...autoThreadingBrackets, ...manualThreadingBrackets];
 
@@ -1464,6 +1472,7 @@ export default function DraftEditor() {
             weftColors={draft.weftColors}
             warpEnds={draft.warpEnds}
             weftPicks={draft.weftPicks}
+            threadingBrackets={draft.threadingBrackets || []}
             notes={notes}
             onNotesChange={setNotes}
           />

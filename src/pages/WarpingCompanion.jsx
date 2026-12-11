@@ -56,12 +56,17 @@ export default function WarpingCompanion() {
   const current = Math.min(session.position, Math.max(warpEnds - 1, 0));
   const order = threadingOrder(draft.threading, warpEnds);
   // The threading repeats worked out for the draft, or the ones marked by hand.
+  const manualBrackets = draft.threading_brackets || [];
   const autoOrCustomPlan = threadingRepeatPlan({
     epi: draft.epi,
     plannedWidth: draft.planned_width,
     units: draft.units,
     threadCount: warpEnds,
     customCount: draft.threading_repeats,
+    customRepeatSequence: draft.custom_threading_repeat,
+    nonRepeatedEndsInput: draft.non_repeated_warp_ends,
+    manualBrackets,
+    warpColors: colors,
     mode: draft.threading_repeat_mode,
   });
   const fallbackRepeatNum = parseFloat(String(draft.threading_repeats || '').replace(/[^\d.]/g, ''));
@@ -71,15 +76,21 @@ export default function WarpingCompanion() {
       ? threadingRepeatPlan({
           threadCount: warpEnds,
           customCount: fallbackRepeatNum,
+          customRepeatSequence: draft.custom_threading_repeat,
+          nonRepeatedEndsInput: draft.non_repeated_warp_ends,
+          manualBrackets,
+          warpColors: colors,
           mode: 'custom',
         })
       : null);
   const bracketPlan = !basePlan
-    ? planFromThreadingBrackets(draft.threading_brackets || [], warpEnds)
+    ? planFromThreadingBrackets(manualBrackets, warpEnds, colors)
     : null;
   const plan = basePlan || bracketPlan;
-  const manualBrackets = draft.threading_brackets || [];
-  const threadingBrackets = [...(basePlan?.brackets || []), ...manualBrackets];
+  const threadingBrackets = [
+    ...(basePlan?.fromBrackets ? [] : (basePlan?.brackets || [])),
+    ...manualBrackets,
+  ];
   const color = colors[current] || '#2d1f3d';
   const shaft = order[current] || 0;
   const threaded = warpEnds ? Math.round(((current + 1) / warpEnds) * 100) : 0;
@@ -134,8 +145,8 @@ export default function WarpingCompanion() {
           colors={colors.slice(0, warpEnds || colors.length)}
           yarnDetails={draft.yarn_details || []}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
-          repeatPlan={plan}
-          threadingBrackets={plan?.fromBrackets ? [] : manualBrackets}
+          repeatPlan={plan?.usesManualBracketTree ? null : plan}
+          threadingBrackets={plan?.usesManualBracketTree ? manualBrackets : (plan?.fromBrackets ? [] : manualBrackets)}
         />
 
         <WarpEndPanel
@@ -222,6 +233,7 @@ export default function WarpingCompanion() {
           onReedLengthCommit={commitReedLength}
           plannedWidth={draft.planned_width}
           totalEnds={plan?.endsNeeded}
+          preferTotalEnds={Boolean(plan?.isCustom || (plan?.fromBrackets && !draft.planned_width))}
           units={draft.units || 'in'}
           doubleWidth={doubleWidth}
           onDoubleWidthChange={handleDoubleWidthChange}

@@ -87,6 +87,8 @@ export default function Library() {
       take_up: source.take_up || '',
       threading_repeats: source.threading_repeats || '',
       threading_repeat_mode: source.threading_repeat_mode || 'auto',
+      custom_threading_repeat: source.custom_threading_repeat || '',
+      non_repeated_warp_ends: source.non_repeated_warp_ends ?? '',
       treadling_repeats: source.treadling_repeats || '',
       treadling_repeat_mode: source.treadling_repeat_mode || 'auto',
       units: source.units || 'in',

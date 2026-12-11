@@ -51,6 +51,8 @@ function projectNotesFromSource(d = {}) {
     take_up: d.take_up || '',
     threading_repeats: d.threading_repeats || '',
     threading_repeat_mode: d.threading_repeat_mode || 'auto',
+    custom_threading_repeat: d.custom_threading_repeat || '',
+    non_repeated_warp_ends: d.non_repeated_warp_ends != null ? String(d.non_repeated_warp_ends) : '',
     treadling_repeats: d.treadling_repeats || '',
     treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
     units: d.units || 'in',
@@ -179,6 +181,10 @@ export default function CompletedProject() {
         units,
         threadCount: draft?.warp_ends || (draft?.threading?.length || 0),
         customCount: projectNotes.threading_repeats,
+        customRepeatSequence: projectNotes.custom_threading_repeat,
+        nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
+        manualBrackets: draft?.threading_brackets || [],
+        warpColors: draft?.warp_colors || [],
         mode: projectNotes.threading_repeat_mode,
       }),
     [projectNotes, units, draft]
@@ -211,6 +217,9 @@ export default function CompletedProject() {
   const yarnRows = useMemo(() => {
     if (!draft) return [];
     const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
+    const preferCustomEnds = Boolean(
+      threading?.isCustom || (threading?.fromBrackets && !projectNotes.planned_width)
+    );
     return yarnUsage({
       warpColors: draft.warp_colors || [],
       weftColors: draft.weft_colors || [],
@@ -224,6 +233,9 @@ export default function CompletedProject() {
       wovenLengthCm: lengthInfo?.wovenWithTakeUpCm,
       threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
       treadlingRepeats: treadling?.total ?? repeats,
+      totalWarpEnds: threading?.endsNeeded,
+      threadingRepeatMode: preferCustomEnds ? 'custom' : (projectNotes.threading_repeat_mode || 'auto'),
+      expandedWarpColors: threading?.expandedColors || null,
     });
   }, [draft, projectNotes, units, lengthInfo, threading, treadling]);
 
@@ -262,8 +274,9 @@ export default function CompletedProject() {
     let objectUrl = '';
     setRenderingPng(true);
 
+    const autoBrackets = threading?.fromBrackets ? [] : (threading?.brackets || []);
     const threadingBrackets = [
-      ...(threading?.brackets || []),
+      ...autoBrackets,
       ...(draft.threading_brackets || []),
     ];
 
