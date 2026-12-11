@@ -10,6 +10,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import SiteFooter from '@/components/SiteFooter';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
@@ -76,7 +77,12 @@ function App() {
         <Router basename={import.meta.env.BASE_URL}>
           <div className="min-h-screen flex flex-col bg-background">
             <div className="flex-1 flex flex-col">
-              <AuthenticatedApp />
+              <ErrorBoundary
+                title="Something went wrong"
+                description="Try returning to the page or refreshing your browser — your saved drafts remain safe."
+              >
+                <AuthenticatedApp />
+              </ErrorBoundary>
             </div>
             <SiteFooter />
           </div>

@@ -16,6 +16,7 @@ import ColorPicker from '@/components/weaving/ColorPicker';
 import PaletteManager from '@/components/weaving/PaletteManager';
 import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '@/lib/yarnEffects';
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
 import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, FlipHorizontal2 } from 'lucide-react';
@@ -1442,26 +1443,31 @@ export default function DraftEditor() {
         </div>
 
         {/* Notes */}
-        <ProjectNotesPanel
-          projectNotes={projectNotes}
-          onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
-          onYarnChange={(color, key, value) => setProjectNotes((prev) => {
-            const list = [...(prev.yarn_details || [])];
-            const target = normalizeYarnColor(color);
-            const index = list.findIndex((item) => normalizeYarnColor(item.color) === target);
-            if (index < 0) list.push({ color, [key]: value });
-            else list[index] = { ...list[index], [key]: value };
-            return { ...prev, yarn_details: list };
-          })}
-          usingStashPalette={usingStashPalette}
-          onAutoLinkStash={handleAutoLinkStash}
-          warpColors={draft.warpColors}
-          weftColors={draft.weftColors}
-          warpEnds={draft.warpEnds}
-          weftPicks={draft.weftPicks}
-          notes={notes}
-          onNotesChange={setNotes}
-        />
+        <ErrorBoundary
+          title="Could not display Project Notes"
+          description="Your draft and notes are still intact. Click Try again to reload the Project Notes panel."
+        >
+          <ProjectNotesPanel
+            projectNotes={projectNotes}
+            onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
+            onYarnChange={(color, key, value) => setProjectNotes((prev) => {
+              const list = [...(prev.yarn_details || [])];
+              const target = normalizeYarnColor(color);
+              const index = list.findIndex((item) => normalizeYarnColor(item.color) === target);
+              if (index < 0) list.push({ color, [key]: value });
+              else list[index] = { ...list[index], [key]: value };
+              return { ...prev, yarn_details: list };
+            })}
+            usingStashPalette={usingStashPalette}
+            onAutoLinkStash={handleAutoLinkStash}
+            warpColors={draft.warpColors}
+            weftColors={draft.weftColors}
+            warpEnds={draft.warpEnds}
+            weftPicks={draft.weftPicks}
+            notes={notes}
+            onNotesChange={setNotes}
+          />
+        </ErrorBoundary>
 
         {/* Footer */}
         <div className="text-center text-xs text-muted-foreground py-2 font-body">

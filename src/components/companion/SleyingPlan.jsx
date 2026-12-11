@@ -123,7 +123,7 @@ export default function SleyingPlan({
                 <span className="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 font-body text-[11px] font-semibold text-primary">
                   Double-Width Sleying (Top + Bottom Layers)
                 </span>
-                {plan.centering?.widthInUnits !== null && plan.centering?.fullWidthInUnits !== null && (
+                {plan.centering && Number.isFinite(plan.centering.widthInUnits) && Number.isFinite(plan.centering.fullWidthInUnits) && (
                   <span className="text-xs text-muted-foreground">
                     On-loom width: <strong className="text-foreground">{Number(plan.centering.widthInUnits.toFixed(2))} {unitShort}</strong> ({Number(plan.centering.fullWidthInUnits.toFixed(2))} {unitShort} ÷ 2)
                   </span>
@@ -146,13 +146,13 @@ export default function SleyingPlan({
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              Average {plan.perDent.toFixed(2)} ends per dent.
+              Average {Number.isFinite(plan.perDent) ? plan.perDent.toFixed(2) : '0.00'} ends per dent.
             </p>
             {plan.centering && (
               <div className="pt-1 text-xs text-muted-foreground space-y-1.5">
                 <p>
                   Total reed dents: <strong className="text-foreground">{plan.centering.totalReedDents}</strong> dents
-                  {plan.centering.usedDents !== null && (
+                  {Number.isFinite(plan.centering.usedDents) && (
                     <> · Sleyed width: <strong className="text-foreground">{plan.centering.usedDents}</strong> dents</>
                   )}
                 </p>
@@ -160,8 +160,8 @@ export default function SleyingPlan({
                   <div className="rounded-lg border border-destructive/35 bg-destructive/10 p-2.5 space-y-2 text-foreground">
                     <p className="font-semibold text-destructive">
                       {isDouble
-                        ? `Even at half width (${Number(plan.centering.widthInUnits.toFixed(2))} ${unitShort}), double-width weaving needs ${plan.centering.usedDents} dents, which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`
-                        : `Weaving width needs ${plan.centering.usedDents} dents (${Number(plan.centering.widthInUnits.toFixed(2))} ${unitShort}), which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`}
+                        ? `Even at half width (${Number.isFinite(plan.centering.widthInUnits) ? Number(plan.centering.widthInUnits.toFixed(2)) : '—'} ${unitShort}), double-width weaving needs ${plan.centering.usedDents} dents, which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`
+                        : `Weaving width needs ${plan.centering.usedDents} dents (${Number.isFinite(plan.centering.widthInUnits) ? Number(plan.centering.widthInUnits.toFixed(2)) : '—'} ${unitShort}), which exceeds this ${plan.centering.totalReedDents}-dent reed (${plan.centering.reedLength} ${unitShort}).`}
                     </p>
                     {doubleWidthCheckbox && (
                       <div className="space-y-1.5 border-t border-destructive/20 pt-2">
@@ -174,7 +174,7 @@ export default function SleyingPlan({
                   </div>
                 ) : (
                   <>
-                    {plan.centering.leftEmptyDents !== null && (
+                    {plan.centering.leftEmptyDents != null && Number.isFinite(plan.centering.unusedEachSide) && (
                       <p>
                         Centered in reed: leave <strong className="text-foreground">{plan.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{plan.centering.rightEmptyDents}</strong> empty dents on the right ({plan.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
                       </p>
