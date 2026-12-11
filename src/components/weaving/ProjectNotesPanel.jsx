@@ -404,7 +404,7 @@ export default function ProjectNotesPanel({
                   <span className="inline-flex items-center rounded-md bg-primary/15 px-2 py-0.5 font-body text-[11px] font-semibold text-primary">
                     Double-Width Sleying (Top + Bottom Layers)
                   </span>
-                  {sley.centering?.widthInUnits !== null && sley.centering?.fullWidthInUnits !== null && (
+                  {sley.centering && Number.isFinite(sley.centering.widthInUnits) && Number.isFinite(sley.centering.fullWidthInUnits) && (
                     <span className="text-xs text-muted-foreground">
                       On-loom width: <strong className="text-foreground">{Number(sley.centering.widthInUnits.toFixed(2))} {unitShort}</strong> ({Number(sley.centering.fullWidthInUnits.toFixed(2))} {unitShort} ÷ 2)
                     </span>
@@ -430,7 +430,7 @@ export default function ProjectNotesPanel({
                 <div className="pt-1 text-xs text-muted-foreground space-y-1.5">
                   <p>
                     Total reed dents: <strong className="text-foreground">{sley.centering.totalReedDents}</strong> dents
-                    {sley.centering.usedDents !== null && (
+                    {Number.isFinite(sley.centering.usedDents) && (
                       <> · Sleyed width: <strong className="text-foreground">{sley.centering.usedDents}</strong> dents</>
                     )}
                   </p>
@@ -438,8 +438,8 @@ export default function ProjectNotesPanel({
                     <div className="rounded-lg border border-destructive/35 bg-destructive/10 p-2.5 space-y-2 text-foreground">
                       <p className="font-semibold text-destructive">
                         {doubleWidth
-                          ? `Even at half width (${Number(sley.centering.widthInUnits.toFixed(2))} ${unitShort}), double-width weaving needs ${sley.centering.usedDents} dents, which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`
-                          : `Weaving width needs ${sley.centering.usedDents} dents (${Number(sley.centering.widthInUnits.toFixed(2))} ${unitShort}), which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`}
+                          ? `Even at half width (${Number.isFinite(sley.centering.widthInUnits) ? Number(sley.centering.widthInUnits.toFixed(2)) : '—'} ${unitShort}), double-width weaving needs ${sley.centering.usedDents} dents, which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`
+                          : `Weaving width needs ${sley.centering.usedDents} dents (${Number.isFinite(sley.centering.widthInUnits) ? Number(sley.centering.widthInUnits.toFixed(2)) : '—'} ${unitShort}), which exceeds this ${sley.centering.totalReedDents}-dent reed (${sley.centering.reedLength} ${unitShort}).`}
                       </p>
                       <div className="space-y-1.5 border-t border-destructive/20 pt-2">
                         <p className="font-body text-xs font-medium text-foreground">
@@ -463,7 +463,7 @@ export default function ProjectNotesPanel({
                     </div>
                   ) : (
                     <>
-                      {sley.centering.leftEmptyDents !== null ? (
+                      {sley.centering.leftEmptyDents != null && Number.isFinite(sley.centering.unusedEachSide) ? (
                         <p>
                           Centered in reed: leave <strong className="text-foreground">{sley.centering.leftEmptyDents}</strong> empty dents on the left and <strong className="text-foreground">{sley.centering.rightEmptyDents}</strong> empty dents on the right ({sley.centering.unusedEachSide.toFixed(2)} {unitShort} each side).
                         </p>
@@ -556,7 +556,7 @@ export default function ProjectNotesPanel({
               </span>
             </div>
             <p className="text-muted-foreground">
-              Warp: {Math.round(breakdown.totalEnds).toLocaleString()} ends × {breakdown.lengthInUnits.toFixed(1)} {unitPlural} = {Math.round(breakdown.warpBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
+              Warp: {Math.round(breakdown.totalEnds).toLocaleString()} ends × {Number.isFinite(breakdown.lengthInUnits) ? breakdown.lengthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.warpBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
               <strong className="text-foreground">
                 {formatBreakdownOutput(breakdown.warpOutput)} {outputUnitPlural}
               </strong>
@@ -564,7 +564,7 @@ export default function ProjectNotesPanel({
             </p>
             {breakdown.weftBase > 0 && (
               <p className="text-muted-foreground">
-                Weft: {Math.round(breakdown.totalPicks).toLocaleString()} picks × {breakdown.widthInUnits.toFixed(1)} {unitPlural} = {Math.round(breakdown.weftBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
+                Weft: {Math.round(breakdown.totalPicks).toLocaleString()} picks × {Number.isFinite(breakdown.widthInUnits) ? breakdown.widthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.weftBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
                 <strong className="text-foreground">
                   {formatBreakdownOutput(breakdown.weftOutput)} {outputUnitPlural}
                 </strong>

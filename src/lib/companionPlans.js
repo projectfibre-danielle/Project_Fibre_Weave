@@ -86,31 +86,64 @@ export function detectRepeat(sequence = []) {
 // plus centered empty-dent spacing when reedLength is supplied.
 // When doubleWidth is true, on-loom width is halved (width / 2) and ends per dent
 // are doubled so both top and bottom layers share each dent.
+const MAX_SLEY_CYCLE = 500;
+
+function gcd(a, b) {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
 export function sleyingPlan(
   epi,
   reedSize,
   { reedLength, plannedWidth, totalEnds, units = 'in', doubleWidth = false } = {}
 ) {
   const ends = parseFloat(epi);
-  const reed = Math.round(parseFloat(reedSize));
+  const rawReed = parseFloat(reedSize);
+  const reed = Number.isFinite(rawReed) ? Math.round(rawReed) : NaN;
   if (!Number.isFinite(ends) || ends <= 0 || !Number.isFinite(reed) || reed <= 0) return null;
   const base = Math.floor(ends / reed);
-  if (base < 1) return { tooFine: true, perDent: ends / reed, doubleWidth: Boolean(doubleWidth) };
-  const extra = Math.round(ends - base * reed);
-  const singleDents = [];
-  let carried = 0;
-  for (let i = 0; i < reed; i++) {
-    carried += extra;
-    if (carried >= reed) {
-      singleDents.push(base + 1);
-      carried -= reed;
-    } else {
-      singleDents.push(base);
-    }
+  if (!Number.isFinite(base) || base < 1) {
+    return { tooFine: true, perDent: ends / reed, doubleWidth: Boolean(doubleWidth) };
   }
+  const extra = Math.max(0, Math.round(ends - base * reed));
+  const divisor = gcd(extra, reed);
+  const cycleLen = Math.round(reed / divisor);
+  const cycleExtra = Math.round(extra / divisor);
   const isDouble = Boolean(doubleWidth);
-  const dents = isDouble ? singleDents.map((count) => count * 2) : singleDents;
-  const repeat = detectRepeat(dents);
+
+  let dents;
+  let repeat;
+  if (!Number.isFinite(cycleLen) || cycleLen <= 0 || cycleLen > MAX_SLEY_CYCLE) {
+    const fallbackPerDent = isDouble ? base * 2 : base;
+    dents = [fallbackPerDent];
+    repeat = { unit: [fallbackPerDent], period: 1, count: reed };
+  } else {
+    const singleCycle = [];
+    let carried = 0;
+    for (let i = 0; i < cycleLen; i++) {
+      carried += cycleExtra;
+      if (carried >= cycleLen) {
+        singleCycle.push(base + 1);
+        carried -= cycleLen;
+      } else {
+        singleCycle.push(base);
+      }
+    }
+    dents = isDouble ? singleCycle.map((count) => count * 2) : singleCycle;
+    const cycleRepeat = detectRepeat(dents);
+    repeat = {
+      unit: cycleRepeat.unit,
+      period: cycleRepeat.period,
+      count: cycleRepeat.count * divisor,
+    };
+  }
 
   const rawReedLength = parseFloat(reedLength);
   const rawWidth = parseFloat(plannedWidth);
