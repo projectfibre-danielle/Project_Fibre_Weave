@@ -224,7 +224,16 @@ function wrapLines(ctx, text, maxWidth) {
 
 // Fallback compute kept clean via shared computeDrawdownData imported above.
 
-function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, warpColors, weftColors, stash = [] }) {
+function buildNotesData({
+  projectNotes = {},
+  notes = '',
+  warpEnds,
+  weftPicks,
+  warpColors,
+  weftColors,
+  threadingBrackets = [],
+  stash = [],
+}) {
   const units = projectNotes.units || 'in';
   const takeUpMode = projectNotes.take_up_mode || 'percent';
 
@@ -251,14 +260,22 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     plan: treadling,
   });
   const totalPicks = totalPicksNeeded({ weftPicks, treadlingRepeats: treadling?.total });
+  const manualThreadingBrackets = (threadingBrackets || []).filter((b) => !b?.auto);
   const threading = threadingRepeatPlan({
     epi: projectNotes.epi,
     plannedWidth: projectNotes.planned_width,
     units,
     threadCount: warpEnds,
     customCount: projectNotes.threading_repeats,
+    customRepeatSequence: projectNotes.custom_threading_repeat,
+    nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
+    manualBrackets: manualThreadingBrackets,
+    warpColors,
     mode: projectNotes.threading_repeat_mode,
   });
+  const preferCustomEnds = Boolean(
+    threading?.isCustom || (threading?.fromBrackets && !projectNotes.planned_width)
+  );
   const threadingDisplay = getRepeatDisplayValue({
     mode: projectNotes.threading_repeat_mode || 'auto',
     customValue: projectNotes.threading_repeats,
@@ -277,6 +294,9 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
     treadlingRepeats: treadling?.total ?? projectNotes.treadling_repeats,
+    totalWarpEnds: threading?.endsNeeded,
+    threadingRepeatMode: preferCustomEnds ? 'custom' : (projectNotes.threading_repeat_mode || 'auto'),
+    expandedWarpColors: threading?.expandedColors || null,
   });
 
   const defs = [
@@ -309,6 +329,7 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
     reedLength: projectNotes.reed_length,
     plannedWidth: projectNotes.planned_width,
     totalEnds: threading?.endsNeeded,
+    preferTotalEnds: preferCustomEnds,
     units,
     doubleWidth: Boolean(projectNotes.double_width),
   });
@@ -334,6 +355,12 @@ function buildNotesData({ projectNotes = {}, notes = '', warpEnds, weftPicks, wa
 
   if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
   if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
+  if (threading?.repeatLength && (threading.isCustom || threading.nonRepeatedEnds > 0)) {
+    rows.push({ label: 'Repeat length', value: `${threading.repeatLength} ends` });
+  }
+  if (threading?.nonRepeatedEnds > 0) {
+    rows.push({ label: 'Non-repeated ends', value: `${threading.nonRepeatedEnds} ends` });
+  }
   if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends` });
   if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
   if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
@@ -479,6 +506,7 @@ export async function exportDraftPng({
     weftPicks,
     warpColors: draft.warpColors,
     weftColors: draft.weftColors,
+    threadingBrackets,
     stash,
   });
   const hasNotes = notesData.rows.length > 0 || notesData.yarns.length > 0 || notesData.notes.length > 0;

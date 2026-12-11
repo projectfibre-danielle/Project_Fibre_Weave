@@ -102,21 +102,31 @@ function gcd(a, b) {
 export function sleyingPlan(
   epi,
   reedSize,
-  { reedLength, plannedWidth, totalEnds, units = 'in', doubleWidth = false } = {}
+  { reedLength, plannedWidth, totalEnds, preferTotalEnds = false, units = 'in', doubleWidth = false } = {}
 ) {
   const ends = parseFloat(epi);
   const rawReed = parseFloat(reedSize);
   const reed = Number.isFinite(rawReed) ? Math.round(rawReed) : NaN;
   if (!Number.isFinite(ends) || ends <= 0 || !Number.isFinite(reed) || reed <= 0) return null;
+  const isDouble = Boolean(doubleWidth);
+  const rawTotalEnds = parseFloat(totalEnds);
+  const layerCounts =
+    isDouble && Number.isFinite(rawTotalEnds) && rawTotalEnds > 0
+      ? {
+          totalEnds: Math.round(rawTotalEnds),
+          topLayerEnds: Math.ceil(Math.round(rawTotalEnds) / 2),
+          bottomLayerEnds: Math.floor(Math.round(rawTotalEnds) / 2),
+        }
+      : null;
+
   const base = Math.floor(ends / reed);
   if (!Number.isFinite(base) || base < 1) {
-    return { tooFine: true, perDent: ends / reed, doubleWidth: Boolean(doubleWidth) };
+    return { tooFine: true, perDent: ends / reed, doubleWidth: isDouble, layerCounts };
   }
   const extra = Math.max(0, Math.round(ends - base * reed));
   const divisor = gcd(extra, reed);
   const cycleLen = Math.round(reed / divisor);
   const cycleExtra = Math.round(extra / divisor);
-  const isDouble = Boolean(doubleWidth);
 
   let dents;
   let repeat;
@@ -147,15 +157,17 @@ export function sleyingPlan(
 
   const rawReedLength = parseFloat(reedLength);
   const rawWidth = parseFloat(plannedWidth);
-  const rawTotalEnds = parseFloat(totalEnds);
 
   let centering = null;
   if (Number.isFinite(rawReedLength) && rawReedLength > 0) {
     // reedSize and epi share the active unit (dents/in & ends/in when 'in'; dents/cm & ends/cm when 'cm').
     const totalReedDents = Math.round(rawReedLength * reed);
-    const fullWidthInUnits = Number.isFinite(rawWidth) && rawWidth > 0
-      ? rawWidth
-      : (Number.isFinite(rawTotalEnds) && rawTotalEnds > 0 ? rawTotalEnds / ends : null);
+    const fullWidthInUnits =
+      preferTotalEnds && Number.isFinite(rawTotalEnds) && rawTotalEnds > 0
+        ? rawTotalEnds / ends
+        : Number.isFinite(rawWidth) && rawWidth > 0
+          ? rawWidth
+          : (Number.isFinite(rawTotalEnds) && rawTotalEnds > 0 ? rawTotalEnds / ends : null);
 
     if (fullWidthInUnits !== null && fullWidthInUnits > 0) {
       const singleLayerUsedDents = Math.round(fullWidthInUnits * reed);
@@ -212,6 +224,7 @@ export function sleyingPlan(
     perDent: isDouble ? (ends / reed) * 2 : ends / reed,
     base: isDouble ? base * 2 : base,
     doubleWidth: isDouble,
+    layerCounts,
     centering,
   };
 }

@@ -104,93 +104,260 @@ export function assignBracketLanes(brackets = []) {
 
 export const assignHorizontalBracketLanes = assignBracketLanes;
 
+export function parseCustomThreadingSequence(rawValue) {
+  const str = String(rawValue ?? '').trim();
+  if (!str) return { tokens: [], count: 0 };
+  const tokens = str
+    .split(/[\s,;]+/)
+    .map((token) => token.trim())
+    .filter((token) => /[a-zA-Z0-9]/.test(token));
+  return { tokens, count: tokens.length };
+}
+
+export function parseNonRepeatedWarpEnds(rawValue) {
+  const raw = String(rawValue ?? '');
+  const trimmed = raw.trim();
+  if (!trimmed) return { provided: false, count: 0, mode: 'none', tokens: [] };
+
+  // A standalone integer (e.g. "0", "8", "12") represents a direct count of non-repeated ends;
+  // comma- or space-separated entries (including mid-typing trailing commas like "4,") count tokens.
+  if (/^\d+$/.test(trimmed)) {
+    const count = Math.max(0, parseInt(trimmed, 10) || 0);
+    return { provided: true, count, mode: 'count', tokens: [] };
+  }
+
+  const { tokens, count } = parseCustomThreadingSequence(trimmed);
+  return { provided: true, count, mode: 'sequence', tokens };
+}
+
+export function summarizeManualThreadingBrackets(brackets = [], threadCount = 0, colors = []) {
+  const count = Math.max(0, Math.round(num(threadCount) || 0));
+  const manual = (Array.isArray(brackets) ? brackets : [])
+    .filter((b) => !b?.auto)
+    .map((b) => {
+      const rawStart = Math.round(Number(b?.start ?? 0));
+      const rawEnd = Math.round(Number(b?.end ?? 0));
+      const start = Math.max(0, Math.min(count - 1, Math.min(rawStart, rawEnd)));
+      const end = Math.max(0, Math.min(count - 1, Math.max(rawStart, rawEnd)));
+      const repCount = Math.round(Number(b?.count) || 0);
+      return { ...b, start, end, count: repCount };
+    })
+    .filter((b) => count > 0 && b.end >= b.start && b.count >= 1);
+
+  if (!count || !manual.length) return null;
+
+  const covered = Array(count).fill(false);
+  manual.forEach((b) => {
+    for (let i = b.start; i <= b.end; i++) {
+      covered[i] = true;
+    }
+  });
+
+  const repeatLength = covered.filter(Boolean).length;
+  const nonRepeatedEnds = count - repeatLength;
+  const expanded = expandBracketedSequence({
+    length: count,
+    colors,
+    brackets: manual,
+    repeatPlan: null,
+    unit: 'end',
+    direction: 'rtl-btt',
+  });
+  const endsNeeded = expanded.totalItems;
+  if (!endsNeeded || endsNeeded <= 0) return null;
+
+  const isSingleBracket = manual.length === 1;
+  const singleRepeatCount = isSingleBracket ? manual[0].count : null;
+  const effectiveRepeat =
+    singleRepeatCount !== null
+      ? singleRepeatCount
+      : repeatLength > 0
+        ? Math.max(0, (endsNeeded - nonRepeatedEnds) / repeatLength)
+        : endsNeeded / count;
+
+  const isGlobalFullOrPartial =
+    manual.every((b) => Number(b.start) === 0) &&
+    manual.some((b) => Number(b.end) === count - 1) &&
+    manual.length <= 2 &&
+    nonRepeatedEnds === 0 &&
+    !expanded.hasNestedBrackets;
+
+  let whole = Math.floor(effectiveRepeat);
+  let partialEnds = 0;
+  if (isGlobalFullOrPartial) {
+    const full = manual.find((b) => b.start === 0 && b.end === count - 1);
+    const partial = manual.find((b) => b !== full);
+    whole = full ? full.count : 0;
+    partialEnds = partial ? Math.max(0, Math.min(count, (partial.end - partial.start + 1) * partial.count)) : 0;
+  }
+
+  return {
+    total: effectiveRepeat,
+    whole,
+    partialEnds,
+    repeatLength,
+    nonRepeatedEnds,
+    repeatCount: effectiveRepeat,
+    isSingleBracket,
+    endsNeeded,
+    brackets: assignBracketLanes(manual),
+    label: formatRepeats(isGlobalFullOrPartial ? whole + partialEnds / count : effectiveRepeat),
+    fromBrackets: true,
+    usesManualBracketTree: !isGlobalFullOrPartial,
+    hasSubRangeBrackets: nonRepeatedEnds > 0 || manual.some((b) => b.start > 0 || b.end < count - 1),
+    expandedColors: expanded.sets.flatMap((s) => s.threadColors),
+  };
+}
+
 export function threadingRepeatPlan({
   epi,
   plannedWidth,
   units = 'in',
   threadCount = 0,
   customCount,
+  customRepeatSequence = '',
+  nonRepeatedEndsInput = '',
+  manualBrackets = [],
+  warpColors = [],
   mode = 'auto',
 }) {
   const count = Math.max(0, Math.round(num(threadCount) || 0));
-  if (!count) return null;
-
-  let total = null;
-  let endsNeeded = null;
+  const bracketSummary = count ? summarizeManualThreadingBrackets(manualBrackets, count, warpColors) : null;
 
   if (mode === 'custom') {
-    total = num(customCount);
-    if (total && total > 0) endsNeeded = Math.round(total * count);
-  } else {
-    const ends = num(epi);
-    const width = num(plannedWidth);
-    if (!ends || ends <= 0 || !width || width <= 0) return null;
-    endsNeeded = Math.round(ends * width);
-    total = endsNeeded / count;
+    const seq = parseCustomThreadingSequence(customRepeatSequence);
+    const nonRep = parseNonRepeatedWarpEnds(nonRepeatedEndsInput);
+    const parsedCustomCount = num(customCount);
+    const repeatLength =
+      seq.count > 0
+        ? seq.count
+        : bracketSummary
+          ? bracketSummary.repeatLength
+          : count;
+    const nonRepeatedEnds = nonRep.provided
+      ? nonRep.count
+      : bracketSummary
+        ? bracketSummary.nonRepeatedEnds
+        : 0;
+    const repeatSource =
+      seq.count > 0 ? 'sequence' : bracketSummary ? 'brackets' : 'draft';
+
+    // When custom sequence or non-repeated ends are entered without an explicit repeat count yet,
+    // use the manual bracket repeat count if present, or 1x so live end counts appear immediately.
+    const hasCustomSequenceOrEdges = seq.count > 0 || nonRep.provided;
+    const effectiveRepeatCount =
+      parsedCustomCount !== null
+        ? parsedCustomCount
+        : bracketSummary && seq.count === 0
+          ? bracketSummary.repeatCount
+          : hasCustomSequenceOrEdges
+            ? 1
+            : null;
+
+    if (effectiveRepeatCount === null || effectiveRepeatCount < 0) return null;
+    if (effectiveRepeatCount === 0 && nonRepeatedEnds <= 0) return null;
+    if (repeatLength <= 0 && nonRepeatedEnds <= 0) return null;
+
+    const usesBracketExpansion =
+      repeatSource === 'brackets' &&
+      !nonRep.provided &&
+      parsedCustomCount === null &&
+      bracketSummary;
+
+    const endsNeeded = usesBracketExpansion
+      ? bracketSummary.endsNeeded
+      : Math.round(repeatLength * effectiveRepeatCount + nonRepeatedEnds);
+
+    if (!Number.isFinite(endsNeeded) || endsNeeded <= 0) return null;
+
+    const total = effectiveRepeatCount;
+    const whole = Math.floor(total);
+    const partialEnds = repeatLength > 0 ? Math.max(0, Math.round((total - whole) * repeatLength)) : 0;
+
+    // Only draw auto full-draft repeat brackets when no manual brackets exist and using the draft's own warp ends.
+    const rawBrackets = [];
+    if (!bracketSummary && repeatSource === 'draft' && count > 0 && nonRepeatedEnds === 0 && total > 0) {
+      const hasPartial = partialEnds > 0;
+      const hasWhole = whole >= 2 || (whole === 1 && hasPartial);
+      if (hasWhole) {
+        rawBrackets.push({ start: 0, end: count - 1, count: whole, order: 0, auto: true });
+      }
+      if (hasPartial) {
+        rawBrackets.push({ start: 0, end: partialEnds - 1, count: 1, order: 1, auto: true });
+      }
+    }
+    const brackets = assignBracketLanes(rawBrackets);
+
+    return {
+      mode: 'custom',
+      isCustom: true,
+      total,
+      whole,
+      partialEnds,
+      repeatLength,
+      nonRepeatedEnds,
+      repeatCount: total,
+      endsNeeded,
+      brackets,
+      label: formatRepeats(total),
+      fromBrackets: Boolean(usesBracketExpansion),
+      usesManualBracketTree: Boolean(usesBracketExpansion && bracketSummary?.usesManualBracketTree),
+      repeatSource,
+      expandedColors: usesBracketExpansion ? bracketSummary.expandedColors : null,
+    };
   }
 
-  if (!total || total <= 0) return null;
+  // Auto mode: calculate from EPI/EPC and planned width when both are present.
+  const ends = num(epi);
+  const width = num(plannedWidth);
+  if (ends && ends > 0 && width && width > 0 && count > 0) {
+    const endsNeeded = Math.round(ends * width);
+    const total = endsNeeded / count;
+    if (total > 0) {
+      const whole = Math.floor(total);
+      const partialEnds = Math.max(0, Math.round((total - whole) * count));
+      const rawBrackets = [];
+      const hasPartial = partialEnds > 0;
+      const hasWhole = whole >= 2 || (whole === 1 && hasPartial);
+      // Keep whole first and partial second so the Warping Companion reads partial last.
+      if (hasWhole) {
+        rawBrackets.push({ start: 0, end: count - 1, count: whole, order: 0, auto: true });
+      }
+      if (hasPartial) {
+        rawBrackets.push({ start: 0, end: partialEnds - 1, count: 1, order: 1, auto: true });
+      }
+      const brackets = assignBracketLanes(rawBrackets);
 
-  const whole = Math.floor(total);
-  const partialEnds = Math.max(0, Math.round((total - whole) * count));
-  const rawBrackets = [];
-  const hasPartial = partialEnds > 0;
-  const hasWhole = whole >= 2 || (whole === 1 && hasPartial);
-  // Keep whole first and partial second so the Warping Companion reads partial last.
-  if (hasWhole) {
-    rawBrackets.push({ start: 0, end: count - 1, count: whole, order: 0, auto: true });
+      return {
+        mode: 'auto',
+        isCustom: false,
+        total,
+        whole,
+        partialEnds,
+        repeatLength: count,
+        nonRepeatedEnds: 0,
+        repeatCount: total,
+        endsNeeded,
+        brackets,
+        label: formatRepeats(total),
+      };
+    }
   }
-  if (hasPartial) {
-    rawBrackets.push({ start: 0, end: partialEnds - 1, count: 1, order: 1, auto: true });
-  }
-  const brackets = assignBracketLanes(rawBrackets);
 
-  return { total, whole, partialEnds, endsNeeded, brackets, label: formatRepeats(total) };
+  // Fallback in auto mode when EPI/width are incomplete but manual repeat brackets are marked on the draft.
+  if (bracketSummary) {
+    return {
+      ...bracketSummary,
+      mode: 'auto',
+      isCustom: true,
+    };
+  }
+
+  return null;
 }
 
-export function planFromThreadingBrackets(brackets = [], threadCount = 0) {
-  const count = Math.max(0, Math.round(num(threadCount) || 0));
-  if (!count || !Array.isArray(brackets) || !brackets.length) return null;
-
-  // Only treat as a simple global full+partial repeat when there are no nested sub-range tiers.
-  const hasNested = brackets.some(
-    (b) => Number(b.start ?? 0) > 0 || (Number(b.start ?? 0) === 0 && Number(b.end ?? 0) < count - 1 && brackets.length > 2)
-  );
-  if (hasNested) return null;
-
-  const full = brackets.find(
-    (b) => Number(b.start ?? 0) === 0 && Number(b.end ?? 0) === count - 1 && (Number(b.count) || 0) >= 1
-  );
-  if (!full) return null;
-
-  const partial = brackets.find(
-    (b) => b !== full && Number(b.start ?? 0) === 0 && Number(b.end ?? 0) >= 0 && Number(b.end ?? 0) < count - 1
-  );
-  const othersExist = brackets.some((b) => b !== full && b !== partial);
-  if (othersExist) return null;
-
-  const whole = Math.max(0, Math.round(Number(full.count) || 0));
-  const partialEnds = partial
-    ? Math.max(
-        0,
-        Math.min(
-          count,
-          (Number(partial.end ?? 0) - Number(partial.start ?? 0) + 1) * Math.max(1, Math.round(Number(partial.count) || 1))
-        )
-      )
-    : 0;
-  const total = whole + partialEnds / count;
-  if (total <= 0) return null;
-
-  return {
-    total,
-    whole,
-    partialEnds,
-    endsNeeded: whole * count + partialEnds,
-    brackets: assignBracketLanes(brackets),
-    label: formatRepeats(total),
-    fromBrackets: true,
-  };
+export function planFromThreadingBrackets(brackets = [], threadCount = 0, colors = []) {
+  return summarizeManualThreadingBrackets(brackets, threadCount, colors);
 }
 
 /**

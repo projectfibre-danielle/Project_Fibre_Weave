@@ -41,6 +41,7 @@ function extractMissingColumn(error) {
 const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
 const TREADLE_LAYERS_STORAGE_PREFIX = 'pfw:treadle-layers:';
 const FOLD_SIDE_STORAGE_PREFIX = 'pfw:fold-side:';
+const CUSTOM_THREADING_EXTRAS_PREFIX = 'pfw:custom-threading-extras:';
 
 function readCachedDoubleWidth(draftId) {
   if (!draftId || typeof window === 'undefined') return null;
@@ -108,7 +109,40 @@ function writeCachedFoldSide(draftId, foldSide) {
   }
 }
 
-function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers, explicitFoldSide) {
+function readCachedCustomThreadingExtras(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${CUSTOM_THREADING_EXTRAS_PREFIX}${draftId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCustomThreadingExtras(draftId, extras) {
+  if (!draftId || typeof window === 'undefined' || !extras) return;
+  try {
+    window.localStorage.setItem(
+      `${CUSTOM_THREADING_EXTRAS_PREFIX}${draftId}`,
+      JSON.stringify({
+        custom_threading_repeat: String(extras.custom_threading_repeat || ''),
+        non_repeated_warp_ends: String(extras.non_repeated_warp_ends ?? ''),
+      })
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hydrateDraftExtras(
+  row,
+  explicitDoubleWidth,
+  explicitTreadleLayers,
+  explicitFoldSide,
+  explicitThreadingExtras
+) {
   if (!row || typeof row !== 'object') return row;
   let next = row;
 
@@ -145,6 +179,29 @@ function hydrateDraftExtras(row, explicitDoubleWidth, explicitTreadleLayers, exp
     if (cachedFoldSide !== null) next = { ...next, fold_side: cachedFoldSide };
   }
 
+  const cachedExtras = readCachedCustomThreadingExtras(next.id);
+  const hasDbRepeat = typeof next.custom_threading_repeat === 'string';
+  const hasDbNonRep = next.non_repeated_warp_ends !== undefined && next.non_repeated_warp_ends !== null;
+  if (hasDbRepeat || hasDbNonRep) {
+    writeCachedCustomThreadingExtras(next.id, {
+      custom_threading_repeat: next.custom_threading_repeat || '',
+      non_repeated_warp_ends: next.non_repeated_warp_ends ?? '',
+    });
+  } else if (explicitThreadingExtras) {
+    writeCachedCustomThreadingExtras(next.id, explicitThreadingExtras);
+    next = {
+      ...next,
+      custom_threading_repeat: explicitThreadingExtras.custom_threading_repeat || '',
+      non_repeated_warp_ends: explicitThreadingExtras.non_repeated_warp_ends ?? '',
+    };
+  } else if (cachedExtras) {
+    next = {
+      ...next,
+      custom_threading_repeat: cachedExtras.custom_threading_repeat || '',
+      non_repeated_warp_ends: cachedExtras.non_repeated_warp_ends ?? '',
+    };
+  }
+
   return next;
 }
 
@@ -166,6 +223,12 @@ function sanitizeDraftPayload(payload = {}) {
     next.treadle_layers = Array.isArray(next.treadle_layers)
       ? next.treadle_layers.map((v) => (v === 'B' ? 'B' : 'T'))
       : [];
+  }
+  if ('custom_threading_repeat' in next) {
+    next.custom_threading_repeat = String(next.custom_threading_repeat || '');
+  }
+  if ('non_repeated_warp_ends' in next) {
+    next.non_repeated_warp_ends = next.non_repeated_warp_ends == null ? '' : String(next.non_repeated_warp_ends);
   }
   return next;
 }
@@ -296,6 +359,7 @@ export const weavingDraftsApi = {
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
+    const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
     try {
       const created = await mutateWithColumnFallback(
         { ...clean, user_id: userId },
@@ -305,7 +369,13 @@ export const weavingDraftsApi = {
         created,
         hasDoubleWidth ? clean.double_width : undefined,
         hasTreadleLayers ? clean.treadle_layers : undefined,
-        hasFoldSide ? clean.fold_side : undefined
+        hasFoldSide ? clean.fold_side : undefined,
+        hasThreadingExtras
+          ? {
+              custom_threading_repeat: clean.custom_threading_repeat || '',
+              non_repeated_warp_ends: clean.non_repeated_warp_ends ?? '',
+            }
+          : undefined
       );
     } catch (error) {
       const msg = String(error?.message || '');
@@ -335,6 +405,7 @@ export const weavingDraftsApi = {
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
+    const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
       (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
@@ -343,7 +414,13 @@ export const weavingDraftsApi = {
       updated,
       hasDoubleWidth ? clean.double_width : undefined,
       hasTreadleLayers ? clean.treadle_layers : undefined,
-      hasFoldSide ? clean.fold_side : undefined
+      hasFoldSide ? clean.fold_side : undefined,
+      hasThreadingExtras
+        ? {
+            custom_threading_repeat: clean.custom_threading_repeat || '',
+            non_repeated_warp_ends: clean.non_repeated_warp_ends ?? '',
+          }
+        : undefined
     );
   },
 

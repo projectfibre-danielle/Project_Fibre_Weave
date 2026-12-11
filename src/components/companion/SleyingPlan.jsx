@@ -13,6 +13,7 @@ export default function SleyingPlan({
   onReedLengthCommit,
   plannedWidth,
   totalEnds,
+  preferTotalEnds = false,
   units = 'in',
   doubleWidth = false,
   onDoubleWidthChange,
@@ -25,6 +26,7 @@ export default function SleyingPlan({
     reedLength,
     plannedWidth,
     totalEnds,
+    preferTotalEnds,
     units,
     doubleWidth: isDouble,
   });
@@ -138,6 +140,11 @@ export default function SleyingPlan({
             {plan.doubleWidth && (
               <p className="text-xs text-muted-foreground">
                 Doubled ends per dent account for both top &amp; bottom layers; total warp ends and winding counts still use your full unfolded width.
+              </p>
+            )}
+            {plan.doubleWidth && plan.layerCounts && (
+              <p className="text-xs text-muted-foreground">
+                Layer counts: <strong className="text-foreground">{plan.layerCounts.topLayerEnds}</strong> top · <strong className="text-foreground">{plan.layerCounts.bottomLayerEnds}</strong> bottom ({plan.layerCounts.totalEnds} total ends)
               </p>
             )}
             {plan.repeat.period > 1 && (
