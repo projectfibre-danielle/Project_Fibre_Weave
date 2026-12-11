@@ -462,6 +462,27 @@ export default function DraftEditor() {
     }
   };
 
+  const copyColorSequence = (sourceColors, targetCount, fallbackColor) => {
+    if (!targetCount) return [];
+    if (!sourceColors?.length) return Array(targetCount).fill(fallbackColor);
+    return Array.from(
+      { length: targetCount },
+      (_, i) => sourceColors[i % sourceColors.length] || fallbackColor
+    );
+  };
+
+  const handleCopyColorSequence = (source) => {
+    if (source === 'warp') {
+      const nextWeftColors = copyColorSequence(draft.warpColors, draft.weftPicks, DEFAULT_WEFT_COLOR);
+      pushState({ ...draft, weftColors: nextWeftColors });
+      toast.success('Copied all warp colors to weft');
+    } else {
+      const nextWarpColors = copyColorSequence(draft.weftColors, draft.warpEnds, DEFAULT_WARP_COLOR);
+      pushState({ ...draft, warpColors: nextWarpColors });
+      toast.success('Copied all weft colors to warp');
+    }
+  };
+
   // Paint the active color (solid, ombré, or marled) — or the armed brush — on the dragged span
   const handlePaintRange = (target, from, to) => {
     const key = target === 'warp' ? 'warpColors' : 'weftColors';
@@ -1184,6 +1205,8 @@ export default function DraftEditor() {
             onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
             onFillAll={() => handleFillAll('warp')}
             onCopyToBoth={() => handleCopyColorsToBoth('warp')}
+            onCopySequence={() => handleCopyColorSequence('warp')}
+            copySequenceLabel="Copy All Warp Colors to Weft"
             swatches={activePalette?.colors}
             swatchName={activePalette?.name}
             onClearSwatches={() => setActivePalette(null)}
@@ -1196,6 +1219,8 @@ export default function DraftEditor() {
             onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
             onFillAll={() => handleFillAll('weft')}
             onCopyToBoth={() => handleCopyColorsToBoth('weft')}
+            onCopySequence={() => handleCopyColorSequence('weft')}
+            copySequenceLabel="Copy All Weft Colors to Warp"
             swatches={activePalette?.colors}
             swatchName={activePalette?.name}
             onClearSwatches={() => setActivePalette(null)}
