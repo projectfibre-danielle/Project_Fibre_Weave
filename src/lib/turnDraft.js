@@ -77,17 +77,94 @@ export function previewTurnedDimensions(draft) {
   };
 }
 
+function resolveEffectiveCountermarchStates(draft, shafts, treadles) {
+  const hasStates =
+    Array.isArray(draft.tieUpStates) &&
+    draft.tieUpStates.some((row) => Array.isArray(row) && row.some((v) => v > 0));
+  return Array.from({ length: treadles }, (_, t) =>
+    Array.from({ length: shafts }, (_, s) => {
+      if (hasStates) return Number(draft.tieUpStates?.[t]?.[s] || 0);
+      return draft.tieUp?.[t]?.[s] ? 1 : 0;
+    })
+  );
+}
+
+function collectActiveShafts(threading, shafts, warpEnds) {
+  const active = new Set();
+  for (let e = 0; e < warpEnds; e++) {
+    const row = threading?.[e];
+    if (Array.isArray(row)) {
+      const s = row.findIndex(Boolean);
+      if (s >= 0 && s < shafts) active.add(s);
+    }
+  }
+  if (active.size === 0) {
+    for (let s = 0; s < shafts; s++) active.add(s);
+  }
+  return Array.from(active);
+}
+
+function resolveInvertedTieUpCell({
+  draft,
+  sources,
+  oldShaft,
+  countermarch,
+  sinkingShaft,
+  activeShafts,
+  effectiveStates,
+}) {
+  if (!Array.isArray(sources) || sources.length === 0) {
+    return { tieUp: false, state: 0 };
+  }
+
+  if (countermarch) {
+    const pickHasExplicitLift = activeShafts.some((s) =>
+      sources.some((oldT) => effectiveStates[oldT]?.[s] === 1)
+    );
+    const pickHasExplicitSink = activeShafts.some((s) =>
+      sources.some((oldT) => effectiveStates[oldT]?.[s] === 2)
+    );
+    const lifted = sources.some((oldT) => effectiveStates[oldT]?.[oldShaft] === 1);
+    const sunk = sources.some((oldT) => effectiveStates[oldT]?.[oldShaft] === 2);
+    const wasLifted = pickHasExplicitLift
+      ? lifted
+      : pickHasExplicitSink
+        ? !sunk
+        : false;
+    const nextLifted = !wasLifted;
+    return {
+      tieUp: nextLifted,
+      state: nextLifted ? 1 : 2,
+    };
+  }
+
+  // Resolve combined tie-up engagement across all pressed treadles BEFORE inverting,
+  // so multi-treadle combinations invert their resolved shed rather than individual cells.
+  const tied = sources.some((oldT) => Boolean(draft.tieUp?.[oldT]?.[oldShaft]));
+  const wasLifted = sinkingShaft ? !tied : tied;
+  const nextLifted = !wasLifted;
+  const nextTieUp = sinkingShaft ? !nextLifted : nextLifted;
+  return {
+    tieUp: nextTieUp,
+    state: nextTieUp ? 1 : 0,
+  };
+}
+
 /**
  * Turn an entire weaving draft by:
  * 1. Taking the full 4-quadrant visual draft and mirroring it left-to-right.
  * 2. Rotating the mirrored 4-quadrant layout 90° counterclockwise three times.
- * 3. Recalculating shafts, treadles, warpEnds, and weftPicks to match.
+ * 3. Inverting the resolved tie-up / shaft lift state (lifted <-> sunk) across
+ *    single-treadle, combination multi-treadle, rising, sinking, and countermarch modes.
+ * 4. Recalculating shafts, treadles, warpEnds, and weftPicks to match.
  */
-export function turnDraftState(draft, { countermarch = false } = {}) {
+export function turnDraftState(draft, { countermarch = false, sinkingShaft = false } = {}) {
   const shafts = draft.shafts || 4;
   const treadles = draft.treadles || 6;
   const warpEnds = draft.warpEnds || 24;
   const weftPicks = draft.weftPicks || 24;
+  const effectiveStates = resolveEffectiveCountermarchStates(draft, shafts, treadles);
+  const activeShafts = collectActiveShafts(draft.threading, shafts, warpEnds);
 
   // Build the exact 4 visual matrices shown in DraftLayout:
   // Top-left: Threading (rows = S-1..0, cols = W-1..0 right-to-left)
@@ -105,11 +182,6 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
     return Array.from({ length: treadles }, (_, t) => Boolean(draft.tieUp?.[t]?.[s]));
   });
 
-  const vTieUpStates = Array.from({ length: shafts }, (_, r) => {
-    const s = shafts - 1 - r;
-    return Array.from({ length: treadles }, (_, t) => draft.tieUpStates?.[t]?.[s] || 0);
-  });
-
   // Bottom-right: Treadling (rows = 0..P-1, cols = 0..T-1)
   const vTreadling = Array.from({ length: weftPicks }, (_, p) =>
     Array.from({ length: treadles }, (_, t) => Boolean(draft.treadling?.[p]?.[t]))
@@ -117,7 +189,6 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
 
   // Step 1: Mirror the entire 2x2 visual layout left-to-right
   const mTieUp = mirrorMatrix(vTieUp);
-  const mTieUpStates = mirrorMatrix(vTieUpStates);
   const mThreading = mirrorMatrix(vThreading);
   const mTreadling = mirrorMatrix(vTreadling);
 
@@ -128,7 +199,6 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
   // - Mirrored Threading (top-right) rotates into Bottom-Right -> New Treadling
   const rThreading = rotateThreeTimesCCW(mTreadling); // size: T rows x P cols
   const rTieUp = rotateThreeTimesCCW(mTieUp); // size: T rows x S cols
-  const rTieUpStates = rotateThreeTimesCCW(mTieUpStates); // size: T rows x S cols
   const rTreadling = rotateThreeTimesCCW(mThreading); // size: W rows x S cols
 
   const rawShafts = rThreading.length; // T
@@ -145,21 +215,6 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
     });
   });
 
-  // Convert visual Tie-up -> draft.tieUp[treadle][shaft]
-  const rawDraftTieUp = Array.from({ length: rawTreadles }, (_, t) =>
-    Array.from({ length: rawShafts }, (_, s) => {
-      const r = rawShafts - 1 - s;
-      return Boolean(rTieUp[r]?.[t]);
-    })
-  );
-
-  const rawDraftTieUpStates = Array.from({ length: rawTreadles }, (_, t) =>
-    Array.from({ length: rawShafts }, (_, s) => {
-      const r = rawShafts - 1 - s;
-      return rTieUpStates[r]?.[t] || 0;
-    })
-  );
-
   // Convert visual Treadling -> draft.treadling[pick][treadle]
   const rawDraftTreadling = Array.from({ length: newWeftPicks }, (_, p) =>
     Array.from({ length: rawTreadles }, (_, t) => Boolean(rTreadling[p]?.[t]))
@@ -171,12 +226,11 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
 
   let finalShafts = rawShafts;
   let finalThreading = rawDraftThreading;
-  let finalTieUp = rawDraftTieUp;
-  let finalTieUpStates = rawDraftTieUpStates;
+  let shaftSources = Array.from({ length: rawShafts }, (_, oldT) => [oldT]);
 
   if (hasMultiShaftEnd) {
     const patternToShaft = new Map();
-    const shaftSources = [];
+    shaftSources = [];
 
     finalThreading = rawDraftThreading.map((row) => {
       const activeIndices = [];
@@ -204,25 +258,6 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
       }
       return row;
     });
-
-    finalTieUp = Array.from({ length: rawTreadles }, (_, t) =>
-      Array.from({ length: finalShafts }, (_, newS) => {
-        const sources = shaftSources[newS];
-        if (!sources) return false;
-        return sources.some((oldS) => Boolean(rawDraftTieUp[t]?.[oldS]));
-      })
-    );
-
-    finalTieUpStates = Array.from({ length: rawTreadles }, (_, t) =>
-      Array.from({ length: finalShafts }, (_, newS) => {
-        const sources = shaftSources[newS];
-        if (!sources) return 0;
-        const states = sources.map((oldS) => rawDraftTieUpStates[t]?.[oldS] || 0);
-        if (states.some((v) => v === 1)) return 1;
-        if (states.some((v) => v === 2)) return 2;
-        return 0;
-      })
-    );
   }
 
   // Clamp shaft & treadle grids cleanly to valid bounds (shafts [2..16], treadles [2..18])
@@ -233,17 +268,25 @@ export function turnDraftState(draft, { countermarch = false } = {}) {
     Array.from({ length: finalShafts }, (_, s) => Boolean(finalThreading[e]?.[s]))
   );
 
-  const clampedTieUp = Array.from({ length: finalTreadles }, (_, t) =>
-    Array.from({ length: finalShafts }, (_, s) => Boolean(finalTieUp[t]?.[s]))
-  );
+  const clampedTieUp = Array.from({ length: finalTreadles }, () => Array(finalShafts).fill(false));
+  const clampedTieUpStates = Array.from({ length: finalTreadles }, () => Array(finalShafts).fill(0));
 
-  const clampedTieUpStates = Array.from({ length: finalTreadles }, (_, t) =>
-    Array.from({ length: finalShafts }, (_, s) => {
-      const val = finalTieUpStates[t]?.[s];
-      if (countermarch) return val || (clampedTieUp[t][s] ? 1 : 0);
-      return clampedTieUp[t][s] ? 1 : 0;
-    })
-  );
+  for (let t = 0; t < finalTreadles; t++) {
+    for (let s = 0; s < finalShafts; s++) {
+      const sources = shaftSources[s];
+      const resolved = resolveInvertedTieUpCell({
+        draft,
+        sources,
+        oldShaft: t,
+        countermarch,
+        sinkingShaft: !countermarch && sinkingShaft,
+        activeShafts,
+        effectiveStates,
+      });
+      clampedTieUp[t][s] = resolved.tieUp;
+      clampedTieUpStates[t][s] = resolved.state;
+    }
+  }
 
   const clampedTreadling = Array.from({ length: newWeftPicks }, (_, p) =>
     Array.from({ length: finalTreadles }, (_, t) => Boolean(rawDraftTreadling[p]?.[t]))

@@ -840,7 +840,7 @@ export default function DraftEditor() {
   const turnedPreview = previewTurnedDimensions(draft);
 
   const handleConfirmTurnDraft = () => {
-    const turned = turnDraftState(draft, { countermarch });
+    const turned = turnDraftState(draft, { countermarch, sinkingShaft });
     cp.cancel();
     setTurnDraftOpen(false);
     pushState(turned);
@@ -1114,7 +1114,7 @@ export default function DraftEditor() {
           <DialogHeader>
             <DialogTitle className="font-heading text-foreground">Turn Draft?</DialogTitle>
             <DialogDescription className="font-body text-sm text-muted-foreground pt-1">
-              Turning a draft mirrors it and rotates it counterclockwise three times so the warp and weft swap places.
+              Turning a draft mirrors it, rotates it counterclockwise three times so warp and weft swap places, and inverts the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted).
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-xl border border-primary/30 bg-primary/10 p-3.5 space-y-2 text-xs font-body text-foreground">
@@ -1128,7 +1128,7 @@ export default function DraftEditor() {
             </p>
             {turnedPreview.exceedsMaxShafts && (
               <p className="font-semibold text-destructive">
-                This multi-treadle draft needs more than 16 shafts when turned and will be capped at 16 shafts.
+                This turned draft needs more than 16 shafts and will be capped at 16 shafts.
               </p>
             )}
           </div>
