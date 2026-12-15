@@ -517,34 +517,66 @@ export default function DraftEditor() {
 
   // Copy: called after selection is made — copying arms pasting itself
   const handleCopyThreading = () => {
-    // Copied from the mirrored view so the pattern keeps its place on screen.
-    cp.copySelection(mirrorThreading(draft.threading, draft.warpEnds, draft.shafts), 'threading');
-    toast.success('Copied — tap the starting warp end to paste left');
+    // Copied from the mirrored view so the pattern and warp colors keep their place on screen.
+    const ends = draft.warpEnds;
+    const mirroredWarpColors = Array.from(
+      { length: ends },
+      (_, col) => draft.warpColors?.[ends - 1 - col] || DEFAULT_WARP_COLOR
+    );
+    cp.copySelection(mirrorThreading(draft.threading, ends, draft.shafts), 'threading', mirroredWarpColors);
+    toast.success('Copied threading & warp colors — tap the starting warp end to paste left');
   };
   const handleCopyTreadling = () => {
-    cp.copySelection(draft.treadling, 'treadling');
-    toast.success('Copied — tap the starting weft pick to paste down');
+    const picks = draft.weftPicks;
+    const weftColors = Array.from(
+      { length: picks },
+      (_, pick) => draft.weftColors?.[pick] || DEFAULT_WEFT_COLOR
+    );
+    cp.copySelection(draft.treadling, 'treadling', weftColors);
+    toast.success('Copied treadling & weft colors — tap the starting weft pick to paste down');
   };
   const handleCopyTieUp = () => {
     cp.copySelection(draft.tieUp, 'tieup');
     toast.success('Copied — tap the starting treadle to paste right');
   };
 
-  // The tapped end/pick/treadle starts the sequence; copied assignments stay unchanged.
+  // The tapped end/pick/treadle starts the sequence; copied assignments and colors stay unchanged.
   const handleThreadingPaste = useCallback((row, col) => {
     if (!cp.clipboard) return;
     const ends = draft.warpEnds;
+    const mirroredWarpColors = Array.from(
+      { length: ends },
+      (_, c) => draft.warpColors?.[ends - 1 - c] || DEFAULT_WARP_COLOR
+    );
     const result = pasteDraftPattern({
       grid: mirrorThreading(draft.threading, ends, draft.shafts),
-      clipboard: cp.clipboard, row, col, horizontal: true, direction: -1,
+      colors: mirroredWarpColors,
+      clipboard: cp.clipboard,
+      row,
+      col,
+      horizontal: true,
+      direction: -1,
     });
     if (result.error) { toast.error(result.error); return; }
-    pushState({ ...draft, threading: mirrorThreading(result.grid, ends, draft.shafts) });
+    const nextWarpColors = Array.from(
+      { length: ends },
+      (_, e) => result.colors?.[ends - 1 - e] || draft.warpColors?.[e] || DEFAULT_WARP_COLOR
+    );
+    pushState({
+      ...draft,
+      threading: mirrorThreading(result.grid, ends, draft.shafts),
+      warpColors: nextWarpColors,
+    });
     toast.success(result.clamped ? 'Pasted (clipped at grid edge)' : 'Pasted', { duration: 1000 });
   }, [cp.clipboard, draft, pushState]);
 
   const handleTreadlingPaste = useCallback((row, col) => {
     if (!cp.clipboard) return;
+    const picks = draft.weftPicks;
+    const weftColors = Array.from(
+      { length: picks },
+      (_, p) => draft.weftColors?.[p] || DEFAULT_WEFT_COLOR
+    );
     // With the multiple-peddle toggle off, a paste keeps one treadle per pick.
     const clipboard = !multipleTreadles && cp.clipboard.source === 'treadling'
       ? {
@@ -552,10 +584,20 @@ export default function DraftEditor() {
         assignments: cp.clipboard.assignments.map((a) => (Array.isArray(a) ? a.slice(0, 1) : a)),
       }
       : cp.clipboard;
-    const result = pasteDraftPattern({ grid: draft.treadling, clipboard, row, col });
+    const result = pasteDraftPattern({
+      grid: draft.treadling,
+      colors: weftColors,
+      clipboard,
+      row,
+      col,
+    });
     if (result.error) { toast.error(result.error); return; }
-    pushState({ ...draft, treadling: result.grid });
-    toast.success('Pasted', { duration: 800 });
+    pushState({
+      ...draft,
+      treadling: result.grid,
+      weftColors: Array.isArray(result.colors) ? result.colors : weftColors,
+    });
+    toast.success(result.clamped ? 'Pasted (clipped at grid edge)' : 'Pasted', { duration: 800 });
   }, [cp.clipboard, draft, pushState, multipleTreadles]);
 
   // Tie-up reads left to right, so its treadles continue to the right of the tap.

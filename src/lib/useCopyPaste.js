@@ -35,9 +35,9 @@ export default function useCopyPaste() {
     setMode('selected');
   }, []);
 
-  const copySelection = useCallback((data, gridType) => {
+  const copySelection = useCallback((data, gridType, colors = null) => {
     if (!selection) return;
-    setClipboard(copyDraftPattern({ grid: data, selection, source: gridType }));
+    setClipboard(copyDraftPattern({ grid: data, selection, source: gridType, colors }));
     setSelection(null);
     setMode('pasting');
   }, [selection]);

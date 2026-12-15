@@ -65,7 +65,7 @@ const SECTIONS = [
         title: 'Selecting, copying, pasting & repeat brackets',
         tips: [
           'Click Select (copy/paste/repeat), then drag across warp ends on Threading, weft picks on Treadling, or treadles on the Tie-up.',
-          'Click Copy, then tap a starting square to paste: Threading pastes right-to-left from your tap, Treadling pastes downward, and Tie-up pastes to the right.',
+          'Click Copy, then tap a starting square to paste: Threading pastes right-to-left from your tap (carrying its matching warp colors), Treadling pastes downward (carrying its matching weft colors), and Tie-up pastes to the right.',
           'While warp ends or weft picks are selected, click Repeat to mark a bracketed repeat count (such as 2x) directly on the draft. Tap an existing bracket to remove it.',
         ],
       },
