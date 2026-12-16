@@ -15,6 +15,7 @@ import {
   Download,
   Loader2,
   Play,
+  RotateCcw,
   Save,
   Sparkles,
 } from 'lucide-react';
@@ -24,6 +25,9 @@ import { exportDraftPng } from '@/lib/exportDraftPng';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import {
   METERS_PER_YARD,
+  computeActualYarnAmounts,
+  computeStashAdjustments,
+  formatEditableYarnAmount,
   formatLength,
   formatMeters,
   lengthNeeded,
@@ -72,7 +76,10 @@ export default function CompletedProject() {
   const [offLoomLength, setOffLoomLength] = useState('');
   const [widthAfter, setWidthAfter] = useState('');
   const [lengthAfter, setLengthAfter] = useState('');
+  const [actualEpi, setActualEpi] = useState('');
+  const [actualPpi, setActualPpi] = useState('');
   const [notes, setNotes] = useState('');
+  const [actualUsageEdits, setActualUsageEdits] = useState({});
   const [pngUrl, setPngUrl] = useState('');
   const [pngBlob, setPngBlob] = useState(null);
   const [renderingPng, setRenderingPng] = useState(false);
@@ -118,6 +125,11 @@ export default function CompletedProject() {
 
   const draft = liveDraft || project?.draft_snapshot || location.state?.draft || null;
 
+  const units = draft?.units || project?.units || 'in';
+  const isMetric = units === 'cm';
+  const settWarpLabel = isMetric ? 'EPC' : 'EPI';
+  const settWeftLabel = isMetric ? 'PPC' : 'PPI';
+
   useEffect(() => {
     if (!project) return;
     setOffLoomWidth(
@@ -132,19 +144,43 @@ export default function CompletedProject() {
     setLengthAfter(
       project.length_after_finishing != null ? String(project.length_after_finishing) : ''
     );
+    setActualEpi(
+      project.actual_epi != null ? String(project.actual_epi) : ''
+    );
+    setActualPpi(
+      project.actual_ppi != null ? String(project.actual_ppi) : ''
+    );
     setNotes(project.notes || '');
+
+    const savedUsage = project.actual_yarn_usage;
+    if (savedUsage && typeof savedUsage === 'object') {
+      const hydrated = {};
+      const activeUnit = isMetric ? 'm' : 'yd';
+      for (const [colorKey, entry] of Object.entries(savedUsage)) {
+        if (!entry || typeof entry !== 'object') continue;
+        if (entry.unit === activeUnit && entry.inputValue != null) {
+          hydrated[colorKey] = String(entry.inputValue);
+        } else if (entry.yards != null) {
+          const val = isMetric ? Number(entry.yards) * METERS_PER_YARD : Number(entry.yards);
+          hydrated[colorKey] = formatEditableYarnAmount(val, isMetric);
+        }
+      }
+      setActualUsageEdits(hydrated);
+    } else {
+      setActualUsageEdits({});
+    }
   }, [
     project?.id,
     project?.off_loom_width,
     project?.off_loom_length,
     project?.width_after_finishing,
     project?.length_after_finishing,
+    project?.actual_epi,
+    project?.actual_ppi,
     project?.notes,
+    project?.actual_yarn_usage,
+    isMetric,
   ]);
-
-  const units = draft?.units || project?.units || 'in';
-  const isMetric = units === 'cm';
-  const settWeftLabel = isMetric ? 'PPC' : 'PPI';
   const projectNotes = useMemo(() => projectNotesFromSource(draft || {}), [draft]);
 
   const lengthInfo = useMemo(
@@ -242,30 +278,106 @@ export default function CompletedProject() {
   const yarnDetails = projectNotes.yarn_details || project?.yarn_details || [];
 
   const linkedStashUsage = useMemo(() => {
+    const priorLog =
+      project?.stash_deduction_log && typeof project.stash_deduction_log === 'object'
+        ? project.stash_deduction_log
+        : null;
+
     return yarnRows
       .map((row) => {
-        const target = normalizeYarnColor(row.color);
+        const colorKey = normalizeYarnColor(row.color);
         const detail =
-          yarnDetails.find((item) => normalizeYarnColor(item.color) === target) || {};
+          yarnDetails.find((item) => normalizeYarnColor(item.color) === colorKey) || {};
         const stashItem = detail.stash_id
           ? stash.find((s) => s.id === detail.stash_id)
           : null;
         const usedYards = row.yards || 0;
         const usedMeters = row.meters || 0;
-        const usedGrams = stashGramsNeeded(usedYards, stashItem || (detail.stash_id ? detail : null));
+        const priorEntry = stashItem?.id && priorLog ? priorLog[stashItem.id] : null;
+        const usedGrams = stashGramsNeeded(
+          usedYards,
+          stashItem || priorEntry || (detail.stash_id ? detail : null)
+        );
+        const estimatedInputValue = formatEditableYarnAmount(
+          isMetric ? usedMeters : usedYards,
+          isMetric
+        );
+        const hasEdit = Object.prototype.hasOwnProperty.call(actualUsageEdits, colorKey);
+        const rawInput = hasEdit ? actualUsageEdits[colorKey] : undefined;
+        const actual = computeActualYarnAmounts({
+          rawInput,
+          fallbackYards: usedYards,
+          isMetric,
+          stashItem,
+          detail: detail.stash_id ? detail : null,
+          priorEntry,
+        });
+        const inputValue = hasEdit ? actualUsageEdits[colorKey] : estimatedInputValue;
+        const isModified =
+          hasEdit && inputValue.trim() !== estimatedInputValue.trim();
+
         return {
           ...row,
+          colorKey,
           detail,
           stashItem,
           usedYards,
           usedMeters,
           usedGrams,
+          estimatedInputValue,
+          inputValue,
+          isModified,
+          ...actual,
         };
       })
-      .filter((entry) => entry.usedYards > 0 || entry.stashItem);
-  }, [yarnRows, yarnDetails, stash]);
+      .filter((entry) => entry.usedYards > 0 || entry.actualYards > 0 || entry.stashItem);
+  }, [yarnRows, yarnDetails, stash, project?.stash_deduction_log, actualUsageEdits, isMetric]);
 
-  const stashItemsToDeduct = linkedStashUsage.filter((entry) => entry.stashItem && entry.usedYards > 0);
+  const stashPlan = useMemo(
+    () =>
+      computeStashAdjustments({
+        linkedEntries: linkedStashUsage,
+        stashList: stash,
+        priorDeductions: project?.stash_deduction_log || null,
+        alreadyDeductedFlag: Boolean(project?.yarn_deducted),
+      }),
+    [linkedStashUsage, stash, project?.stash_deduction_log, project?.yarn_deducted]
+  );
+
+  const hasLinkedStash = linkedStashUsage.some((entry) => Boolean(entry.stashItem));
+  const hasInvalidActualInput = linkedStashUsage.some((entry) => !entry.isValid);
+
+  const buildActualUsagePayload = (includeAll = false) => {
+    const map = {};
+    const unit = isMetric ? 'm' : 'yd';
+    for (const entry of linkedStashUsage) {
+      if (!includeAll && !project?.yarn_deducted && !entry.isModified) continue;
+      map[entry.colorKey] = {
+        yards: entry.actualYards,
+        meters: entry.actualMeters,
+        grams: entry.actualGrams,
+        inputValue: entry.inputValue,
+        unit,
+      };
+    }
+    return map;
+  };
+
+  const withCompletedSnapshotExtras = (extras) => {
+    const baseSnapshot = project?.draft_snapshot || draft;
+    if (!baseSnapshot || typeof baseSnapshot !== 'object') return undefined;
+    const prevExtras =
+      baseSnapshot._completed_extras && typeof baseSnapshot._completed_extras === 'object'
+        ? baseSnapshot._completed_extras
+        : {};
+    return {
+      ...baseSnapshot,
+      _completed_extras: {
+        ...prevExtras,
+        ...extras,
+      },
+    };
+  };
 
   // Generate draft PNG preview using the exact same renderer as Draft Editor PNG export
   useEffect(() => {
@@ -327,11 +439,22 @@ export default function CompletedProject() {
   }, [draft, project?.draft_title, projectNotes, stash, threading, treadling]);
 
   const saveNoteCardMutation = useMutation({
-    mutationFn: () =>
-      completedProjectsApi.update(project.id, {
-        draft_title: draft?.title || project?.draft_title || 'Untitled Draft',
+    mutationFn: () => {
+      const parsedActualEpi = actualEpi === '' ? null : parseFloat(actualEpi);
+      const parsedActualPpi = actualPpi === '' ? null : parseFloat(actualPpi);
+      const actualUsagePayload = buildActualUsagePayload(false);
+      const extraFields = {
         off_loom_width: offLoomWidth === '' ? null : parseFloat(offLoomWidth),
         off_loom_length: offLoomLength === '' ? null : parseFloat(offLoomLength),
+        actual_epi: Number.isFinite(parsedActualEpi) ? parsedActualEpi : null,
+        actual_ppi: Number.isFinite(parsedActualPpi) ? parsedActualPpi : null,
+        actual_yarn_usage: actualUsagePayload,
+      };
+      const draftSnapshot = withCompletedSnapshotExtras(extraFields);
+
+      return completedProjectsApi.update(project.id, {
+        draft_title: draft?.title || project?.draft_title || 'Untitled Draft',
+        ...extraFields,
         width_after_finishing: widthAfter === '' ? null : parseFloat(widthAfter),
         length_after_finishing: lengthAfter === '' ? null : parseFloat(lengthAfter),
         shrinkage_pct: metrics.wetShrinkage.width
@@ -345,7 +468,9 @@ export default function CompletedProject() {
             ? Number(metrics.takeUp.width.lossPct.toFixed(2))
             : null,
         notes,
-      }),
+        ...(draftSnapshot ? { draft_snapshot: draftSnapshot } : {}),
+      });
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(['completed-project', projectId], updated);
       if (user?.id) {
@@ -364,45 +489,53 @@ export default function CompletedProject() {
 
   const deductStashMutation = useMutation({
     mutationFn: async () => {
-      if (!stashItemsToDeduct.length) {
+      if (hasInvalidActualInput) {
+        throw new Error('Enter valid non-negative numbers for actual yarn used.');
+      }
+      if (!hasLinkedStash && !project?.yarn_deducted) {
         throw new Error('Link at least one yarn to your Yarn Stash in Project Notes first.');
       }
-      const grouped = new Map();
-      for (const entry of stashItemsToDeduct) {
-        const id = entry.stashItem.id;
-        const prev = grouped.get(id) || {
-          stashItem: entry.stashItem,
-          yards: 0,
-          grams: 0,
-          hasGrams: false,
-        };
-        prev.yards += entry.usedYards || 0;
-        if (entry.usedGrams) {
-          prev.grams += entry.usedGrams;
-          prev.hasGrams = true;
-        }
-        grouped.set(id, prev);
+      if (!stashPlan.hasChanges) {
+        return { updated: project, wasAdjustment: Boolean(project?.yarn_deducted), netDeltaYards: 0 };
       }
 
-      for (const { stashItem, yards, grams, hasGrams } of grouped.values()) {
-        const nextYards = Math.max(0, Math.round((Number(stashItem.yards || 0) - yards) * 10) / 10);
-        const payload = { yards: nextYards };
-        if (hasGrams && stashItem.grams != null && Number(stashItem.grams) > 0) {
-          payload.grams = Math.max(0, Math.round((Number(stashItem.grams) - grams) * 10) / 10);
-        }
-        await yarnStashApi.update(stashItem.id, payload);
+      for (const update of stashPlan.updates) {
+        await yarnStashApi.update(update.stashItem.id, update.payload);
       }
 
-      return completedProjectsApi.update(project.id, { yarn_deducted: true });
+      const actualUsagePayload = buildActualUsagePayload(true);
+      const extraFields = {
+        actual_yarn_usage: actualUsagePayload,
+        stash_deduction_log: stashPlan.nextDeductionLog,
+      };
+      const draftSnapshot = withCompletedSnapshotExtras(extraFields);
+
+      const updated = await completedProjectsApi.update(project.id, {
+        yarn_deducted: true,
+        ...extraFields,
+        ...(draftSnapshot ? { draft_snapshot: draftSnapshot } : {}),
+      });
+
+      return {
+        updated,
+        wasAdjustment: Boolean(project?.yarn_deducted),
+        netDeltaYards: stashPlan.netDeltaYards,
+      };
     },
-    onSuccess: (updated) => {
+    onSuccess: ({ updated, wasAdjustment, netDeltaYards }) => {
       queryClient.setQueryData(['completed-project', projectId], updated);
       queryClient.invalidateQueries({ queryKey: ['yarn-stash'] });
       queryClient.invalidateQueries({ queryKey: ['completed-projects'] });
-      toast.success('Used yarn subtracted from your Yarn Stash!');
+      if (wasAdjustment && netDeltaYards < 0) {
+        toast.success('Yarn Stash adjusted and unused yarn returned!');
+      } else if (wasAdjustment) {
+        toast.success('Yarn Stash adjusted to match actual yarn used!');
+      } else {
+        toast.success('Actual yarn used subtracted from your Yarn Stash!');
+      }
     },
     onError: (err) => {
-      toast.error(err?.message || 'Could not subtract yarn from stash.');
+      toast.error(err?.message || 'Could not update Yarn Stash.');
     },
   });
 
@@ -766,6 +899,47 @@ export default function CompletedProject() {
             </div>
           </div>
 
+          <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-heading text-sm text-foreground">
+                3. Actual Finished Sett <span className="font-body text-xs font-normal text-muted-foreground">(Optional)</span>
+              </h3>
+              {(projectNotes.epi || projectNotes.ppi) && (
+                <p className="font-body text-[11px] text-muted-foreground tabular-nums">
+                  Planned: {projectNotes.epi || '—'} {settWarpLabel} · {projectNotes.ppi || '—'} {settWeftLabel}
+                </p>
+              )}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="cp-actual-epi" className="text-xs font-medium">
+                  Actual EPI{isMetric ? ' (EPC)' : ''}
+                </Label>
+                <Input
+                  id="cp-actual-epi"
+                  value={actualEpi}
+                  onChange={(e) => setActualEpi(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={projectNotes.epi ? `Planned: ${projectNotes.epi}` : `e.g. ${isMetric ? '7' : '18'}`}
+                  className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cp-actual-ppi" className="text-xs font-medium">
+                  Actual PPI{isMetric ? ' (PPC)' : ''}
+                </Label>
+                <Input
+                  id="cp-actual-ppi"
+                  value={actualPpi}
+                  onChange={(e) => setActualPpi(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={projectNotes.ppi ? `Planned: ${projectNotes.ppi}` : `e.g. ${isMetric ? '6' : '16'}`}
+                  className="h-9 rounded-xl bg-background text-sm tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="cp-notes" className="text-xs font-medium">
               Finishing Notes
@@ -787,29 +961,55 @@ export default function CompletedProject() {
                 <YarnBallIcon className="h-4 w-4 text-primary" /> Yarn Stash Deduction
               </h2>
               <p className="font-body text-xs text-muted-foreground">
-                Subtract estimated {isMetric ? 'meters' : 'yards'} and stash-ratio grams for linked yarns from your Yarn Stash.
+                Pre-filled with calculated {isMetric ? 'meters' : 'yards'}. Edit Actual Used if your project took more or less before updating your Yarn Stash.
               </p>
             </div>
-            {project.yarn_deducted ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 font-body text-xs font-semibold text-primary">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Subtracted from stash
-              </span>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                disabled={deductStashMutation.isPending || stashItemsToDeduct.length === 0}
-                onClick={() => deductStashMutation.mutate()}
-                className="rounded-full gap-1.5 whitespace-nowrap"
-              >
-                {deductStashMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <YarnBallIcon className="h-3.5 w-3.5" />
-                )}
-                Subtract Used Yarn from Stash
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {project.yarn_deducted && !stashPlan.hasChanges ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 font-body text-xs font-semibold text-primary">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Subtracted from stash
+                </span>
+              ) : (
+                <>
+                  {project.yarn_deducted && stashPlan.hasChanges && (
+                    <span className="font-body text-[11px] font-medium text-muted-foreground tabular-nums">
+                      {stashPlan.netDeltaYards > 0
+                        ? `Stash adjustment: −${
+                            isMetric
+                              ? `${formatMeters(stashPlan.netDeltaYards * METERS_PER_YARD)} m`
+                              : `${(Math.round(stashPlan.netDeltaYards * 10) / 10).toLocaleString()} yd`
+                          }`
+                        : stashPlan.netDeltaYards < 0
+                          ? `Stash adjustment: +${
+                              isMetric
+                                ? `${formatMeters(Math.abs(stashPlan.netDeltaYards) * METERS_PER_YARD)} m back`
+                                : `${(Math.round(Math.abs(stashPlan.netDeltaYards) * 10) / 10).toLocaleString()} yd back`
+                            }`
+                          : ''}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      deductStashMutation.isPending ||
+                      hasInvalidActualInput ||
+                      !stashPlan.hasChanges ||
+                      (!hasLinkedStash && !project.yarn_deducted)
+                    }
+                    onClick={() => deductStashMutation.mutate()}
+                    className="rounded-full gap-1.5 whitespace-nowrap"
+                  >
+                    {deductStashMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <YarnBallIcon className="h-3.5 w-3.5" />
+                    )}
+                    {project.yarn_deducted ? 'Update Stash Adjustment' : 'Subtract Used Yarn from Stash'}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
 
           {linkedStashUsage.length === 0 ? (
@@ -818,45 +1018,103 @@ export default function CompletedProject() {
             </p>
           ) : (
             <div className="space-y-2">
-              {linkedStashUsage.map((entry) => (
-                <div
-                  key={entry.color}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3 text-sm tabular-nums"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="h-4 w-4 shrink-0 rounded border border-border"
-                      style={{ background: entry.color }}
-                    />
-                    <div className="min-w-0">
-                      <p className="font-body font-semibold text-foreground truncate">
-                        {entry.stashItem?.name || entry.detail?.name || entry.color}
-                      </p>
-                      <p className="font-body text-[11px] text-muted-foreground">
-                        {entry.stashItem
-                          ? `Current stash: ${
-                              isMetric
-                                ? `${formatMeters((entry.stashItem.yards || 0) * METERS_PER_YARD)} m`
-                                : `${Math.round(entry.stashItem.yards || 0).toLocaleString()} yd`
-                            }${
-                              entry.stashItem.grams != null ? ` · ${Math.round(entry.stashItem.grams)} g` : ''
-                            }`
-                          : 'Not linked to a Yarn Stash entry'}
-                      </p>
+              {linkedStashUsage.map((entry) => {
+                const unitSuffix = isMetric ? 'm' : 'yd';
+                const estimatedText = isMetric
+                  ? (entry.usedMeters ? `${formatMeters(entry.usedMeters)} m` : '0 m')
+                  : (entry.usedYards ? `${(Math.round(entry.usedYards * 10) / 10).toLocaleString()} yd` : '0 yd');
+
+                return (
+                  <div
+                    key={entry.color}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3 text-sm tabular-nums"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="h-4 w-4 shrink-0 rounded border border-border"
+                        style={{ background: entry.color }}
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-body font-semibold text-foreground truncate">
+                          {entry.stashItem?.name || entry.detail?.name || entry.color}
+                        </p>
+                        <p className="font-body text-[11px] text-muted-foreground">
+                          Estimated: {estimatedText}
+                          {entry.usedGrams ? ` (${Math.round(entry.usedGrams).toLocaleString()} g)` : ''}
+                          {' · '}
+                          {entry.stashItem
+                            ? `Current stash: ${
+                                isMetric
+                                  ? `${formatMeters((entry.stashItem.yards || 0) * METERS_PER_YARD)} m`
+                                  : `${Math.round(entry.stashItem.yards || 0).toLocaleString()} yd`
+                              }${
+                                entry.stashItem.grams != null ? ` · ${Math.round(entry.stashItem.grams)} g` : ''
+                              }`
+                            : 'Not linked to a Yarn Stash entry'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 ml-auto">
+                      <div className="flex items-center gap-2">
+                        <Label
+                          htmlFor={`cp-actual-yarn-${entry.colorKey}`}
+                          className="font-body text-[11px] font-medium text-muted-foreground whitespace-nowrap"
+                        >
+                          Actual Used
+                        </Label>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            id={`cp-actual-yarn-${entry.colorKey}`}
+                            value={entry.inputValue}
+                            onChange={(e) =>
+                              setActualUsageEdits((prev) => ({
+                                ...prev,
+                                [entry.colorKey]: e.target.value,
+                              }))
+                            }
+                            inputMode="decimal"
+                            aria-label={`Actual used ${unitSuffix} for ${entry.stashItem?.name || entry.detail?.name || entry.color}`}
+                            className={`h-8 w-24 rounded-lg bg-background text-right text-sm tabular-nums ${
+                              !entry.isValid ? 'border-destructive focus-visible:ring-destructive' : ''
+                            }`}
+                          />
+                          <span className="font-body text-xs font-medium text-muted-foreground">
+                            {unitSuffix}
+                          </span>
+                        </div>
+                        {entry.actualGrams > 0 && (
+                          <span className="font-body text-xs text-muted-foreground whitespace-nowrap">
+                            ({Math.round(entry.actualGrams).toLocaleString()} g)
+                          </span>
+                        )}
+                        {entry.isModified && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActualUsageEdits((prev) => {
+                                const next = { ...prev };
+                                delete next[entry.colorKey];
+                                return next;
+                              })
+                            }
+                            title="Reset to estimated amount"
+                            aria-label="Reset to estimated amount"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      {!entry.isValid && (
+                        <p className="font-body text-[11px] text-destructive">
+                          Enter 0 or a positive number
+                        </p>
+                      )}
                     </div>
                   </div>
-                  <div className="text-right font-body text-xs font-semibold text-foreground">
-                    <span>
-                      {isMetric
-                        ? (entry.usedMeters ? `-${formatMeters(entry.usedMeters)} m` : '—')
-                        : (entry.usedYards ? `-${Math.round(entry.usedYards).toLocaleString()} yd` : '—')}
-                    </span>
-                    {entry.usedGrams ? (
-                      <span className="ml-2 text-muted-foreground">(-{Math.round(entry.usedGrams).toLocaleString()} g)</span>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

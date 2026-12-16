@@ -738,6 +738,14 @@ export const companionSessionsApi = {
 };
 
 const COMPLETED_OFF_LOOM_PREFIX = 'pfw:completed-off-loom:';
+const COMPLETED_EXTRA_KEYS = [
+  'off_loom_width',
+  'off_loom_length',
+  'actual_epi',
+  'actual_ppi',
+  'actual_yarn_usage',
+  'stash_deduction_log',
+];
 
 function readCachedOffLoom(projectId) {
   if (!projectId || typeof window === 'undefined') return null;
@@ -763,33 +771,44 @@ function writeCachedOffLoom(projectId, values) {
 function hydrateCompletedOffLoom(row, explicitPayload) {
   if (!row || typeof row !== 'object') return row;
   const cached = readCachedOffLoom(row.id) || {};
-  const hasDbWidth = row.off_loom_width !== undefined;
-  const hasDbLength = row.off_loom_length !== undefined;
-  const hasExplicitWidth = explicitPayload && 'off_loom_width' in explicitPayload;
-  const hasExplicitLength = explicitPayload && 'off_loom_length' in explicitPayload;
+  const snapshotExtras =
+    row.draft_snapshot &&
+    typeof row.draft_snapshot === 'object' &&
+    row.draft_snapshot._completed_extras &&
+    typeof row.draft_snapshot._completed_extras === 'object'
+      ? row.draft_snapshot._completed_extras
+      : {};
 
-  const offLoomWidth = hasDbWidth
-    ? row.off_loom_width
-    : hasExplicitWidth
-      ? explicitPayload.off_loom_width
-      : (cached.off_loom_width ?? null);
-  const offLoomLength = hasDbLength
-    ? row.off_loom_length
-    : hasExplicitLength
-      ? explicitPayload.off_loom_length
-      : (cached.off_loom_length ?? null);
+  const resolved = {};
+  let hasUpdate = false;
 
-  if (hasDbWidth || hasDbLength || hasExplicitWidth || hasExplicitLength) {
-    writeCachedOffLoom(row.id, {
-      off_loom_width: offLoomWidth ?? null,
-      off_loom_length: offLoomLength ?? null,
-    });
+  for (const key of COMPLETED_EXTRA_KEYS) {
+    const hasExplicit =
+      explicitPayload && Object.prototype.hasOwnProperty.call(explicitPayload, key);
+    const hasDb = row[key] !== undefined;
+    const hasSnap = Object.prototype.hasOwnProperty.call(snapshotExtras, key);
+
+    if (hasExplicit) {
+      resolved[key] = explicitPayload[key] ?? null;
+      hasUpdate = true;
+    } else if (hasDb) {
+      resolved[key] = row[key] ?? null;
+      hasUpdate = true;
+    } else if (hasSnap) {
+      resolved[key] = snapshotExtras[key] ?? null;
+      hasUpdate = true;
+    } else {
+      resolved[key] = cached[key] ?? null;
+    }
+  }
+
+  if (hasUpdate) {
+    writeCachedOffLoom(row.id, resolved);
   }
 
   return {
     ...row,
-    off_loom_width: offLoomWidth ?? null,
-    off_loom_length: offLoomLength ?? null,
+    ...resolved,
   };
 }
 
@@ -798,6 +817,8 @@ function sanitizeCompletedPayload(payload = {}) {
   for (const key of [
     'off_loom_width',
     'off_loom_length',
+    'actual_epi',
+    'actual_ppi',
     'width_after_finishing',
     'length_after_finishing',
     'shrinkage_pct',
