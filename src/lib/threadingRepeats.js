@@ -656,3 +656,262 @@ export function expandBracketedSequence({
     truncated,
   };
 }
+
+function shaftFromThreadingRow(row) {
+  if (!Array.isArray(row)) return 0;
+  const idx = row.findIndex(Boolean);
+  return idx < 0 ? 0 : idx + 1;
+}
+
+function shaftFromToken(token) {
+  const n = parseInt(String(token ?? '').trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * Expand the full warping/threading plan (including repeat sets, partial repeats,
+ * nested brackets, and non-repeating sections) into both set summaries and a flat
+ * 0-based list of cumulative thread entries for "Now Threading".
+ */
+export function buildWarpingThreadingPlan({
+  threading = [],
+  warpEnds = 0,
+  colors = [],
+  manualBrackets = [],
+  plan = null,
+  customRepeatSequence = '',
+  nonRepeatedEndsInput = '',
+  mode = 'auto',
+}) {
+  const baseCount = Math.max(0, Math.round(num(warpEnds) || colors.length || threading.length || 0));
+  const baseColors = Array.from({ length: baseCount }, (_, i) => colors[i] || '#2d1f3d');
+  const baseShafts = Array.from({ length: baseCount }, (_, i) => shaftFromThreadingRow(threading?.[i]));
+
+  const seq = parseCustomThreadingSequence(customRepeatSequence);
+  const nonRep = parseNonRepeatedWarpEnds(nonRepeatedEndsInput);
+  const useCustomInputs = mode === 'custom' && (seq.count > 0 || nonRep.provided);
+
+  const normalizedSets = [];
+  let hasNestedBrackets = false;
+  let truncated = false;
+
+  if (useCustomInputs) {
+    const whole = Math.max(0, plan?.whole ?? (seq.count > 0 ? 1 : 0));
+    const partialEnds = Math.max(0, plan?.partialEnds ?? 0);
+
+    if (seq.count > 0) {
+      for (let r = 0; r < whole; r++) {
+        if (normalizedSets.length >= MAX_EXPANDED_SETS) {
+          truncated = true;
+          break;
+        }
+        normalizedSets.push({
+          id: `custom-rep-${r}`,
+          setLabel: `Set ${r + 1} of ${whole}`,
+          outerContext: '',
+          isNonRepeating: false,
+          isPartial: false,
+          threads: seq.tokens.map((token, idx) => ({
+            baseEndIndex: null,
+            draftEndNumber: null,
+            shaft: shaftFromToken(token),
+            color: baseColors.length ? baseColors[idx % baseColors.length] : '#2d1f3d',
+          })),
+        });
+      }
+      if (!truncated && partialEnds > 0) {
+        normalizedSets.push({
+          id: 'custom-partial',
+          setLabel: 'Partial Repeat',
+          outerContext: '',
+          isNonRepeating: false,
+          isPartial: true,
+          threads: seq.tokens.slice(0, partialEnds).map((token, idx) => ({
+            baseEndIndex: null,
+            draftEndNumber: null,
+            shaft: shaftFromToken(token),
+            color: baseColors.length ? baseColors[idx % baseColors.length] : '#2d1f3d',
+          })),
+        });
+      }
+    } else if (baseCount > 0 && (whole > 0 || partialEnds > 0)) {
+      const effectiveRepeatPlan = plan?.usesManualBracketTree ? null : plan;
+      const effectiveBrackets = plan?.usesManualBracketTree
+        ? manualBrackets
+        : plan?.fromBrackets
+          ? []
+          : manualBrackets;
+      const expanded = expandBracketedSequence({
+        length: baseCount,
+        colors: baseColors,
+        brackets: effectiveBrackets,
+        repeatPlan: effectiveRepeatPlan,
+        unit: 'end',
+        direction: 'rtl-btt',
+      });
+      hasNestedBrackets = expanded.hasNestedBrackets;
+      truncated = expanded.truncated;
+      expanded.sets.forEach((s) => {
+        const lastTier = s.tiers?.[s.tiers.length - 1] || null;
+        const outerTiers = s.tiers?.slice(0, -1) || [];
+        const isPartial = lastTier?.kind === 'project-partial';
+        const isNonRepeating = s.kind === 'section' && lastTier?.kind !== 'bracket';
+        const setLabel = isNonRepeating
+          ? 'Non-Repeating Set'
+          : isPartial
+            ? 'Partial Repeat'
+            : lastTier?.rep && lastTier?.count
+              ? `Set ${lastTier.rep} of ${lastTier.count}`
+              : 'Set 1 of 1';
+        const outerContext = outerTiers
+          .map((t) => (t.kind === 'project-full' ? `Repeat ${t.tierLabel}` : t.tierLabel))
+          .join(' · ');
+
+        normalizedSets.push({
+          id: s.id,
+          setLabel,
+          outerContext,
+          isNonRepeating,
+          isPartial,
+          threads: s.indices.map((endIdx, i) => ({
+            baseEndIndex: endIdx,
+            draftEndNumber: endIdx + 1,
+            shaft: baseShafts[endIdx] || 0,
+            color: s.threadColors[i] || baseColors[endIdx] || '#2d1f3d',
+          })),
+        });
+      });
+    }
+
+    if (!truncated && nonRep.provided && nonRep.count > 0) {
+      normalizedSets.push({
+        id: 'custom-non-repeating',
+        setLabel: 'Non-Repeating Set',
+        outerContext: '',
+        isNonRepeating: true,
+        isPartial: false,
+        threads: Array.from({ length: nonRep.count }, (_, idx) => ({
+          baseEndIndex: null,
+          draftEndNumber: null,
+          shaft: nonRep.mode === 'sequence' ? shaftFromToken(nonRep.tokens[idx]) : 0,
+          color: baseColors.length ? baseColors[idx % baseColors.length] : '#2d1f3d',
+        })),
+      });
+    }
+  } else if (baseCount > 0) {
+    const effectiveRepeatPlan = plan?.usesManualBracketTree ? null : plan;
+    const effectiveBrackets = plan?.usesManualBracketTree
+      ? manualBrackets
+      : plan?.fromBrackets
+        ? []
+        : manualBrackets;
+    const expanded = expandBracketedSequence({
+      length: baseCount,
+      colors: baseColors,
+      brackets: effectiveBrackets,
+      repeatPlan: effectiveRepeatPlan,
+      unit: 'end',
+      direction: 'rtl-btt',
+    });
+    hasNestedBrackets = expanded.hasNestedBrackets;
+    truncated = expanded.truncated;
+    expanded.sets.forEach((s) => {
+      const lastTier = s.tiers?.[s.tiers.length - 1] || null;
+      const outerTiers = s.tiers?.slice(0, -1) || [];
+      const isPartial = lastTier?.kind === 'project-partial';
+      const isNonRepeating = s.kind === 'section' && lastTier?.kind !== 'bracket';
+      const setLabel = isNonRepeating
+        ? 'Non-Repeating Set'
+        : isPartial
+          ? 'Partial Repeat'
+          : lastTier?.rep && lastTier?.count
+            ? `Set ${lastTier.rep} of ${lastTier.count}`
+            : 'Set 1 of 1';
+      const outerContext = outerTiers
+        .map((t) => (t.kind === 'project-full' ? `Repeat ${t.tierLabel}` : t.tierLabel))
+        .join(' · ');
+
+      normalizedSets.push({
+        id: s.id,
+        setLabel,
+        outerContext,
+        isNonRepeating,
+        isPartial,
+        threads: s.indices.map((endIdx, i) => ({
+          baseEndIndex: endIdx,
+          draftEndNumber: endIdx + 1,
+          shaft: baseShafts[endIdx] || 0,
+          color: s.threadColors[i] || baseColors[endIdx] || '#2d1f3d',
+        })),
+      });
+    });
+  }
+
+  const totalEnds = normalizedSets.reduce((sum, s) => sum + s.threads.length, 0);
+  const totalSets = normalizedSets.length;
+  const sets = [];
+  const entries = [];
+  let globalCursor = 1;
+
+  normalizedSets.forEach((setItem, sIdx) => {
+    const setLength = setItem.threads.length;
+    if (!setLength) return;
+    const startGlobal = globalCursor;
+    const endGlobal = globalCursor + setLength - 1;
+    const startIndex = entries.length;
+    const hasNextSet = sIdx < totalSets - 1;
+    const hasPrevSet = sIdx > 0;
+
+    sets.push({
+      id: setItem.id,
+      setIndex: sIdx,
+      setLabel: setItem.setLabel,
+      outerContext: setItem.outerContext,
+      isNonRepeating: setItem.isNonRepeating,
+      isPartial: setItem.isPartial,
+      setLength,
+      startGlobal,
+      endGlobal,
+      startIndex,
+    });
+
+    setItem.threads.forEach((thread, tIdx) => {
+      const globalNumber = globalCursor++;
+      const threadInSet = tIdx + 1;
+      const contextText = `${globalNumber} of ${totalEnds} • ${setItem.setLabel} (Thread ${threadInSet} of ${setLength})`;
+
+      entries.push({
+        globalIndex: entries.length,
+        globalNumber,
+        totalEnds,
+        setIndex: sIdx,
+        totalSets,
+        setLabel: setItem.setLabel,
+        outerContext: setItem.outerContext,
+        isNonRepeating: setItem.isNonRepeating,
+        isPartial: setItem.isPartial,
+        threadInSet,
+        setLength,
+        contextText,
+        baseEndIndex: thread.baseEndIndex,
+        draftEndNumber: thread.draftEndNumber,
+        shaft: thread.shaft,
+        color: thread.color,
+        isFirstInSet: tIdx === 0,
+        isEndOfSet: tIdx === setLength - 1,
+        hasNextSet,
+        hasPrevSet,
+      });
+    });
+  });
+
+  return {
+    sets,
+    entries,
+    totalEnds,
+    totalSets,
+    hasNestedBrackets,
+    truncated,
+  };
+}
+
