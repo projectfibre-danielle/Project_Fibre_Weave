@@ -915,3 +915,146 @@ export function buildWarpingThreadingPlan({
   };
 }
 
+/**
+ * Expand the full treadling plan (including repeat sets, partial repeats,
+ * nested brackets, and non-repeating sections) into both set summaries and a flat
+ * 0-based list of cumulative pick entries for "Now weaving".
+ */
+export function buildWeavingTreadlingPlan({
+  picks = [],
+  weftPicks = 0,
+  colors = [],
+  manualBrackets = [],
+  plan = null,
+  shuttleByPick = null,
+}) {
+  const baseCount = Math.max(0, Math.round(num(weftPicks) || picks.length || colors.length || 0));
+  if (!baseCount) {
+    return {
+      sets: [],
+      entries: [],
+      totalPicks: 0,
+      totalSets: 0,
+      hasNestedBrackets: false,
+      truncated: false,
+    };
+  }
+
+  const baseColors = Array.from({ length: baseCount }, (_, i) => colors[i] || '#e8b4c8');
+  const expanded = expandBracketedSequence({
+    length: baseCount,
+    colors: baseColors,
+    brackets: manualBrackets,
+    repeatPlan: plan,
+    unit: 'pick',
+    direction: 'ltr-ttb',
+  });
+
+  const normalizedSets = expanded.sets.map((s) => {
+    const lastTier = s.tiers?.[s.tiers.length - 1] || null;
+    const outerTiers = s.tiers?.slice(0, -1) || [];
+    const isPartial = lastTier?.kind === 'project-partial';
+    const isNonRepeating = s.kind === 'section' && lastTier?.kind !== 'bracket';
+    const setLabel = isNonRepeating
+      ? 'Non-Repeating Set'
+      : isPartial
+        ? 'Partial Repeat'
+        : lastTier?.rep && lastTier?.count
+          ? `Set ${lastTier.rep} of ${lastTier.count}`
+          : 'Set 1 of 1';
+    const outerContext = outerTiers
+      .map((t) => (t.kind === 'project-full' ? `Repeat ${t.tierLabel}` : t.tierLabel))
+      .join(' · ');
+
+    return {
+      id: s.id,
+      setLabel,
+      outerContext,
+      isNonRepeating,
+      isPartial,
+      picks: s.indices.map((pickIdx, i) => ({
+        basePickIndex: pickIdx,
+        draftPickNumber: pickIdx + 1,
+        treadles: Array.isArray(picks[pickIdx]) ? picks[pickIdx] : [],
+        color: s.threadColors[i] || baseColors[pickIdx] || '#e8b4c8',
+        shuttleStep: shuttleByPick?.[pickIdx] || null,
+      })),
+    };
+  });
+
+  const totalPicks = normalizedSets.reduce((sum, s) => sum + s.picks.length, 0);
+  const totalSets = normalizedSets.length;
+  const sets = [];
+  const entries = [];
+  let globalCursor = 1;
+
+  normalizedSets.forEach((setItem, sIdx) => {
+    const setLength = setItem.picks.length;
+    if (!setLength) return;
+    const startGlobal = globalCursor;
+    const endGlobal = globalCursor + setLength - 1;
+    const startIndex = entries.length;
+    const hasNextSet = sIdx < totalSets - 1;
+    const hasPrevSet = sIdx > 0;
+
+    sets.push({
+      id: setItem.id,
+      setIndex: sIdx,
+      setLabel: setItem.setLabel,
+      outerContext: setItem.outerContext,
+      isNonRepeating: setItem.isNonRepeating,
+      isPartial: setItem.isPartial,
+      setLength,
+      startGlobal,
+      endGlobal,
+      startIndex,
+    });
+
+    setItem.picks.forEach((pick, pIdx) => {
+      const globalNumber = globalCursor++;
+      const pickInSet = pIdx + 1;
+      const treadleLabel = pick.treadles.length ? `Treadle ${pick.treadles.join('+')}` : 'No treadle';
+      const contextText = `Pick ${globalNumber} of ${totalPicks} • ${setItem.setLabel} (Pick ${pickInSet} of ${setLength})`;
+      const inSetReadout = pick.treadles.length
+        ? `${treadleLabel} • Pick ${pickInSet} of ${setLength}`
+        : `Pick ${pickInSet} of ${setLength}`;
+
+      entries.push({
+        globalIndex: entries.length,
+        globalNumber,
+        totalPicks,
+        setIndex: sIdx,
+        totalSets,
+        setLabel: setItem.setLabel,
+        outerContext: setItem.outerContext,
+        isNonRepeating: setItem.isNonRepeating,
+        isPartial: setItem.isPartial,
+        pickInSet,
+        setLength,
+        contextText,
+        inSetReadout,
+        treadleLabel,
+        basePickIndex: pick.basePickIndex,
+        draftPickNumber: pick.draftPickNumber,
+        treadles: pick.treadles,
+        color: pick.color,
+        shuttleStep: pick.shuttleStep,
+        isFirstInSet: pIdx === 0,
+        isEndOfSet: pIdx === setLength - 1,
+        hasNextSet,
+        hasPrevSet,
+      });
+    });
+  });
+
+  return {
+    sets,
+    entries,
+    totalPicks,
+    totalSets,
+    hasNestedBrackets: expanded.hasNestedBrackets,
+    truncated: expanded.truncated,
+  };
+}
+
+

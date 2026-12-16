@@ -18,7 +18,7 @@ import { computePickShuttleSequence } from '@/lib/drawdown';
 import DraftImage from '@/components/companion/DraftImage';
 import WeftColorRuns from '@/components/companion/WeftColorRuns';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
-import { formatRepeats } from '@/lib/threadingRepeats';
+import { buildWeavingTreadlingPlan, formatRepeats } from '@/lib/threadingRepeats';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function WeavingCompanion() {
@@ -53,11 +53,7 @@ export default function WeavingCompanion() {
   if (isError || !draft) return <DraftMissing />;
 
   const total = picks.length;
-  const current = Math.min(session.position, Math.max(total - 1, 0));
-  const treadles = picks[current] || [];
-  const lastPick = total > 0 && current >= total - 1;
   const repeat = detectRepeat(picks.map((pressed) => pressed.join('+')));
-  const woven = total ? Math.round((current / total) * 100) : 0;
   const shuttlePlan = draft.double_width
     ? computePickShuttleSequence({
         treadling: draft.treadling,
@@ -67,7 +63,6 @@ export default function WeavingCompanion() {
         foldSide: draft.fold_side === 'right' ? 'right' : 'left',
       })
     : null;
-  const currentShuttle = shuttlePlan?.byPick?.[current] || null;
   const lengthInfo = lengthNeeded({
     plannedLength: draft.planned_length,
     fringe: draft.fringe,
@@ -77,7 +72,6 @@ export default function WeavingCompanion() {
     units: draft.units,
   });
   const weftColors = draft.weft_colors || [];
-  const weftColor = weftColors[current] || '';
   const plan = treadlingRepeatPlan({
     ppi: draft.ppi,
     lengthValue: lengthInfo?.wovenWithTakeUp,
@@ -87,11 +81,45 @@ export default function WeavingCompanion() {
     mode: draft.treadling_repeat_mode,
   });
   const repeats = plan ? Math.max(1, Math.ceil(plan.total)) : null;
-  const repeatsLabel = plan ? `${formatRepeats(plan.total)}x` : '';
+  const repeatsLabel = plan ? formatRepeats(plan.total) : '';
   const plannedTotalPicks = totalPicksNeeded({
     weftPicks: draft.weft_picks || total,
     treadlingRepeats: plan?.total,
   });
+  const treadlingPlan = buildWeavingTreadlingPlan({
+    picks,
+    weftPicks: draft.weft_picks || total,
+    colors: weftColors,
+    manualBrackets: draft.treadling_brackets || [],
+    plan,
+    shuttleByPick: shuttlePlan?.byPick || null,
+  });
+  const totalPlanPicks = treadlingPlan.totalPicks || total;
+  const isCompleted = totalPlanPicks > 0 && session.position >= totalPlanPicks;
+  const current = totalPlanPicks ? Math.min(Math.max(0, session.position), totalPlanPicks - 1) : 0;
+  const activeEntry = treadlingPlan.entries[current] || null;
+  const treadles = activeEntry?.treadles || picks[current] || [];
+  const lastPick = totalPlanPicks > 0 && !isCompleted && current >= totalPlanPicks - 1;
+  const woven = isCompleted
+    ? 100
+    : totalPlanPicks
+      ? Math.round((current / totalPlanPicks) * 100)
+      : 0;
+  const currentShuttle = activeEntry?.shuttleStep || shuttlePlan?.byPick?.[current] || null;
+  const weftColor = activeEntry?.color || weftColors[current] || '';
+
+  const jumpToBasePick = (basePickIndex, globalPickNumber = null) => {
+    if (Number.isFinite(globalPickNumber) && globalPickNumber >= 1) {
+      session.moveTo(Math.min(Math.max(0, globalPickNumber - 1), Math.max(0, totalPlanPicks - 1)));
+      return;
+    }
+    const currentSetIdx = activeEntry?.setIndex ?? 0;
+    const matchInSet = treadlingPlan.entries.find(
+      (entry) => entry.setIndex === currentSetIdx && entry.basePickIndex === basePickIndex
+    );
+    const firstMatch = matchInSet || treadlingPlan.entries.find((entry) => entry.basePickIndex === basePickIndex);
+    session.moveTo(firstMatch ? firstMatch.globalIndex : basePickIndex);
+  };
 
   const handleWeaveComplete = async () => {
     if (completing) return;
@@ -191,8 +219,8 @@ export default function WeavingCompanion() {
         <CompanionHeader kind="weaving" draftId={draftId} draftTitle={draft.title} draft={draft} />
 
         <PickPanel
-          pickNumber={total ? current + 1 : 0}
-          totalPicks={total}
+          pickNumber={totalPlanPicks ? (isCompleted ? totalPlanPicks : current + 1) : 0}
+          totalPicks={totalPlanPicks}
           treadles={treadles}
           shafts={draft.shafts || 4}
           tieUp={draft.tie_up}
@@ -204,66 +232,155 @@ export default function WeavingCompanion() {
           yarnName={yarnNameFor(draft.yarn_details || [], weftColor)}
           shuttleStep={currentShuttle}
           edges={shuttlePlan?.edges || null}
+          setLabel={activeEntry?.setLabel || ''}
+          pickInSet={activeEntry?.pickInSet ?? null}
+          setLength={activeEntry?.setLength ?? null}
+          isNonRepeating={Boolean(activeEntry?.isNonRepeating)}
+          outerContext={activeEntry?.outerContext || ''}
+          draftPickNumber={activeEntry?.draftPickNumber ?? null}
+          isCompleted={isCompleted}
         />
 
-        <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               className="rounded-full gap-1.5"
-              disabled={current === 0}
-              onClick={() => session.moveTo(Math.max(current - 1, 0))}
+              disabled={totalPlanPicks === 0 || (!isCompleted && current === 0)}
+              onClick={() => session.moveTo(isCompleted ? Math.max(0, totalPlanPicks - 1) : Math.max(current - 1, 0))}
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Previous
             </Button>
-            <Button
-              size="sm"
-              className="rounded-full gap-1.5"
-              disabled={lastPick}
-              onClick={() => session.moveTo(Math.min(current + 1, total - 1))}
-            >
-              Next pick <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="rounded-full gap-1.5 text-muted-foreground"
-              onClick={() => session.moveTo(0)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Start over
-            </Button>
+
+            {isCompleted ? (
+              <Button
+                size="sm"
+                className="rounded-full gap-1.5"
+                onClick={() => session.moveTo(0)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restart Weaving
+              </Button>
+            ) : totalPlanPicks > 0 && current >= totalPlanPicks - 1 ? (
+              <Button
+                size="sm"
+                className="rounded-full gap-1.5 font-semibold"
+                onClick={() => session.moveTo(totalPlanPicks)}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> Finish Weaving
+              </Button>
+            ) : activeEntry?.isEndOfSet && activeEntry?.hasNextSet ? (
+              <Button
+                size="sm"
+                className="rounded-full gap-1.5 font-semibold"
+                onClick={() => session.moveTo(current + 1)}
+              >
+                Next Set <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                className="rounded-full gap-1.5"
+                disabled={totalPlanPicks === 0}
+                onClick={() => session.moveTo(Math.min(current + 1, totalPlanPicks - 1))}
+              >
+                Next pick <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+
+            {!isCompleted && current > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto rounded-full gap-1.5 text-muted-foreground"
+                onClick={() => session.moveTo(0)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restart weaving
+              </Button>
+            )}
           </div>
 
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-300"
-              style={{ width: `${woven}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {current} of {total} picks woven · your place is saved as you go
-          </p>
+          {treadlingPlan.sets.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {treadlingPlan.sets.length <= 16 ? (
+                treadlingPlan.sets.map((setItem) => {
+                  const isActiveSet = !isCompleted && activeEntry?.setIndex === setItem.setIndex;
+                  const isDoneSet = isCompleted || current >= setItem.startIndex + setItem.setLength;
+                  return (
+                    <button
+                      key={setItem.id}
+                      type="button"
+                      onClick={() => session.moveTo(setItem.startIndex)}
+                      title={`Jump to ${setItem.setLabel} (Picks ${setItem.startGlobal}–${setItem.endGlobal})`}
+                      className={`rounded-full border px-2.5 py-0.5 font-body text-[11px] font-semibold tabular-nums transition-colors ${
+                        isActiveSet
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : isDoneSet
+                            ? 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/15'
+                            : 'border-border bg-muted/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                      }`}
+                    >
+                      {setItem.setLabel}
+                    </button>
+                  );
+                })
+              ) : (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Jump to set:</span>
+                  <select
+                    value={isCompleted ? treadlingPlan.sets.length - 1 : (activeEntry?.setIndex ?? 0)}
+                    onChange={(e) => {
+                      const target = treadlingPlan.sets[Number(e.target.value)];
+                      if (target) session.moveTo(target.startIndex);
+                    }}
+                    className="h-7 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground tabular-nums"
+                  >
+                    {treadlingPlan.sets.map((setItem) => (
+                      <option key={setItem.id} value={setItem.setIndex}>
+                        {setItem.setLabel} (Picks {setItem.startGlobal}–{setItem.endGlobal})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
 
-          {repeat.count > 1 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Treadling repeats every {repeat.period} picks · {repeat.count} times
+          <div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-300"
+                style={{ width: `${woven}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+              {isCompleted
+                ? `${totalPlanPicks} of ${totalPlanPicks} picks woven · Complete`
+                : activeEntry
+                  ? `${activeEntry.contextText}${activeEntry.treadles.length ? ` • ${activeEntry.treadleLabel}` : ''} · your place is saved as you go`
+                  : `${current} of ${totalPlanPicks} picks woven · your place is saved as you go`}
             </p>
-          )}
-          {repeatsLabel && (
-            <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-              Weave the treadling {repeatsLabel}
-              {plannedTotalPicks ? ` (${plannedTotalPicks.toLocaleString()} total picks)` : ''} to reach {lengthInfo ? formatLength(lengthInfo.wovenWithTakeUp, lengthInfo.units) : 'the length needed'}.
-            </p>
-          )}
+
+            {repeat.count > 1 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Treadling repeats every {repeat.period} picks · {repeat.count} times
+              </p>
+            )}
+            {repeatsLabel && (
+              <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                Weave the treadling {repeatsLabel}
+                {plannedTotalPicks ? ` (${plannedTotalPicks.toLocaleString()} total picks)` : ''} to reach {lengthInfo ? formatLength(lengthInfo.wovenWithTakeUp, lengthInfo.units) : 'the length needed'}.
+              </p>
+            )}
+          </div>
         </div>
 
         <PickSequence
           picks={picks}
-          current={current}
+          current={isCompleted ? -1 : (activeEntry?.basePickIndex ?? 0)}
           brackets={draft.treadling_brackets || []}
           shuttleByPick={shuttlePlan?.byPick || null}
-          onJump={(index) => session.moveTo(index)}
+          onJump={jumpToBasePick}
         />
 
         <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -278,14 +395,14 @@ export default function WeavingCompanion() {
           draftId={draftId}
           colors={weftColors}
           picks={picks}
-          currentPick={current}
-          onJumpPick={(index) => session.moveTo(index)}
+          currentPick={isCompleted ? -1 : (activeEntry?.basePickIndex ?? 0)}
+          onJumpPick={jumpToBasePick}
           yarnDetails={draft.yarn_details || []}
           brackets={draft.treadling_brackets || []}
           treadlingPlan={plan}
           repeats={repeats}
           repeatsLabel={repeatsLabel}
-          totalPicks={plannedTotalPicks}
+          totalPicks={plannedTotalPicks || totalPlanPicks}
         />
 
         <TieUpPlan
@@ -295,7 +412,7 @@ export default function WeavingCompanion() {
           tieUpStates={draft.countermarch_tie_up}
           countermarch={!!draft.countermarch}
           sinkingShaft={!!draft.sinking_shaft}
-          activeTreadles={treadles}
+          activeTreadles={isCompleted ? [] : treadles}
         />
 
         {draft.notes && (

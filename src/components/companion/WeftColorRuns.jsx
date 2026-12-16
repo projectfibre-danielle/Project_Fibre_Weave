@@ -132,7 +132,7 @@ export default function WeftColorRuns({
     const clamped = Math.min(Math.max(0, nextStep), totalSets);
     setSetStep(clamped);
     if (clamped < totalSets && sets[clamped]?.indices?.length && onJumpPick) {
-      onJumpPick(sets[clamped].indices[0]);
+      onJumpPick(sets[clamped].indices[0], sets[clamped].passStartGlobal);
     }
   };
 
@@ -320,7 +320,7 @@ export default function WeftColorRuns({
                     <button
                       key={`${pickIdx}-${idx}`}
                       type="button"
-                      onClick={() => onJumpPick?.(pickIdx)}
+                      onClick={() => onJumpPick?.(pickIdx, activeSet.passStartGlobal + idx)}
                       className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-body transition-colors ${
                         isCurrentPick
                           ? 'border-primary bg-primary text-primary-foreground font-semibold'
