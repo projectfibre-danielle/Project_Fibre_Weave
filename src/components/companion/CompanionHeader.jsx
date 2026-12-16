@@ -9,7 +9,7 @@ const OTHER = {
   warping: { kind: 'weaving', label: 'Weaving companion', Icon: Play },
 };
 
-export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
+export default function CompanionHeader({ kind, draftId, draftTitle, draft, extraControl = null }) {
   const other = OTHER[kind];
   const OtherIcon = other.Icon;
 
@@ -22,6 +22,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft }) {
         <p className="truncate text-xs text-muted-foreground">{draftTitle || 'Untitled Draft'}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {extraControl}
         <Button
           asChild
           variant="outline"

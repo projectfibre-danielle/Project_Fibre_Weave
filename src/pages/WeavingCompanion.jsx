@@ -6,7 +6,8 @@ import { toast } from 'sonner';
 import { completedProjectsApi, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, RotateCcw, Sparkles } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, PanelRight, RotateCcw, Sparkles } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
 import DraftMissing from '@/components/companion/DraftMissing';
 import PickPanel from '@/components/companion/PickPanel';
@@ -17,6 +18,7 @@ import { detectRepeat, pickSequence, yarnNameFor } from '@/lib/companionPlans';
 import { computePickShuttleSequence } from '@/lib/drawdown';
 import DraftImage from '@/components/companion/DraftImage';
 import WeftColorRuns from '@/components/companion/WeftColorRuns';
+import TreadlingWeftColumn from '@/components/companion/TreadlingWeftColumn';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { buildWeavingTreadlingPlan, formatRepeats } from '@/lib/threadingRepeats';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
@@ -27,6 +29,26 @@ export default function WeavingCompanion() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [completing, setCompleting] = useState(false);
+  const [showTreadlingColumn, setShowTreadlingColumn] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('pfw_weaving_treadling_col') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleTreadlingColumnChange = (checked) => {
+    const next = Boolean(checked);
+    setShowTreadlingColumn(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('pfw_weaving_treadling_col', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
@@ -213,12 +235,42 @@ export default function WeavingCompanion() {
     );
   }
 
+  const treadlingColumnToggle = (
+    <label
+      htmlFor="wc-treadling-column"
+      className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground select-none hover:border-primary/40 whitespace-nowrap"
+    >
+      <PanelRight className={`h-3.5 w-3.5 ${showTreadlingColumn ? 'text-primary' : 'text-muted-foreground'}`} />
+      <span>Treadling &amp; Weft Column</span>
+      <Switch
+        id="wc-treadling-column"
+        checked={showTreadlingColumn}
+        onCheckedChange={handleTreadlingColumnChange}
+        aria-label="Toggle Treadling and Weft Column"
+      />
+    </label>
+  );
+
   return (
     <div className="flex-1 bg-background p-3 md:p-6">
-      <div className="mx-auto max-w-5xl space-y-4">
-        <CompanionHeader kind="weaving" draftId={draftId} draftTitle={draft.title} draft={draft} />
+      <div className={`mx-auto space-y-4 ${showTreadlingColumn ? 'max-w-6xl' : 'max-w-5xl'}`}>
+        <CompanionHeader
+          kind="weaving"
+          draftId={draftId}
+          draftTitle={draft.title}
+          draft={draft}
+          extraControl={treadlingColumnToggle}
+        />
 
-        <PickPanel
+        <div
+          className={
+            showTreadlingColumn
+              ? 'grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-[minmax(0,1fr)_320px] md:items-start'
+              : 'space-y-4'
+          }
+        >
+          <div className="min-w-0 space-y-4 order-2 md:order-1">
+            <PickPanel
           pickNumber={totalPlanPicks ? (isCompleted ? totalPlanPicks : current + 1) : 0}
           totalPicks={totalPlanPicks}
           treadles={treadles}
@@ -429,21 +481,36 @@ export default function WeavingCompanion() {
               Record off-the-loom and wet-finishing measurements, take-up, shrinkage, and subtract used yarn from your stash.
             </p>
           </div>
-          <Button
-            type="button"
-            size="lg"
-            disabled={completing}
-            onClick={handleWeaveComplete}
-            className="rounded-full gap-2 font-body font-semibold whitespace-nowrap shrink-0"
-          >
-            {completing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
-            )}
-            Weave Complete
-          </Button>
-        </section>
+            <Button
+              type="button"
+              size="lg"
+              disabled={completing}
+              onClick={handleWeaveComplete}
+              className="rounded-full gap-2 font-body font-semibold whitespace-nowrap shrink-0"
+            >
+              {completing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              Weave Complete
+            </Button>
+          </section>
+          </div>
+
+          {showTreadlingColumn && (
+            <aside className="order-1 md:order-2 md:sticky md:top-3 z-20 min-w-0">
+              <TreadlingWeftColumn
+                draft={draft}
+                picks={picks}
+                currentBasePick={isCompleted ? -1 : (activeEntry?.basePickIndex ?? 0)}
+                isCompleted={isCompleted}
+                activeEntry={activeEntry}
+                onJumpPick={jumpToBasePick}
+              />
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   );
