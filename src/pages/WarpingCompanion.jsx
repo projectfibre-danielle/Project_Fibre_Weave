@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { CheckCircle2, ChevronLeft, ChevronRight, Pin, RotateCcw } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
 import DraftMissing from '@/components/companion/DraftMissing';
 import WarpEndPanel from '@/components/companion/WarpEndPanel';
@@ -24,6 +25,26 @@ export default function WarpingCompanion() {
   const [reed, setReed] = useState('');
   const [reedLength, setReedLength] = useState('');
   const [doubleWidth, setDoubleWidth] = useState(false);
+  const [stickyDraft, setStickyDraft] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('pfw_warping_sticky_draft') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleStickyDraftChange = (checked) => {
+    const next = Boolean(checked);
+    setStickyDraft(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('pfw_warping_sticky_draft', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
 
   const { data: draft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
@@ -176,6 +197,44 @@ export default function WarpingCompanion() {
     <div className="flex-1 bg-background p-3 md:p-6">
       <div className="mx-auto max-w-5xl space-y-4">
         <CompanionHeader kind="warping" draftId={draftId} draftTitle={draft.title} draft={draft} />
+
+        <div className={stickyDraft ? 'sticky top-3 z-30' : ''}>
+          <section
+            aria-label="Threading and tie-up"
+            className={`manila-folder rounded-2xl border bg-card shadow-sm transition-shadow ${
+              stickyDraft
+                ? 'border-primary/40 bg-card/95 p-3 shadow-md ring-1 ring-primary/20 backdrop-blur-md md:p-3.5'
+                : 'border-border p-4'
+            }`}
+          >
+            <div className={`flex flex-wrap items-center justify-between gap-2 ${stickyDraft ? 'mb-2' : 'mb-3'}`}>
+              <div className="min-w-0">
+                <h2 className="font-heading text-lg font-bold text-foreground">Threading and tie-up</h2>
+                {!stickyDraft && (
+                  <p className="text-xs text-muted-foreground">
+                    The draft as it sits in your editor, with any bracketed repeats.
+                  </p>
+                )}
+              </div>
+              <label
+                htmlFor="wc-sticky-draft"
+                className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground select-none hover:border-primary/40"
+              >
+                <Pin className={`h-3.5 w-3.5 ${stickyDraft ? 'text-primary' : 'text-muted-foreground'}`} />
+                <span>Pin while scrolling</span>
+                <Switch
+                  id="wc-sticky-draft"
+                  checked={stickyDraft}
+                  onCheckedChange={handleStickyDraftChange}
+                  aria-label="Pin Threading and tie-up while scrolling"
+                />
+              </label>
+            </div>
+            <div className={stickyDraft ? 'max-h-[30vh] sm:max-h-[36vh] overflow-y-auto overscroll-contain pr-1' : ''}>
+              <DraftImage draft={draft} mode="warp" threadingBrackets={threadingBrackets} />
+            </div>
+          </section>
+        </div>
 
         <WarpColorRuns
           draftId={draftId}
@@ -334,23 +393,6 @@ export default function WarpingCompanion() {
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
         />
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="mb-3">
-            <h2 className="font-heading text-lg font-bold text-foreground">Threading and tie-up</h2>
-            <p className="text-xs text-muted-foreground">The draft as it sits in your editor, with any bracketed repeats.</p>
-          </div>
-          <DraftImage draft={draft} mode="warp" threadingBrackets={threadingBrackets} />
-        </section>
-
-        <TieUpPlan
-          shafts={draft.shafts || 4}
-          treadles={draft.treadles || 6}
-          tieUp={draft.tie_up}
-          tieUpStates={draft.countermarch_tie_up}
-          countermarch={!!draft.countermarch}
-          sinkingShaft={!!draft.sinking_shaft}
-        />
-
         <SleyingPlan
           epi={draft.epi}
           reed={reed}
@@ -365,6 +407,15 @@ export default function WarpingCompanion() {
           units={draft.units || 'in'}
           doubleWidth={doubleWidth}
           onDoubleWidthChange={handleDoubleWidthChange}
+        />
+
+        <TieUpPlan
+          shafts={draft.shafts || 4}
+          treadles={draft.treadles || 6}
+          tieUp={draft.tie_up}
+          tieUpStates={draft.countermarch_tie_up}
+          countermarch={!!draft.countermarch}
+          sinkingShaft={!!draft.sinking_shaft}
         />
 
         {(draft.planned_width || draft.planned_length || draft.fringe || lengthInfo) && (
