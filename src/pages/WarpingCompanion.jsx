@@ -13,6 +13,7 @@ import TieUpPlan from '@/components/companion/TieUpPlan';
 import SleyingPlan from '@/components/companion/SleyingPlan';
 import useCompanionSession from '@/hooks/useCompanionSession';
 import { threadingOrder, yarnNameFor } from '@/lib/companionPlans';
+import { CM_PER_METER, INCHES_PER_YARD, formatLength, formatMeters, lengthNeeded } from '@/lib/projectMath';
 import { planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import DraftImage from '@/components/companion/DraftImage';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
@@ -94,6 +95,25 @@ export default function WarpingCompanion() {
   const color = colors[current] || '#2d1f3d';
   const shaft = order[current] || 0;
   const threaded = warpEnds ? Math.round(((current + 1) / warpEnds) * 100) : 0;
+  const units = draft.units || 'in';
+  const lengthInfo = lengthNeeded({
+    plannedLength: draft.planned_length,
+    fringe: draft.fringe,
+    loomWaste: draft.loom_waste,
+    takeUp: draft.take_up,
+    takeUpMode: draft.take_up_mode || 'percent',
+    units,
+  });
+  const totalLengthText = (() => {
+    if (!lengthInfo) return '';
+    if (units === 'cm') {
+      const meters = (lengthInfo.cm ?? lengthInfo.value) / CM_PER_METER;
+      return `${formatLength(lengthInfo.cm ?? lengthInfo.value, 'cm', 1)} (${formatMeters(meters)} m)`;
+    }
+    const inches = lengthInfo.inches ?? lengthInfo.value;
+    const yards = Math.round((inches / INCHES_PER_YARD) * 100) / 100;
+    return `${formatLength(inches, 'in', 1)} (${yards.toLocaleString(undefined, { maximumFractionDigits: 2 })} yd)`;
+  })();
 
   const commitReed = async () => {
     const value = Number(reed);
@@ -147,6 +167,8 @@ export default function WarpingCompanion() {
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
           repeatPlan={plan?.usesManualBracketTree ? null : plan}
           threadingBrackets={plan?.usesManualBracketTree ? manualBrackets : (plan?.fromBrackets ? [] : manualBrackets)}
+          lengthInfo={lengthInfo}
+          units={units}
         />
 
         <WarpEndPanel
@@ -239,18 +261,21 @@ export default function WarpingCompanion() {
           onDoubleWidthChange={handleDoubleWidthChange}
         />
 
-        {(draft.planned_width || draft.planned_length || draft.fringe) && (
+        {(draft.planned_width || draft.planned_length || draft.fringe || lengthInfo) && (
           <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
             <h2 className="font-heading text-lg font-bold text-foreground">Project details</h2>
             <div className="mt-2 space-y-1 text-sm text-muted-foreground">
               {draft.planned_width && (
-                <p>Planned weaving width: {draft.planned_width} {draft.units === 'cm' ? 'cm' : 'in'}</p>
+                <p>Planned weaving width: {draft.planned_width} {units === 'cm' ? 'cm' : 'in'}</p>
               )}
               {draft.planned_length && (
-                <p>Needed finished length: {draft.planned_length} {draft.units === 'cm' ? 'cm' : 'in'}</p>
+                <p>Needed finished length: {draft.planned_length} {units === 'cm' ? 'cm' : 'in'}</p>
               )}
               {draft.fringe && (
-                <p>Fringe (each end): {draft.fringe} {draft.units === 'cm' ? 'cm' : 'in'}</p>
+                <p>Fringe (each end): {draft.fringe} {units === 'cm' ? 'cm' : 'in'}</p>
+              )}
+              {totalLengthText && (
+                <p className="font-medium text-foreground">Total length: {totalLengthText}</p>
               )}
             </div>
           </section>

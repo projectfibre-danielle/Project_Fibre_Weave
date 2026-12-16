@@ -3,9 +3,31 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Layers, RotateCcw } from 'lucide-react';
 import { colorRuns, detectRepeat, swatch, yarnNameFor } from '@/lib/companionPlans';
 import { expandBracketedSequence } from '@/lib/threadingRepeats';
+import { CM_PER_METER, INCHES_PER_YARD, formatLength, formatMeters } from '@/lib/projectMath';
 
 function storageKeyFor(draftId) {
   return draftId ? `pfw_warp_repeat_step_${draftId}` : '';
+}
+
+function formatWarpLengthPair(lengthInfo, units = 'in') {
+  if (!lengthInfo) return null;
+  const isMetric = (lengthInfo.units || units) === 'cm';
+  if (isMetric) {
+    const cmVal = lengthInfo.cm ?? lengthInfo.value;
+    if (!Number.isFinite(cmVal) || cmVal <= 0) return null;
+    const meters = cmVal / CM_PER_METER;
+    return {
+      primary: formatLength(cmVal, 'cm', 1),
+      secondary: `${formatMeters(meters)} m`,
+    };
+  }
+  const inVal = lengthInfo.inches ?? lengthInfo.value;
+  if (!Number.isFinite(inVal) || inVal <= 0) return null;
+  const yards = Math.round((inVal / INCHES_PER_YARD) * 100) / 100;
+  return {
+    primary: formatLength(inVal, 'in', 1),
+    secondary: `${yards.toLocaleString(undefined, { maximumFractionDigits: 2 })} yd`,
+  };
 }
 
 export default function WarpColorRuns({
@@ -15,6 +37,8 @@ export default function WarpColorRuns({
   threadingRepeats = '',
   repeatPlan = null,
   threadingBrackets = [],
+  lengthInfo = null,
+  units = 'in',
 }) {
   const baseCount = colors.length;
   const { sets, totalItems: totalWarpEnds, hasNestedBrackets } = useMemo(() => {
@@ -116,6 +140,7 @@ export default function WarpColorRuns({
   const remainingEnds = Math.max(0, totalWarpEnds - woundEnds);
   const progressPct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
   const repeatSummaryLabel = repeatPlan?.label || (threadingRepeats ? `${String(threadingRepeats).replace(/x$/i, '')}x` : '');
+  const warpLengthPair = formatWarpLengthPair(lengthInfo, units);
 
   const labelForColor = (color) => yarnNameFor(yarnDetails, color) || swatch(color);
 
@@ -152,6 +177,11 @@ export default function WarpColorRuns({
               {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
             </span>
           )}
+          {warpLengthPair && (
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary tabular-nums">
+              Total warp length: {warpLengthPair.primary} ({warpLengthPair.secondary})
+            </span>
+          )}
           {hasNestedBrackets && (
             <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
               <Layers className="h-3 w-3" /> Nested repeats
@@ -166,7 +196,7 @@ export default function WarpColorRuns({
       </div>
 
       {/* Overall sets & ends status summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className={`grid grid-cols-2 gap-2 ${warpLengthPair ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'}`}>
         <div className="rounded-xl border border-border bg-muted/25 px-3 py-2">
           <span className="block font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Active set
@@ -199,6 +229,19 @@ export default function WarpColorRuns({
             {woundEnds} done · {remainingEnds} left
           </span>
         </div>
+        {warpLengthPair && (
+          <div className="col-span-2 sm:col-span-1 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2">
+            <span className="block font-body text-[10px] font-semibold uppercase tracking-wider text-primary">
+              Total warp length
+            </span>
+            <span className="block font-heading text-base font-bold text-foreground tabular-nums">
+              {warpLengthPair.primary}
+            </span>
+            <span className="block font-body text-[11px] font-semibold text-muted-foreground tabular-nums">
+              {warpLengthPair.secondary}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Active Set Box */}

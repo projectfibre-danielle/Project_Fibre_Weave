@@ -4,7 +4,7 @@ export default function WarpEndPanel({ endNumber, totalEnds, color, shaft, yarnN
   return (
     <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
       <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        Now warping
+        Now Threading
       </p>
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

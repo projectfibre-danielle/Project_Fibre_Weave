@@ -53,7 +53,7 @@ const REPEAT_MODES = [
 ];
 
 // Arranged so Reed Length sits immediately to the right of Reed DPI/DPC,
-// and Fringe sits immediately to the right of Needed Finished Length.
+// and the second row runs: Planned Weaving Width, Needed Finished Length, Fringe, Estimated Loom Waste.
 const INPUTS = [
   {
     key: 'epi',
@@ -76,6 +76,11 @@ const INPUTS = [
     placeholder: (u) => (u === 'cm' ? '25 cm' : '10 in'),
   },
   {
+    key: 'planned_width',
+    label: () => 'Planned Weaving Width',
+    placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
+  },
+  {
     key: 'planned_length',
     label: () => 'Needed Finished Length',
     placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
@@ -84,11 +89,6 @@ const INPUTS = [
     key: 'fringe',
     label: () => 'Fringe (each end)',
     placeholder: (u) => (u === 'cm' ? '8 cm' : '3 in'),
-  },
-  {
-    key: 'planned_width',
-    label: () => 'Planned Weaving Width',
-    placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
   },
   {
     key: 'loom_waste',
