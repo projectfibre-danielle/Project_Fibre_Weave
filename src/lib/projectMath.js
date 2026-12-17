@@ -486,7 +486,33 @@ export function formatEditableYarnAmount(value, isMetric = false) {
   return String(rounded ?? 0);
 }
 
+export function resolveStashYardsPerGram({ stashItem = null, priorEntry = null, detail = null } = {}) {
+  const fromStash = stashYardsPerGram(stashItem);
+  if (fromStash) return { yardsPerGram: fromStash, source: 'stash' };
+
+  const fromPrior = stashYardsPerGram(priorEntry);
+  if (fromPrior) return { yardsPerGram: fromPrior, source: 'prior' };
+
+  const fromDetail = stashYardsPerGram(detail);
+  if (fromDetail) return { yardsPerGram: fromDetail, source: 'detail' };
+
+  const wpi = stashItem?.wpi || detail?.wpi;
+  if (wpi) {
+    const spec = yarnSpec({
+      wpi,
+      fiber: stashItem?.fiber || detail?.fiber || 'other',
+      construction: stashItem?.construction || detail?.construction || '2-ply',
+    });
+    if (spec?.gramsPerYard > 0) {
+      return { yardsPerGram: 1 / spec.gramsPerYard, source: 'wpi' };
+    }
+  }
+
+  return { yardsPerGram: null, source: null };
+}
+
 export function computeActualYarnAmounts({
+  editEntry,
   rawInput,
   fallbackYards = 0,
   isMetric = false,
@@ -495,40 +521,56 @@ export function computeActualYarnAmounts({
   priorEntry = null,
 }) {
   const safeFallbackYards = Math.max(0, Number(fallbackYards) || 0);
-  let actualYards = safeFallbackYards;
+  const resolved = resolveStashYardsPerGram({ stashItem, priorEntry, detail });
+  const yardsPerGram = resolved.yardsPerGram;
+  const canUseGrams = Boolean(yardsPerGram || (stashItem && stashItem.grams != null));
+
+  const hasEditObject = editEntry && typeof editEntry === 'object';
+  const hasRaw = rawInput !== undefined && rawInput !== null;
+  const isEdited = hasEditObject || hasRaw;
+  const inputUnit = hasEditObject
+    ? (editEntry.inputUnit || (isMetric ? 'm' : 'yd'))
+    : (isMetric ? 'm' : 'yd');
+  const rawValue = hasEditObject ? editEntry.inputValue : rawInput;
+
+  let actualYards = roundHundredths(safeFallbackYards);
+  let actualGrams =
+    yardsPerGram && actualYards > 0 ? roundTenths(actualYards / yardsPerGram) : 0;
   let isValid = true;
-  const isEdited = rawInput !== undefined && rawInput !== null;
 
   if (isEdited) {
-    const trimmed = String(rawInput).replace(/,/g, '').trim();
+    const trimmed = String(rawValue ?? '').replace(/,/g, '').trim();
     if (trimmed === '') {
       actualYards = 0;
+      actualGrams = 0;
     } else {
       const parsed = Number(trimmed);
       if (!Number.isFinite(parsed) || parsed < 0) {
         isValid = false;
         actualYards = 0;
+        actualGrams = 0;
+      } else if (inputUnit === 'g') {
+        actualGrams = roundTenths(parsed);
+        actualYards = yardsPerGram ? roundHundredths(parsed * yardsPerGram) : 0;
       } else {
-        actualYards = isMetric
-          ? roundHundredths(parsed / METERS_PER_YARD)
-          : roundHundredths(parsed);
+        actualYards =
+          inputUnit === 'm'
+            ? roundHundredths(parsed / METERS_PER_YARD)
+            : roundHundredths(parsed);
+        actualGrams =
+          yardsPerGram && actualYards > 0 ? roundTenths(actualYards / yardsPerGram) : 0;
       }
     }
-  } else {
-    actualYards = roundHundredths(safeFallbackYards);
   }
-
-  const ratio =
-    stashYardsPerGram(stashItem) ??
-    stashYardsPerGram(priorEntry) ??
-    stashYardsPerGram(detail);
-  const actualGrams =
-    ratio && actualYards > 0 ? roundTenths(actualYards / ratio) : 0;
 
   return {
     actualYards,
     actualMeters: roundMeters(actualYards * METERS_PER_YARD) ?? 0,
     actualGrams,
+    yardsPerGram,
+    ratioSource: resolved.source,
+    canUseGrams,
+    inputUnit,
     isEdited,
     isValid,
   };
@@ -559,10 +601,11 @@ export function computeStashAdjustments({
       const id = entry?.stashItem?.id;
       if (!id) continue;
       const estYards = Math.max(0, Number(entry.usedYards) || 0);
-      if (estYards <= 0) continue;
+      const estGrams = Math.max(0, Number(entry.usedGrams) || 0);
+      if (estYards <= 0 && estGrams <= 0) continue;
       const prev = priorMap.get(id) || { yards: 0, grams: 0 };
       prev.yards = roundHundredths(prev.yards + estYards);
-      prev.grams = roundTenths(prev.grams + (Number(entry.usedGrams) || 0));
+      prev.grams = roundTenths(prev.grams + estGrams);
       priorMap.set(id, prev);
     }
   }
@@ -587,6 +630,7 @@ export function computeStashAdjustments({
 
   const allIds = new Set([...priorMap.keys(), ...targetMap.keys()]);
   const updates = [];
+  const byStashId = {};
   const nextDeductionLog = {};
   let netDeltaYards = 0;
   let netDeltaGrams = 0;
@@ -601,7 +645,7 @@ export function computeStashAdjustments({
     };
     const stashItem = target.stashItem || stashById.get(id);
 
-    if (target.yards > 0) {
+    if (target.yards > 0 || target.grams > 0) {
       nextDeductionLog[id] = {
         yards: roundHundredths(target.yards),
         grams: roundTenths(target.grams),
@@ -610,20 +654,43 @@ export function computeStashAdjustments({
 
     if (!stashItem) continue;
 
-    const rawDeltaYards = roundHundredths((target.yards || 0) - (prior.yards || 0));
-    const rawDeltaGrams = roundTenths((target.grams || 0) - (prior.grams || 0));
-    const yardsChanged = Math.abs(rawDeltaYards) >= 0.01;
-    const gramsChanged =
-      stashItem.grams != null &&
-      (target.hasGrams || prior.grams > 0) &&
-      Math.abs(rawDeltaGrams) >= 0.05;
+    const tracksYards = stashItem.yards != null;
+    const tracksGrams = stashItem.grams != null && (target.hasGrams || prior.grams > 0);
+
+    const rawDeltaYards = tracksYards
+      ? roundHundredths((target.yards || 0) - (prior.yards || 0))
+      : 0;
+    const rawDeltaGrams = tracksGrams
+      ? roundTenths((target.grams || 0) - (prior.grams || 0))
+      : 0;
+
+    const yardsChanged = tracksYards && Math.abs(rawDeltaYards) >= 0.01;
+    const gramsChanged = tracksGrams && Math.abs(rawDeltaGrams) >= 0.05;
+
+    const resultingYards = tracksYards
+      ? Math.max(0, roundTenths(Number(stashItem.yards || 0) - rawDeltaYards))
+      : null;
+    const resultingGrams = stashItem.grams != null
+      ? Math.max(0, roundTenths(Number(stashItem.grams || 0) - rawDeltaGrams))
+      : null;
+
+    byStashId[id] = {
+      stashId: id,
+      hasChange: yardsChanged || gramsChanged,
+      deltaYards: rawDeltaYards,
+      deltaGrams: rawDeltaGrams,
+      resultingYards,
+      resultingGrams,
+    };
 
     if (!yardsChanged && !gramsChanged) continue;
 
-    const nextYards = Math.max(0, roundTenths(Number(stashItem.yards || 0) - rawDeltaYards));
-    const payload = { yards: nextYards };
-    if (stashItem.grams != null && (target.hasGrams || prior.grams > 0)) {
-      payload.grams = Math.max(0, roundTenths(Number(stashItem.grams || 0) - rawDeltaGrams));
+    const payload = {};
+    if (tracksYards) {
+      payload.yards = resultingYards;
+    }
+    if (tracksGrams) {
+      payload.grams = resultingGrams;
     }
 
     netDeltaYards = roundHundredths(netDeltaYards + rawDeltaYards);
@@ -634,6 +701,8 @@ export function computeStashAdjustments({
       payload,
       deltaYards: rawDeltaYards,
       deltaGrams: rawDeltaGrams,
+      resultingYards,
+      resultingGrams,
       targetYards: target.yards,
       targetGrams: target.grams,
       priorYards: prior.yards,
@@ -643,10 +712,12 @@ export function computeStashAdjustments({
 
   return {
     updates,
+    byStashId,
     hasChanges: updates.length > 0,
     nextDeductionLog,
     netDeltaYards,
     netDeltaGrams,
   };
 }
+
 
