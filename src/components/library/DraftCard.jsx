@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { BookOpen, Copy, Trash2, ArrowUpRight, Layers, Play } from 'lucide-react';
-import moment from 'moment';
+import { formatRelativeTime } from '@/lib/timeFormat';
 
-export default function DraftCard({ draft, onOpen, onDuplicate, duplicating = false, onDelete }) {
+function DraftCard({ draft, onOpen, onDuplicate, duplicating = false, onDelete }) {
   return (
     <div className="manila-folder-compact flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3 transition-colors hover:bg-muted/50">
       <div className="flex items-start gap-2">
@@ -15,7 +15,7 @@ export default function DraftCard({ draft, onOpen, onDuplicate, duplicating = fa
             {draft.shafts || 4} shafts · {draft.treadles || 6} treadles · {draft.warp_ends || 24} × {draft.weft_picks || 24}
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Saved {draft.updated_date ? moment(draft.updated_date).fromNow() : 'just now'}
+            Saved {formatRelativeTime(draft.updated_date, 'just now')}
           </p>
         </div>
       </div>
@@ -65,3 +65,5 @@ export default function DraftCard({ draft, onOpen, onDuplicate, duplicating = fa
     </div>
   );
 }
+
+export default memo(DraftCard);

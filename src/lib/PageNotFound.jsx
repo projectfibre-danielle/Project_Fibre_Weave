@@ -2,13 +2,17 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import TangledSquirrel404 from '@/components/weaving/TangledSquirrel404';
+import ProfileMenu from '@/components/account/ProfileMenu';
 
 export default function PageNotFound() {
   const location = useLocation();
   const pageName = location.pathname.replace(/^\/+/, '');
 
   return (
-    <div className="flex-1 flex items-center justify-center p-6 bg-background">
+    <div className="relative flex-1 flex items-center justify-center p-6 bg-background">
+      <div className="absolute right-4 top-4 md:right-6 md:top-6">
+        <ProfileMenu />
+      </div>
       <div className="manila-folder max-w-lg w-full rounded-2xl border border-border bg-card p-6 sm:p-8 text-center shadow-sm space-y-5">
         <TangledSquirrel404 />
 

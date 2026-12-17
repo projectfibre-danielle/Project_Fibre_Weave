@@ -1,15 +1,55 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Heart, Mail } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  Heart,
+  Loader2,
+  Mail,
+  Send,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuth } from '@/lib/AuthContext';
+import ProfileMenu from '@/components/account/ProfileMenu';
 import { toast } from 'sonner';
 
 const CONTACT_EMAIL = 'danielle@projectfibre.com';
+export const FEEDBACK_ENDPOINT_URL = 'https://formsubmit.co/ajax/danielle@projectfibre.com';
+
+const FEEDBACK_TYPES = [
+  'Bug / Glitch',
+  'Drafting / Weaving Feature Idea',
+  'General Feedback',
+];
+
+const INITIAL_FORM = {
+  name: '',
+  email: '',
+  feedbackType: 'General Feedback',
+  message: '',
+  honeypot: '',
+};
 
 export default function Contact() {
   const { isAuthenticated } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleCopyEmail = async () => {
     try {
@@ -19,6 +59,74 @@ export default function Contact() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('Please copy the email address manually.');
+    }
+  };
+
+  const setField = (key, value) => {
+    if (errorMessage) setErrorMessage('');
+    if (submitted) setSubmitted(false);
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+
+    const trimmedMessage = form.message.trim();
+    if (!trimmedMessage) {
+      setErrorMessage('Please enter a message before sending feedback.');
+      return;
+    }
+
+    // Honeypot check: silently ignore automated bot submissions
+    if (form.honeypot.trim()) {
+      setForm(INITIAL_FORM);
+      setSubmitted(true);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: form.name.trim() || 'Anonymous Weaver',
+        ...(form.email.trim() ? { email: form.email.trim() } : {}),
+        feedback_type: form.feedbackType,
+        message: trimmedMessage,
+        _subject: 'Project Fibre: Weave Feedback',
+        _honey: form.honeypot,
+        _captcha: 'false',
+      };
+
+      const response = await fetch(FEEDBACK_ENDPOINT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || data?.success === false || data?.success === 'false') {
+        throw new Error(data?.message || 'Unable to send feedback right now.');
+      }
+
+      setForm(INITIAL_FORM);
+      setSubmitted(true);
+      toast.success('Feedback sent — thank you!');
+    } catch (err) {
+      setErrorMessage(
+        err?.message ||
+          `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -37,15 +145,18 @@ export default function Contact() {
               {isAuthenticated ? 'Back to library' : 'Back to home'}
             </Link>
           </Button>
-          <Link
-            to="/"
-            className="font-heading text-sm text-foreground hover:text-primary transition-colors"
-          >
-            Project Fibre: Weave
-          </Link>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/"
+              className="font-heading text-sm text-foreground hover:text-primary transition-colors"
+            >
+              Project Fibre: Weave
+            </Link>
+            <ProfileMenu />
+          </div>
         </div>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5 md:p-8">
+        <section className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">
           <header className="space-y-2 border-b border-border/70 pb-4">
             <p className="font-body text-xs font-semibold uppercase tracking-wider text-primary">
               Get in touch
@@ -54,13 +165,156 @@ export default function Contact() {
               Contact Project Fibre: Weave
             </h1>
             <p className="font-body text-sm leading-relaxed text-muted-foreground">
-              Have questions, feedback, feature suggestions, or an account data request? Reach out directly by email anytime.
+              Have questions, feedback, feature suggestions, or an account data request? Send a message below or reach out directly by email anytime.
             </p>
           </header>
 
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-1">
+              <h2 className="font-heading text-lg text-foreground">Send feedback</h2>
+              <p className="font-body text-xs text-muted-foreground">
+                Messages go straight to Danielle at {CONTACT_EMAIL}.
+              </p>
+            </div>
+
+            {submitted && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-sm text-foreground"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div className="space-y-1 font-body text-xs leading-relaxed">
+                  <p className="font-semibold text-foreground">
+                    Thank you! Your feedback has been sent.
+                  </p>
+                  <p className="text-muted-foreground">
+                    The form has been reset if you&apos;d like to share anything else.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive font-body"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {/* Hidden honeypot field for spam protection */}
+            <div className="hidden" aria-hidden="true">
+              <label htmlFor="contact-honey">Leave this field blank</label>
+              <input
+                id="contact-honey"
+                name="_honey"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={form.honeypot}
+                onChange={(e) => setField('honeypot', e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="feedback-name" className="text-xs font-medium">
+                  Name <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="feedback-name"
+                  name="name"
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setField('name', e.target.value)}
+                  placeholder="Your name"
+                  className="h-9 rounded-xl bg-background text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="feedback-email" className="text-xs font-medium">
+                  Email <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="feedback-email"
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setField('email', e.target.value)}
+                  placeholder="you@example.com"
+                  className="h-9 rounded-xl bg-background text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="feedback-type" className="text-xs font-medium">
+                Feedback Type
+              </Label>
+              <Select
+                value={form.feedbackType}
+                onValueChange={(value) => setField('feedbackType', value)}
+              >
+                <SelectTrigger id="feedback-type" className="h-9 rounded-xl bg-background text-sm">
+                  <SelectValue placeholder="Select feedback type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FEEDBACK_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="feedback-message" className="text-xs font-medium">
+                Message <span className="text-primary">*</span>
+              </Label>
+              <Textarea
+                id="feedback-message"
+                name="message"
+                required
+                value={form.message}
+                onChange={(e) => setField('message', e.target.value)}
+                placeholder="Tell us what happened, what would help your drafting workflow, or share any notes..."
+                className="min-h-[120px] rounded-xl bg-background text-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submitting}
+                className="rounded-full gap-1.5 px-5"
+              >
+                {submitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                {submitting ? 'Sending...' : 'Send Feedback'}
+              </Button>
+              <p className="font-body text-xs text-muted-foreground">
+                Prefer your own email app?{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Project Fibre: Weave Feedback')}`}
+                  className="font-semibold text-primary hover:underline underline-offset-4"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+              </p>
+            </div>
+          </form>
+
           <div className="manila-folder-compact rounded-xl border border-border bg-muted/30 p-4 space-y-3">
             <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Email
+              Direct Email
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <a

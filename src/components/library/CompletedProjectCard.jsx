@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight, CheckCircle2, Trash2 } from 'lucide-react';
-import moment from 'moment';
+import { formatRelativeTime } from '@/lib/timeFormat';
 import { totalPicksNeeded, treadlingRepeatPlan, unitLabel, wetFinishingMetrics, lengthNeeded } from '@/lib/projectMath';
 
-export default function CompletedProjectCard({ project, draft = null, onDelete }) {
+function CompletedProjectCard({ project, draft = null, onDelete }) {
   const snapshot = project.draft_snapshot || draft || {};
   const units = project.units || snapshot.units || draft?.units || 'in';
 
@@ -24,38 +24,60 @@ export default function CompletedProjectCard({ project, draft = null, onDelete }
     snapshotTitle ||
     'Untitled Draft';
 
-  const lengthInfo = lengthNeeded({
-    plannedLength: snapshot.planned_length,
-    fringe: snapshot.fringe,
-    loomWaste: snapshot.loom_waste,
-    takeUp: snapshot.take_up,
-    takeUpMode: snapshot.take_up_mode,
-    units,
-  });
-  const treadling = treadlingRepeatPlan({
-    ppi: project.ppi || snapshot.ppi,
-    lengthValue: lengthInfo?.wovenWithTakeUp,
-    lengthInches: lengthInfo?.wovenWithTakeUpInches,
-    weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
-    customCount: snapshot.treadling_repeats,
-    mode: snapshot.treadling_repeat_mode,
-  });
-  const totalPicks =
-    project.total_picks ||
-    totalPicksNeeded({
-      weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
-      treadlingRepeats: treadling?.total,
+  const metrics = useMemo(() => {
+    const lengthInfo = lengthNeeded({
+      plannedLength: snapshot.planned_length,
+      fringe: snapshot.fringe,
+      loomWaste: snapshot.loom_waste,
+      takeUp: snapshot.take_up,
+      takeUpMode: snapshot.take_up_mode,
+      units,
     });
+    const treadling = treadlingRepeatPlan({
+      ppi: project.ppi || snapshot.ppi,
+      lengthValue: lengthInfo?.wovenWithTakeUp,
+      lengthInches: lengthInfo?.wovenWithTakeUpInches,
+      weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
+      customCount: snapshot.treadling_repeats,
+      mode: snapshot.treadling_repeat_mode,
+    });
+    const totalPicks =
+      project.total_picks ||
+      totalPicksNeeded({
+        weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
+        treadlingRepeats: treadling?.total,
+      });
 
-  const metrics = wetFinishingMetrics({
-    weavingWidth: project.weaving_width || snapshot.planned_width,
-    offLoomWidth: project.off_loom_width,
-    widthAfterWetFinishing: project.width_after_finishing,
-    totalPicks,
-    ppi: project.ppi || snapshot.ppi,
-    offLoomLength: project.off_loom_length,
-    lengthAfterWetFinishing: project.length_after_finishing,
-  });
+    return wetFinishingMetrics({
+      weavingWidth: project.weaving_width || snapshot.planned_width,
+      offLoomWidth: project.off_loom_width,
+      widthAfterWetFinishing: project.width_after_finishing,
+      totalPicks,
+      ppi: project.ppi || snapshot.ppi,
+      offLoomLength: project.off_loom_length,
+      lengthAfterWetFinishing: project.length_after_finishing,
+    });
+  }, [
+    snapshot.planned_length,
+    snapshot.fringe,
+    snapshot.loom_waste,
+    snapshot.take_up,
+    snapshot.take_up_mode,
+    snapshot.ppi,
+    snapshot.weft_picks,
+    snapshot.treadling,
+    snapshot.treadling_repeats,
+    snapshot.treadling_repeat_mode,
+    snapshot.planned_width,
+    project.ppi,
+    project.total_picks,
+    project.weaving_width,
+    project.off_loom_width,
+    project.width_after_finishing,
+    project.off_loom_length,
+    project.length_after_finishing,
+    units,
+  ]);
 
   const hasWetShrinkage = Boolean(metrics.wetShrinkage.width || metrics.wetShrinkage.length);
   const hasTakeUp = Boolean(metrics.takeUp.length || metrics.takeUp.width);
@@ -78,9 +100,10 @@ export default function CompletedProjectCard({ project, draft = null, onDelete }
 
         <p className="text-[11px] text-muted-foreground font-body">
           Completed{' '}
-          {project.completed_at || project.updated_at || project.created_at
-            ? moment(project.completed_at || project.updated_at || project.created_at).fromNow()
-            : 'recently'}
+          {formatRelativeTime(
+            project.completed_at || project.updated_at || project.created_at,
+            'recently'
+          )}
         </p>
 
         <div className="space-y-0.5 pt-1 font-body text-xs tabular-nums text-muted-foreground">
@@ -164,3 +187,5 @@ export default function CompletedProjectCard({ project, draft = null, onDelete }
     </div>
   );
 }
+
+export default memo(CompletedProjectCard);

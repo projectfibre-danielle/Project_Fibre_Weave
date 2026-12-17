@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
+import ProfileMenu from '@/components/account/ProfileMenu';
 
 export default function PrivacyPolicy() {
   const { isAuthenticated } = useAuth();
@@ -22,7 +23,10 @@ export default function PrivacyPolicy() {
               {isAuthenticated ? 'Back to library' : 'Back to home'}
             </Link>
           </Button>
-          <span className="font-heading text-sm text-foreground">Project Fibre: Weave</span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="font-heading text-sm text-foreground">Project Fibre: Weave</span>
+            <ProfileMenu />
+          </div>
         </div>
 
         <article className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">

@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { loomSettingsApi } from '@/lib/supabaseDb';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ArrowUpRight, Layers } from 'lucide-react';
-import LoomSettingForm from '@/components/library/LoomSettingForm';
 import HelpDialog from '@/components/weaving/HelpDialog';
-import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+
+const LoomSettingForm = lazy(() => import('@/components/library/LoomSettingForm'));
 
 export default function LoomSettingsSection({ onUse }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -25,6 +25,7 @@ export default function LoomSettingsSection({ onUse }) {
     queryKey: ['loom-settings', user?.id],
     queryFn: () => loomSettingsApi.list(),
     enabled: canLoadUserData,
+    staleTime: 30_000,
   });
 
   const createMutation = useMutation({
@@ -58,8 +59,13 @@ export default function LoomSettingsSection({ onUse }) {
       </div>
 
       {isLoading || !canLoadUserData ? (
-        <div className="py-6">
-          <LoomSquirrelLoader size="md" label="Loading your looms..." />
+        <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Loading your looms">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-xl border border-border/60 bg-muted/40"
+            />
+          ))}
         </div>
       ) : isError ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
@@ -132,12 +138,16 @@ export default function LoomSettingsSection({ onUse }) {
         </div>
       )}
 
-      <LoomSettingForm
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        onSave={(data) => createMutation.mutate(data)}
-        saving={createMutation.isPending}
-      />
+      {formOpen && (
+        <Suspense fallback={null}>
+          <LoomSettingForm
+            open={formOpen}
+            onOpenChange={setFormOpen}
+            onSave={(data) => createMutation.mutate(data)}
+            saving={createMutation.isPending}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

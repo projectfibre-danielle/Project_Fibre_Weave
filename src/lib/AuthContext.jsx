@@ -39,29 +39,30 @@ export const AuthProvider = ({ children }) => {
       return null;
     }
 
-    try {
-      const userProfile = await ensureUserProfile(authUser);
-      setProfile(userProfile);
-      setUser(mergeUserAndProfile(authUser, userProfile));
-      setIsAuthenticated(true);
-      setAuthError(null);
-      return userProfile;
-    } catch (err) {
-      console.error('Failed to load profile:', err);
-      const fallbackProfile = {
-        id: authUser.id,
-        email: authUser.email || '',
-        full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Weaver',
-        role: 'user',
-      };
-      setProfile(fallbackProfile);
-      setUser(mergeUserAndProfile(authUser, fallbackProfile));
-      setIsAuthenticated(true);
-      return fallbackProfile;
-    } finally {
-      setIsLoadingAuth(false);
-      setAuthChecked(true);
-    }
+    const immediateProfile = {
+      id: authUser.id,
+      email: authUser.email || '',
+      full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Weaver',
+      role: 'user',
+    };
+    setProfile((prev) => prev || immediateProfile);
+    setUser((prev) => (prev?.id === authUser.id ? prev : mergeUserAndProfile(authUser, immediateProfile)));
+    setIsAuthenticated(true);
+    setAuthError(null);
+    setIsLoadingAuth(false);
+    setAuthChecked(true);
+
+    ensureUserProfile(authUser)
+      .then((userProfile) => {
+        if (!userProfile) return;
+        setProfile(userProfile);
+        setUser(mergeUserAndProfile(authUser, userProfile));
+      })
+      .catch((err) => {
+        console.error('Failed to load profile:', err);
+      });
+
+    return immediateProfile;
   }, []);
 
   const checkUserAuth = useCallback(async () => {

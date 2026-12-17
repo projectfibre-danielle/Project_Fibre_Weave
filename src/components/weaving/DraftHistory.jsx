@@ -10,7 +10,7 @@ import {
 import { History } from 'lucide-react';
 import { draftRevisionsApi } from '@/lib/supabaseDb';
 import { useQuery } from '@tanstack/react-query';
-import moment from 'moment';
+import { formatDateTime } from '@/lib/timeFormat';
 
 export default function DraftHistory({ draftId, onRestore }) {
   const { data: revisions = [] } = useQuery({
@@ -43,7 +43,7 @@ export default function DraftHistory({ draftId, onRestore }) {
             onClick={() => onRestore(rev)}
             className="flex flex-col items-start gap-0.5"
           >
-            <span className="text-xs">{moment(rev.created_date).format('MMM D, YYYY · h:mm a')}</span>
+            <span className="text-xs">{formatDateTime(rev.created_date)}</span>
             <span className="text-[10px] text-muted-foreground">
               {rev.shafts}S / {rev.treadles}T · {rev.warp_ends}×{rev.weft_picks}
             </span>

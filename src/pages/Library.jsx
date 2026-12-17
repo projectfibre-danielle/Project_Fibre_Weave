@@ -1,10 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { completedProjectsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
-import { draftFromText } from '@/lib/draftFile';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, BookOpen, CheckCircle2, Heart, Plus, Upload } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
@@ -13,7 +12,22 @@ import CompletedProjectCard from '@/components/library/CompletedProjectCard';
 import LoomSettingsSection from '@/components/library/LoomSettingsSection';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
-import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+
+const INITIAL_DRAFTS_BATCH = 9;
+const INITIAL_COMPLETED_BATCH = 6;
+
+function DraftsSkeletonGrid({ count = 3 }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading items">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="h-52 animate-pulse rounded-xl border border-border/60 bg-muted/40 p-3"
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function Library() {
   const navigate = useNavigate();
@@ -21,6 +35,32 @@ export default function Library() {
   const wifInputRef = useRef(null);
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
   const canLoadUserData = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
+
+  const [showAllDrafts, setShowAllDrafts] = useState(false);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
+  const [mountBelowFold, setMountBelowFold] = useState(false);
+
+  // Paint above-the-fold heading & initial drafts first before mounting lower sections
+  useEffect(() => {
+    let cancelled = false;
+    const rafId =
+      typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(() => {
+            if (!cancelled) setMountBelowFold(true);
+          })
+        : setTimeout(() => {
+            if (!cancelled) setMountBelowFold(true);
+          }, 0);
+
+    return () => {
+      cancelled = true;
+      if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      } else {
+        clearTimeout(rafId);
+      }
+    };
+  }, []);
 
   const {
     data: drafts = [],
@@ -32,8 +72,8 @@ export default function Library() {
     queryKey: ['drafts', user?.id],
     queryFn: () => weavingDraftsApi.list(),
     enabled: canLoadUserData,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
   });
 
   const {
@@ -42,9 +82,9 @@ export default function Library() {
   } = useQuery({
     queryKey: ['completed-projects', user?.id],
     queryFn: () => completedProjectsApi.list(),
-    enabled: canLoadUserData,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    enabled: canLoadUserData && mountBelowFold,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
   });
 
   const deleteMutation = useMutation({
@@ -128,19 +168,47 @@ export default function Library() {
     onError: (err) => toast.error('Could not remove completed project: ' + (err?.message || 'Unknown error')),
   });
 
-  const handleOpenDraft = (draft) => {
-    navigate('/editor', { state: { draft } });
-  };
+  const handleOpenDraft = useCallback(
+    (draft) => {
+      navigate('/editor', { state: { draft } });
+    },
+    [navigate]
+  );
 
-  const handleUseLoom = (loomSetting) => {
-    navigate('/editor', { state: { loomSetting } });
-  };
+  const handleDuplicateDraft = useCallback(
+    (item) => {
+      duplicateMutation.mutate(item);
+    },
+    [duplicateMutation]
+  );
+
+  const handleDeleteDraft = useCallback(
+    (item) => {
+      deleteMutation.mutate(item.id);
+    },
+    [deleteMutation]
+  );
+
+  const handleDeleteCompleted = useCallback(
+    (item) => {
+      deleteCompletedMutation.mutate(item.id);
+    },
+    [deleteCompletedMutation]
+  );
+
+  const handleUseLoom = useCallback(
+    (loomSetting) => {
+      navigate('/editor', { state: { loomSetting } });
+    },
+    [navigate]
+  );
 
   const handleUploadWif = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
+      const { draftFromText } = await import('@/lib/draftFile');
       const parsed = draftFromText(await file.text(), file.name);
       navigate('/editor', {
         state: {
@@ -154,6 +222,25 @@ export default function Library() {
   };
 
   const atDraftLimit = drafts.length >= MAX_DRAFTS;
+  const visibleDrafts = useMemo(
+    () => (showAllDrafts ? drafts : drafts.slice(0, INITIAL_DRAFTS_BATCH)),
+    [drafts, showAllDrafts]
+  );
+  const visibleCompletedProjects = useMemo(
+    () =>
+      showAllCompleted
+        ? completedProjects
+        : completedProjects.slice(0, INITIAL_COMPLETED_BATCH),
+    [completedProjects, showAllCompleted]
+  );
+
+  const draftsById = useMemo(() => {
+    const map = new Map();
+    for (const d of drafts) {
+      map.set(d.id, d);
+    }
+    return map;
+  }, [drafts]);
 
   return (
     <div className="flex-1 bg-background">
@@ -275,9 +362,7 @@ export default function Library() {
           </div>
 
           {isLoading || !canLoadUserData ? (
-            <div className="py-6">
-              <LoomSquirrelLoader size="md" label="Loading your drafts..." />
-            </div>
+            <DraftsSkeletonGrid count={3} />
           ) : isError ? (
             <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-center">
               <p className="font-heading text-base text-destructive">
@@ -299,22 +384,41 @@ export default function Library() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {drafts.map((draft) => (
-                <DraftCard
-                  key={draft.id}
-                  draft={draft}
-                  onOpen={handleOpenDraft}
-                  onDuplicate={(item) => duplicateMutation.mutate(item)}
-                  duplicating={duplicateMutation.isPending && duplicateMutation.variables?.id === draft.id}
-                  onDelete={(item) => deleteMutation.mutate(item.id)}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleDrafts.map((draft) => (
+                  <DraftCard
+                    key={draft.id}
+                    draft={draft}
+                    onOpen={handleOpenDraft}
+                    onDuplicate={handleDuplicateDraft}
+                    duplicating={duplicateMutation.isPending && duplicateMutation.variables?.id === draft.id}
+                    onDelete={handleDeleteDraft}
+                  />
+                ))}
+              </div>
+              {drafts.length > INITIAL_DRAFTS_BATCH && (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAllDrafts((prev) => !prev)}
+                    className="rounded-full border-primary/30 text-primary hover:bg-primary/10"
+                  >
+                    {showAllDrafts
+                      ? `Show recent ${INITIAL_DRAFTS_BATCH} drafts`
+                      : `Show all ${drafts.length} saved drafts (${drafts.length - INITIAL_DRAFTS_BATCH} more)`}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </section>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section
+          className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 [content-visibility:auto] [contain-intrinsic-size:auto_280px]"
+        >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-lg text-foreground">Completed projects</h2>
@@ -324,10 +428,8 @@ export default function Library() {
             </div>
           </div>
 
-          {loadingCompleted || !canLoadUserData ? (
-            <div className="py-6">
-              <LoomSquirrelLoader size="md" label="Loading completed projects..." />
-            </div>
+          {!mountBelowFold || loadingCompleted || !canLoadUserData ? (
+            <DraftsSkeletonGrid count={3} />
           ) : completedProjects.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-6 text-center">
               <CheckCircle2 className="mx-auto mb-2 h-5 w-5 text-primary/50" />
@@ -337,20 +439,39 @@ export default function Library() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {completedProjects.map((project) => (
-                <CompletedProjectCard
-                  key={project.id}
-                  project={project}
-                  draft={drafts.find((d) => d.id === project.draft_id) || null}
-                  onDelete={(item) => deleteCompletedMutation.mutate(item.id)}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleCompletedProjects.map((project) => (
+                  <CompletedProjectCard
+                    key={project.id}
+                    project={project}
+                    draft={draftsById.get(project.draft_id) || null}
+                    onDelete={handleDeleteCompleted}
+                  />
+                ))}
+              </div>
+              {completedProjects.length > INITIAL_COMPLETED_BATCH && (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAllCompleted((prev) => !prev)}
+                    className="rounded-full border-primary/30 text-primary hover:bg-primary/10"
+                  >
+                    {showAllCompleted
+                      ? `Show recent ${INITIAL_COMPLETED_BATCH} projects`
+                      : `Show all ${completedProjects.length} completed projects (${completedProjects.length - INITIAL_COMPLETED_BATCH} more)`}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </section>
 
-        <LoomSettingsSection onUse={handleUseLoom} />
+        <div className="[content-visibility:auto] [contain-intrinsic-size:auto_240px]">
+          {mountBelowFold && <LoomSettingsSection onUse={handleUseLoom} />}
+        </div>
       </main>
     </div>
   );

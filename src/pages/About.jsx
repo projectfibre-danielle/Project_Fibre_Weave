@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
+import ProfileMenu from '@/components/account/ProfileMenu';
 
 // Clean section structure so copy updates are easy to adjust anytime.
 const ABOUT_PARAGRAPHS = [
@@ -33,12 +34,15 @@ export default function About() {
               {isAuthenticated ? 'Back to library' : 'Back to home'}
             </Link>
           </Button>
-          <Link
-            to="/"
-            className="font-heading text-sm text-foreground hover:text-primary transition-colors"
-          >
-            Project Fibre: Weave
-          </Link>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/"
+              className="font-heading text-sm text-foreground hover:text-primary transition-colors"
+            >
+              Project Fibre: Weave
+            </Link>
+            <ProfileMenu />
+          </div>
         </div>
 
         <article className="manila-folder rounded-2xl border border-border bg-card p-6 shadow-sm space-y-6 md:p-8">

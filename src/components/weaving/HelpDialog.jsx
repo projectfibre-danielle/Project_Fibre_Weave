@@ -1,237 +1,8 @@
-import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import React, { Suspense, lazy, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { HelpCircle } from 'lucide-react';
-import HelpDraftPreview from '@/components/weaving/help/HelpDraftPreview';
-import HelpAppPreviews from '@/components/weaving/help/HelpAppPreviews';
 
-const SECTIONS = [
-  {
-    id: 'drafting',
-    label: 'Drafting',
-    figure: 'overview',
-    secondaryFigure: 'doubleWidth',
-    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the main toolbar to reveal Fold: Left | Right and T / B layer buttons above the tie-up, split the drawdown into Top (T, top-right) and Bottom (B, bottom-left), and trace Selvedge → Fold shuttle paths.',
-    groups: [
-      {
-        title: 'Reading the four draft grids',
-        tips: [
-          'Threading (top left) shows which shaft carries each warp end, read from right to left starting at warp end 1, with the Warp colors bar and repeat brackets directly above.',
-          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom and Countermarch Loom toggles (plus T / B layer toggles in Double Width mode) right above it.',
-          'Treadling (bottom right) shows which treadle is pressed for each weft pick from top to bottom, flanked by the vertical Weft bar and repeat brackets.',
-          'Drawdown (bottom left) previews the woven cloth in real time as you edit threading, tie-up, treadling, or yarn colors.',
-        ],
-      },
-      {
-        title: 'Double Width, Fold: Left | Right, T / B treadles & shuttle path',
-        tips: [
-          'Click Double Width in the main toolbar to reveal the segmented Fold: Left | Right control beside it and T / B layer toggles above the Tie-up (below Sinking Shaft Loom and Countermarch Loom). Choosing Fold: Left automatically sets the Right edge as Selvedge; choosing Fold: Right sets the Left edge as Selvedge.',
-          'Tap any T / B button above the tie-up to assign that treadle to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown places the Top (T) layer in the top-right and the Bottom (B) layer in the bottom-left with clear Fold and Selvedge edge labels.',
-          'Picks map strictly to their assigned layer and trace sequential shuttle travel relative to Fold: Left | Right: in a T, B, B, T sequence, Pick 1 reads Top Selvedge → Fold, Pick 2 reads Bottom Fold → Selvedge, Pick 3 reads Bottom Selvedge → Fold, and Pick 4 reads Top Fold → Selvedge.',
-          'In a B, T, T, B sequence, Pick 1 reads Bottom Selvedge → Fold, Pick 2 reads Top Fold → Selvedge, Pick 3 reads Top Selvedge → Fold, and Pick 4 reads Bottom Fold → Selvedge.',
-          'Bottom (B) layer across every loom mode: Rising Shaft evaluates only bottom-layer ends (lifted bottom shafts = warp-up, inactive/resting = weft-up, top clearing lifts excluded); Sinking Shaft renders actively sunk bottom shafts as weft-up and non-sunk/resting shafts as warp-up; and Countermarch evaluates lifted (O) and sunk (X) bottom shafts independently.',
-          'Click Double Width again to turn it off, hide the Fold and T / B controls, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, Fold side, or T / B assignments.',
-        ],
-      },
-      {
-        title: 'Loom setup, quick draws, turn & mirror/flip',
-        tips: [
-          'Click the Home icon in the top-left of the Editor header anytime to return directly to your Draft Library.',
-          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–200), or toggle Sinking Shaft, Countermarch, and Multi-peddle (Double Width sits right in the main toolbar).',
-          'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
-          'Turn on Multiple peddles when weaving on a table loom or pressing more than one treadle per pick.',
-          'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
-          'Click Turn Draft in the toolbar to mirror the draft, rotate it counterclockwise three times (turning warp into weft and weft into warp), and invert the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted) — accurately handling rising-shed, sinking-shed, countermarch (O/X), and multi-treadle combination picks. Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
-          'Click Mirror / Flip in the toolbar to open the selection modal and reverse Warp Colors, Threading, Weft Colors, and/or Treadling independently in place (with Select All and Clear shortcuts). Mirror / Flip leaves shaft assignments, tie-ups, and countermarch raised/sunk mappings intact and supports Undo / Redo.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'editing',
-    label: 'Editing',
-    figure: 'copy',
-    caption: 'Drag across warp ends or weft picks in Select mode to Copy, Paste, or add bracketed repeat counts (such as 2x).',
-    groups: [
-      {
-        title: 'Drawing, erasing, undo & zoom',
-        tips: [
-          'Draw mode is active by default — tap or drag across any grid to mark squares. Click Draw again to toggle Erasing.',
-          'Use Undo and Redo in the toolbar (or ⌘Z / Ctrl+Z and ⌘Y / Ctrl+Shift+Z) to step smoothly through edits.',
-          'Pinch on touch screens or use the ± zoom controls in the toolbar to scale the draft from 25% to 200%.',
-        ],
-      },
-      {
-        title: 'Selecting, copying, pasting & repeat brackets',
-        tips: [
-          'Click Select (copy/paste/repeat), then drag across warp ends on Threading, weft picks on Treadling, or treadles on the Tie-up.',
-          'Click Copy, then tap a starting square to paste: Threading pastes right-to-left from your tap (carrying its matching warp colors), Treadling pastes downward (carrying its matching weft colors), and Tie-up pastes to the right.',
-          'While warp ends or weft picks are selected, click Repeat to mark a bracketed repeat count (such as 2x) directly on the draft. Tap an existing bracket to remove it.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'colors',
-    label: 'Colors',
-    figure: 'yarn',
-    secondaryFigure: 'bars',
-    caption: 'Paint solid, ombré, or marled yarns directly onto the Warp colors bar above Threading and the vertical Weft bar beside Treadling.',
-    groups: [
-      {
-        title: 'Painting warp & weft colors',
-        tips: [
-          'Pick active Warp and Weft colors in the toolbar, then drag across the horizontal warp bar or vertical weft bar in Paint mode.',
-          'Open the Warp or Weft paint box and click Copy to Both Warp & Weft to match the other paint box’s active brush color without overwriting any already-painted warp ends or weft picks.',
-          'To build balanced plaids, checks, or color-and-weave effects quickly, open the Warp or Weft color picker and click Copy All Warp Colors to Weft (or Copy All Weft Colors to Warp). Matching lengths copy 1-for-1; shorter sequences repeat cleanly to fill and longer ones copy the first ends/picks without resizing, with full Undo / Redo support.',
-          'Use Fill all inside a color picker to recolor the entire warp or weft at once.',
-          'Switch the bar toggle from Paint to Picker when you want to tap an individual warp end or weft pick and assign its own color.',
-        ],
-      },
-      {
-        title: 'Palettes, New Palette, stash colors, ombré & marled yarns',
-        tips: [
-          'Open Palettes to switch swatch sets across both Warp and Weft pickers — including your automatic "stash" palette synced with your Yarn Stash.',
-          'Click New Palette inside Palettes to start with a completely empty 0-color palette and add colors from scratch.',
-          'Solid, ombré, and marled yarns saved in your Yarn Stash appear right in your "stash" palette so you can paint or Fill all with them in one click.',
-          'Inside the Warp or Weft color picker, you can also switch from Solid to Ombré or Marled, click Place, and drag across the color bar.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'notes',
-    label: 'Project Notes',
-    appPreview: 'notes',
-    caption: 'Project Notes panel inside the Editor: live calculations for Length Needed, Total Ends, Reed Sley Plan, and Yarns Used.',
-    groups: [
-      {
-        title: 'Sett, dimensions, fringe, waste & take-up',
-        tips: [
-          'Choose inches (in) or centimeters (cm) at the top right of Project Notes. Selecting in uses EPI, PPI, Reed DPI, and Yardage (inches ÷ 36 = yards); selecting cm switches to EPC, PPC, Reed DPC, and Meterage (centimeters ÷ 100 = meters).',
-          'Enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
-          'Once sett, reed dents, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
-        ],
-      },
-      {
-        title: 'Double-Width Weaving',
-        tips: [
-          'Toggle Double Width anytime from the main toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
-          'Enter your single-layer cloth EPI and full unfolded width: Enter the actual finished single-layer EPI (or EPC) of your cloth and the full unfolded width (for example, 60" wide at 8 EPI), rather than manually doubling the EPI in Project Notes.',
-          'Why the app keeps single-layer EPI: Keeping your single-layer EPI ensures total warp ends, winding counts, and yarn yardage/meterage remain accurate for the full unfolded cloth.',
-          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan, reveals Fold: Left | Right in the toolbar plus T / B toggles above the Tie-up, labels the active Fold and opposite Selvedge edges, splits the Drawdown into Top (T) top-right and Bottom (B) bottom-left, and shows directional shuttle travel (Selvedge → Fold / Fold → Selvedge) for sequences like T, B, B, T or B, T, T, B.',
-        ],
-      },
-      {
-        title: 'Repeats, yarns used, stash check & more notes',
-        tips: [
-          'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count, paste a custom threading sequence, and add any non-repeated border/lead-in warp ends — or bracket a repeat directly on the grid leaving edge threads outside.',
-          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage (or meterage in cm mode); grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
-          'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
-          'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'companions',
-    label: 'Companions',
-    appPreview: 'companions',
-    caption: 'Warping Companion and Weaving Companion views keep track of your current warp end, shaft, treadle, and weft pick at the loom.',
-    groups: [
-      {
-        title: 'Warping Companion (dressing the loom)',
-        tips: [
-          'Save your draft first, then click Warping in the Editor toolbar or Warping Companion on any card in your Library.',
-          'Follow Warp Color Order through every full and partial threading repeat (for example 5 full repeats then a .5 partial repeat), viewing exact threads in order and clicking Next as you finish each color section.',
-          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and inspect Threading Order, Tie-up chart, and your centered Reed Sleying Plan.',
-        ],
-      },
-      {
-        title: 'Weaving Companion & Weave Complete',
-        tips: [
-          'Open Weaving in the Editor toolbar or Weaving Companion from your Library to follow picks at the loom.',
-          'Each step highlights which treadles to press, which shafts lift or sink, and which weft color to throw — saved draft changes sync automatically.',
-          'Click Weave Complete at the bottom of the Weaving Companion when finished to celebrate with confetti and open your Project Complete note card.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'completed',
-    label: 'Project Complete',
-    appPreview: 'completed',
-    caption: 'Completed Project note card with saved Draft Pattern Sheet PNG, off-the-loom take-up and wet-finishing shrinkage metrics, finishing notes, and Yarn Stash deduction.',
-    groups: [
-      {
-        title: 'Completing a weave & Library note cards',
-        tips: [
-          'Click Weave Complete at the bottom of the Weaving Companion when you finish a project to save a Completed Project note card.',
-          'Completed projects appear at the top of the Completed projects section in your Library with newest completions listed first.',
-          'Each Completed Project renders and saves a downloadable Draft Pattern Sheet PNG right from your finished draft.',
-        ],
-      },
-      {
-        title: 'Off-the-loom take-up, wet-finishing shrinkage & Yarn Stash deduction',
-        tips: [
-          'Enter Off-the-Loom Width and Off-the-Loom Length (measured off tension, prior to wet finishing) to calculate relaxation Take-Up (%) between On-Loom and Off-the-Loom dimensions.',
-          'Enter Width After Wet Finishing and Length After Wet Finishing below those to calculate Wet-Finishing Shrinkage (%) strictly from your Off-the-Loom dimensions to your Wet-Finished dimensions.',
-          'Add washing, fulling, or pressing reminders under Finishing Notes and click Save Note Card to keep them in your Library.',
-          'Click Subtract Used Yarn from Stash to automatically deduct warp and weft yardage (plus proportional grams for linked stash yarns) from your Yarn Stash.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'library',
-    label: 'Library & Stash',
-    appPreview: 'library',
-    caption: 'Library header with upload from .wif, saved draft cards (including Make a Copy of Draft), reusable loom settings, and Yarn Stash cards synced to your "stash" palette.',
-    groups: [
-      {
-        title: 'Saved drafts, duplicating & uploading .wif files',
-        tips: [
-          'Your Library shows every saved draft along with shaft/treadle counts and quick buttons to Open Draft, Make a Copy of Draft, or launch either Companion (use the Home icon in the Editor header to return to your Library anytime).',
-          'Click Make a Copy of Draft on any saved draft card to create an independent duplicate named "[Original Draft Name] (Copy)" preserving all threading, treadling, tie-ups, colors, notes, double-width settings, sinking-shaft state, treadle T / B toggles, and countermarch raised/sunk shaft assignments, then open it right in the Editor.',
-          'Click upload from .wif in the Library header to load a .wif (or draft .json) file straight into the Editor for editing, notes, or saving.',
-          'Your library holds up to 40 saved drafts at a time; delete older drafts or export .wif files anytime to make room for new patterns.',
-        ],
-      },
-      {
-        title: 'Loom settings & Yarn Stash',
-        tips: [
-          'Save your looms under Loom settings in the Library (shafts, treadles, Sinking Shaft Loom, Countermarch Loom, Tabletop/multiple peddles) and click Use in editor whenever starting a project.',
-          'Include your stash to see if you have enough yardage for a project and to make your own custom color palette.',
-          'Pick Solid, Ombré, or Marled yarn colors when adding items to Yarn Stash — every yarn color automatically builds your "stash" color palette in the Editor.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'exports',
-    label: 'Exports',
-    appPreview: 'exports',
-    caption: 'Updated Editor toolbar (Home → Library, Mirror / Flip, File (.wif), History, Save, Export) plus the printable PNG pattern sheet generated by Project Fibre: Weave.',
-    groups: [
-      {
-        title: 'Saving drafts & Revision History',
-        tips: [
-          'Click Save (or press ⌘S / Ctrl+S) to save your draft, Project Notes, and repeats to your Library.',
-          'Every save records a timestamped snapshot under History in the Editor toolbar so you can restore an earlier version anytime.',
-        ],
-      },
-      {
-        title: 'WIF 1.1 exchange & printable PNG sheets',
-        tips: [
-          'Choose File → Save as .wif to download a standards-compliant WIF 1.1 file ([WEAVING], [COLOR TABLE], [THREADING], [TIEUP], [TREADLING], [TEXT], and [NOTES]) that opens cleanly across desktop and tablet weaving software.',
-          'Exported .wif files also store Project Fibre: Weave state (double-width mode, Fold side, T / B treadle toggles, sinking-shaft state, countermarch raised/sunk/neutral shaft assignments, marled/ombré colors, and full multiline notes) so re-importing restores every toggle and note cleanly, while external .wif files open with standard defaults.',
-          'Import .wif files from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library.',
-          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including Top-Right / Bottom-Left split drawdown, Fold / Selvedge edge labels, and per-pick shuttle arrows when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes.',
-        ],
-      },
-    ],
-  },
-];
+const HelpDialogModal = lazy(() => import('@/components/weaving/HelpDialogModal'));
 
 export default function HelpDialog({
   defaultTab = 'drafting',
@@ -242,139 +13,36 @@ export default function HelpDialog({
   iconOnly = false,
 }) {
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [mounted, setMounted] = useState(false);
 
-  const handleOpenChange = (nextOpen) => {
-    if (nextOpen) {
-      setActiveTab(defaultTab);
-    }
-    setOpen(nextOpen);
+  const handleOpen = () => {
+    setMounted(true);
+    setOpen(true);
   };
 
-  const current = SECTIONS.find((s) => s.id === activeTab) || SECTIONS[0];
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant={variant}
-          size={size}
-          title={label}
-          aria-label={label}
-          className={`rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10 ${className}`}
-        >
-          <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-          {!iconOnly && <span>{label}</span>}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
-        <DialogHeader className="space-y-1">
-          <DialogTitle className="font-heading text-xl text-foreground">
-            Project Fibre: Weave Guide
-          </DialogTitle>
-          <p className="text-xs text-muted-foreground font-body">
-            Practical guides for drafting, notes, companions, project complete, library tools, yarn stash, and exports.
-          </p>
-        </DialogHeader>
-
-        <div
-          className="flex flex-wrap gap-1 rounded-xl border border-border bg-muted/40 p-1"
-          role="tablist"
-          aria-label="Help topics"
-        >
-          {SECTIONS.map((section) => {
-            const active = section.id === current.id;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(section.id)}
-                className={`flex-1 min-w-fit rounded-lg px-2.5 py-1.5 text-xs font-body font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {section.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="space-y-4">
-          {(current.figure || current.appPreview) && (
-            <figure className="space-y-2 rounded-2xl border border-border bg-muted/20 p-3">
-              {current.figure && (
-                <div className="flex flex-wrap items-center justify-center gap-3 overflow-x-auto">
-                  <HelpDraftPreview highlight={current.figure} />
-                  {current.secondaryFigure && (
-                    <HelpDraftPreview highlight={current.secondaryFigure} />
-                  )}
-                </div>
-              )}
-              {current.appPreview && <HelpAppPreviews kind={current.appPreview} />}
-              {current.caption && (
-                <figcaption className="px-1 font-body text-[11px] leading-snug text-muted-foreground">
-                  {current.caption}
-                </figcaption>
-              )}
-            </figure>
-          )}
-
-          {current.id === 'drafting' && (
-            <div className="manila-folder-compact rounded-xl border border-primary/35 bg-primary/5 p-3.5">
-              <a
-                href="https://blog.projectfibre.com/#/post/how-to-read-a-weaving-draft"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-body text-xs leading-relaxed font-bold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary block"
-              >
-                <strong>
-                  Do you need help learning how to read a weaving draft? Try reading this post and interacting with our interactive learning draft! Happy learning, weavers!
-                </strong>
-              </a>
-            </div>
-          )}
-
-          {current.groups.map((group) => (
-            <div key={group.title} className="space-y-2">
-              <h3 className="font-heading text-base text-foreground">{group.title}</h3>
-              <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground font-body">
-                {group.tips.map((tip) => (
-                  <li key={tip} className="flex gap-2">
-                    <span className="text-primary font-semibold" aria-hidden="true">·</span>
-                    <span>{tip}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs font-body text-muted-foreground">
-            <span>Part of the Project Fibre weaving ecosystem:</span>
-            <div className="flex flex-wrap items-center gap-4">
-              <a
-                href="https://projectfibre.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
-              >
-                Project Fibre Overview
-              </a>
-              <a
-                href="https://blog.projectfibre.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
-              >
-                Project Fibre Blog
-              </a>
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        title={label}
+        aria-label={label}
+        onClick={handleOpen}
+        className={`rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10 ${className}`}
+      >
+        <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+        {!iconOnly && <span>{label}</span>}
+      </Button>
+      {mounted && (
+        <Suspense fallback={null}>
+          <HelpDialogModal
+            open={open}
+            onOpenChange={setOpen}
+            defaultTab={defaultTab}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }

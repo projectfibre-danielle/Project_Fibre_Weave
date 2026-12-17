@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, BookOpen, Layers, Play } from 'lucide-react';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ProfileMenu from '@/components/account/ProfileMenu';
 
 const OTHER = {
   weaving: { kind: 'warping', label: 'Warping companion', Icon: Layers },
@@ -14,8 +15,8 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft, extr
   const OtherIcon = other.Icon;
 
   return (
-    <header className="manila-folder flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="min-w-0">
+    <header className="manila-folder relative flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="min-w-0 pr-10 sm:pr-0">
         <h1 className="font-heading text-2xl text-foreground">
           {kind === 'weaving' ? 'Weaving companion' : 'Warping companion'}
         </h1>
@@ -49,6 +50,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft, extr
           </Link>
         </Button>
         <HelpDialog defaultTab="companions" />
+        <ProfileMenu className="max-sm:absolute max-sm:right-4 max-sm:top-4" />
       </div>
     </header>
   );
