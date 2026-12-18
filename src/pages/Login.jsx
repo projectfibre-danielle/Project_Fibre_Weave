@@ -1,12 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
-import { isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
+import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
-import { safeReturnTo } from '@/lib/authReturnTo';
+import {
+  consumeOAuthReturnTo,
+  readAuthCallbackError,
+  safeReturnTo,
+  saveOAuthReturnTo,
+  stripAuthUrlParams,
+} from '@/lib/authReturnTo';
+import { friendlyAuthError } from '@/lib/authErrors';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -16,15 +23,32 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const submitLockRef = useRef(false);
+
+  useEffect(() => {
+    const callbackErr = readAuthCallbackError();
+    if (callbackErr) {
+      setError(
+        friendlyAuthError(
+          callbackErr,
+          'We could not complete sign-in. Please try again.'
+        )
+      );
+      stripAuthUrlParams();
+    }
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(safeReturnTo(), { replace: true });
+      stripAuthUrlParams();
+      navigate(consumeOAuthReturnTo('/'), { replace: true });
     }
   }, [isAuthenticated, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || loading || googleLoading) return;
+    submitLockRef.current = true;
     setError('');
     setLoading(true);
     try {
@@ -35,29 +59,42 @@ export default function Login() {
       });
       if (signInError) throw signInError;
       await checkUserAuth();
-      navigate(safeReturnTo(), { replace: true });
+      navigate(consumeOAuthReturnTo('/'), { replace: true });
     } catch (err) {
-      setError(err?.message || 'Sign in failed');
+      setError(
+        friendlyAuthError(
+          err,
+          'Invalid email or password. Please check your details and try again.'
+        )
+      );
     } finally {
       setLoading(false);
+      submitLockRef.current = false;
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (submitLockRef.current || loading || googleLoading) return;
+    submitLockRef.current = true;
     setError('');
     setGoogleLoading(true);
     try {
       const sb = requireSupabase();
+      saveOAuthReturnTo(safeReturnTo('/'));
       const { error: oauthError } = await sb.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: appUrl('/login'),
+          scopes: 'openid email profile',
         },
       });
       if (oauthError) throw oauthError;
     } catch (err) {
-      setError(err?.message || 'Google sign-in failed');
+      setError(
+        friendlyAuthError(err, 'Google sign-in could not be started. Please try again.')
+      );
       setGoogleLoading(false);
+      submitLockRef.current = false;
     }
   };
 
@@ -142,7 +179,11 @@ export default function Login() {
                 className="rounded-xl"
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <Button type="submit" className="w-full rounded-xl" disabled={isBusy || !isSupabaseConfigured}>
               {loading ? 'Signing in...' : 'Sign in'}
             </Button>

@@ -253,10 +253,14 @@ async function mutateWithColumnFallback(payload, runner) {
 
 export async function fetchUserProfile(userId) {
   const sb = requireSupabase();
+  const authedUserId = await currentUserId();
+  if (userId && userId !== authedUserId) {
+    throw new Error('Not authorized to access this profile.');
+  }
   const { data, error } = await sb
     .from('profiles')
     .select('id, email, full_name, role, is_pro, created_date, updated_date')
-    .eq('id', userId)
+    .eq('id', authedUserId)
     .maybeSingle();
 
   if (error) throw error;
@@ -265,18 +269,25 @@ export async function fetchUserProfile(userId) {
 
 export async function ensureUserProfile(authUser) {
   const sb = requireSupabase();
-  const existing = await fetchUserProfile(authUser.id);
+  const authedUserId = await currentUserId();
+  if (!authUser?.id || authUser.id !== authedUserId) {
+    throw new Error('Please sign in to continue.');
+  }
+  const existing = await fetchUserProfile(authedUserId);
   if (existing) return existing;
 
-  const fullName =
+  const rawName =
     authUser.user_metadata?.full_name ||
+    authUser.user_metadata?.name ||
     authUser.email?.split('@')[0] ||
     'Weaver';
+  const fullName = String(rawName).trim().slice(0, 120) || 'Weaver';
 
+  // Store only the minimal fields required for the workspace (no avatar URLs or raw OAuth metadata).
   const { data, error } = await sb
     .from('profiles')
     .insert({
-      id: authUser.id,
+      id: authedUserId,
       email: authUser.email || '',
       full_name: fullName,
       role: 'user',
@@ -287,7 +298,7 @@ export async function ensureUserProfile(authUser) {
 
   if (error) {
     if (error.code === '23505') {
-      const refetched = await fetchUserProfile(authUser.id);
+      const refetched = await fetchUserProfile(authedUserId);
       if (refetched) return refetched;
     }
     throw error;
@@ -297,15 +308,41 @@ export async function ensureUserProfile(authUser) {
 
 export async function updateProfileName(userId, fullName) {
   const sb = requireSupabase();
+  const authedUserId = await currentUserId();
+  if (userId && userId !== authedUserId) {
+    throw new Error('Not authorized to update this profile.');
+  }
+  const cleaned = String(fullName || '').trim().slice(0, 120);
+  if (!cleaned) {
+    throw new Error('Please enter your name.');
+  }
   const { data, error } = await sb
     .from('profiles')
-    .update({ full_name: fullName })
-    .eq('id', userId)
+    .update({ full_name: cleaned })
+    .eq('id', authedUserId)
     .select('id, email, full_name, role, is_pro, created_date, updated_date')
     .single();
 
   if (error) throw error;
   return data;
+}
+
+export async function deleteMyAccount() {
+  const sb = requireSupabase();
+  await currentUserId();
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) {
+    const msg = String(error?.message || '');
+    if (/delete_my_account|does not exist|schema cache/i.test(msg)) {
+      const setupErr = new Error(
+        'Self-service account deletion is not enabled yet on this database. Please email danielle@projectfibre.com and we will delete your account promptly.'
+      );
+      setupErr.code = 'DELETE_RPC_MISSING';
+      throw setupErr;
+    }
+    throw error;
+  }
+  return { ok: true };
 }
 
 export const weavingDraftsApi = {
@@ -324,10 +361,12 @@ export const weavingDraftsApi = {
 
   async get(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('weaving_drafts')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single();
 
     if (error) throw error;
@@ -401,6 +440,7 @@ export const weavingDraftsApi = {
 
   async update(id, payload) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const clean = sanitizeDraftPayload(payload);
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
@@ -408,7 +448,14 @@ export const weavingDraftsApi = {
     const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
-      (row) => sb.from('weaving_drafts').update(row).eq('id', id).select('*').single()
+      (row) =>
+        sb
+          .from('weaving_drafts')
+          .update(row)
+          .eq('id', id)
+          .eq('user_id', userId)
+          .select('*')
+          .single()
     );
     return hydrateDraftExtras(
       updated,
@@ -426,10 +473,12 @@ export const weavingDraftsApi = {
 
   async delete(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { error } = await sb
       .from('weaving_drafts')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     if (error) throw error;
     return { ok: true };
@@ -439,10 +488,12 @@ export const weavingDraftsApi = {
 export const draftRevisionsApi = {
   async listForDraft(draftId, limit = 30) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('draft_revisions')
       .select('*')
       .eq('draft_id', draftId)
+      .eq('user_id', userId)
       .order('created_date', { ascending: false })
       .limit(limit);
 
@@ -493,10 +544,12 @@ export const loomSettingsApi = {
 
   async delete(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { error } = await sb
       .from('loom_settings')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     if (error) throw error;
     return { ok: true };
@@ -535,6 +588,7 @@ export const yarnStashApi = {
 
   async update(id, payload) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('yarn_stash')
       .update({
@@ -542,6 +596,7 @@ export const yarnStashApi = {
         updated_date: new Date().toISOString(),
       })
       .eq('id', id)
+      .eq('user_id', userId)
       .select('*')
       .single();
 
@@ -551,10 +606,12 @@ export const yarnStashApi = {
 
   async delete(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { error } = await sb
       .from('yarn_stash')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     if (error) throw error;
     return { ok: true };
@@ -593,6 +650,7 @@ export const colorPalettesApi = {
 
   async update(id, payload) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('color_palettes')
       .update({
@@ -600,6 +658,7 @@ export const colorPalettesApi = {
         updated_date: new Date().toISOString(),
       })
       .eq('id', id)
+      .eq('user_id', userId)
       .select('*')
       .single();
 
@@ -609,10 +668,12 @@ export const colorPalettesApi = {
 
   async delete(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { error } = await sb
       .from('color_palettes')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     if (error) throw error;
     return { ok: true };
@@ -693,11 +754,13 @@ export async function syncStashPalette(stashItems) {
 export const companionSessionsApi = {
   async listForDraft(draftId, kind) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('companion_sessions')
       .select('*')
       .eq('draft_id', draftId)
       .eq('kind', kind)
+      .eq('user_id', userId)
       .order('updated_date', { ascending: false });
 
     if (error) throw error;
@@ -722,6 +785,7 @@ export const companionSessionsApi = {
 
   async update(id, payload) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('companion_sessions')
       .update({
@@ -729,6 +793,7 @@ export const companionSessionsApi = {
         updated_date: new Date().toISOString(),
       })
       .eq('id', id)
+      .eq('user_id', userId)
       .select('*')
       .single();
 
@@ -858,10 +923,12 @@ export const completedProjectsApi = {
 
   async get(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { data, error } = await sb
       .from('completed_projects')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single();
 
     if (error) throw error;
@@ -899,20 +966,30 @@ export const completedProjectsApi = {
 
   async update(id, payload) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const clean = sanitizeCompletedPayload(payload);
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_at: new Date().toISOString() },
-      (row) => sb.from('completed_projects').update(row).eq('id', id).select('*').single()
+      (row) =>
+        sb
+          .from('completed_projects')
+          .update(row)
+          .eq('id', id)
+          .eq('user_id', userId)
+          .select('*')
+          .single()
     );
     return hydrateCompletedOffLoom(updated, clean);
   },
 
   async delete(id) {
     const sb = requireSupabase();
+    const userId = await currentUserId();
     const { error } = await sb
       .from('completed_projects')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     if (error) throw error;
     return { ok: true };

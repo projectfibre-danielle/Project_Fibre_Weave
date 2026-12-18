@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { appUrl, isSupabaseConfigured, requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
+import { friendlyAuthError, isRateLimitError } from '@/lib/authErrors';
+
+const MIN_PASSWORD_LENGTH = 8;
+const RESEND_COOLDOWN_SECONDS = 30;
 
 export default function Register() {
   const navigate = useNavigate();
@@ -19,47 +23,84 @@ export default function Register() {
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const submitLockRef = useRef(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) return;
     setError('');
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError('Passwords do not match.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
+    submitLockRef.current = true;
     setLoading(true);
     try {
       const sb = requireSupabase();
       const trimmedEmail = email.trim();
+      const safeName = fullName.trim().slice(0, 120);
       const { data, error: signUpError } = await sb.auth.signUp({
         email: trimmedEmail,
         password,
         options: {
-          data: { full_name: fullName.trim() || trimmedEmail.split('@')[0] },
+          data: { full_name: safeName || trimmedEmail.split('@')[0] },
           emailRedirectTo: appUrl('/login'),
         },
       });
-      if (signUpError) throw signUpError;
+      if (signUpError) {
+        if (isRateLimitError(signUpError)) {
+          throw signUpError;
+        }
+        // Avoid disclosing whether the email is already registered or linked to Google.
+        const msg = String(signUpError.message || '').toLowerCase();
+        if (/already registered|already exists|duplicate/.test(msg)) {
+          setCooldown(RESEND_COOLDOWN_SECONDS);
+          setStep('verify');
+          return;
+        }
+        throw signUpError;
+      }
 
       if (data.session) {
         await checkUserAuth();
         navigate('/', { replace: true });
         return;
       }
+      // Supabase returns an empty identities array for already-registered emails when
+      // email confirmations are enabled; keep the UI response identical to avoid enumeration.
+      setCooldown(RESEND_COOLDOWN_SECONDS);
       setStep('verify');
     } catch (err) {
-      setError(err?.message || 'Registration failed');
+      setError(
+        friendlyAuthError(
+          err,
+          'Could not complete registration. Please check your details and try again.'
+        )
+      );
     } finally {
       setLoading(false);
+      submitLockRef.current = false;
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) return;
+    submitLockRef.current = true;
     setError('');
     setLoading(true);
     try {
@@ -73,14 +114,22 @@ export default function Register() {
       await checkUserAuth();
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err?.message || 'Verification failed');
+      setError(
+        friendlyAuthError(
+          err,
+          'That verification code is invalid or has expired. Please try again.'
+        )
+      );
     } finally {
       setLoading(false);
+      submitLockRef.current = false;
     }
   };
 
   const handleResend = async () => {
+    if (resending || cooldown > 0) return;
     setError('');
+    setResending(true);
     try {
       const sb = requireSupabase();
       const { error: resendError } = await sb.auth.resend({
@@ -88,10 +137,20 @@ export default function Register() {
         email: email.trim(),
         options: { emailRedirectTo: appUrl('/login') },
       });
-      if (resendError) throw resendError;
-      toast.success('Confirmation email resent');
+      if (resendError && isRateLimitError(resendError)) {
+        throw resendError;
+      }
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      toast.success('If eligible, a confirmation email has been sent.');
     } catch (err) {
-      setError(err?.message || 'Could not resend confirmation');
+      setError(
+        friendlyAuthError(
+          err,
+          'Could not resend the confirmation email right now. Please wait a moment and try again.'
+        )
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -103,12 +162,12 @@ export default function Register() {
             Project Fibre: Weave
           </p>
           <h1 className="font-heading text-2xl font-bold leading-none tracking-tight">
-            {step === 'register' ? 'Create your account' : 'Confirm your email'}
+            {step === 'register' ? 'Create your account' : 'Check your email'}
           </h1>
           <CardDescription>
             {step === 'register'
               ? 'Save drafts, palettes, and loom presets'
-              : `Check ${email} for a confirmation link or enter your verification code`}
+              : `If ${email} can be registered, we sent a confirmation link or code. Already have an account? Try signing in with Google or email, or reset your password.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -126,6 +185,7 @@ export default function Register() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Your name"
+                  maxLength={120}
                   className="rounded-xl"
                 />
               </div>
@@ -147,11 +207,15 @@ export default function Register() {
                   id="reg-password"
                   type="password"
                   autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   className="rounded-xl"
                 />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  At least {MIN_PASSWORD_LENGTH} characters.
+                </p>
               </div>
               <div>
                 <Label htmlFor="reg-confirm">Confirm Password</Label>
@@ -159,13 +223,18 @@ export default function Register() {
                   id="reg-confirm"
                   type="password"
                   autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   className="rounded-xl"
                 />
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
               <Button type="submit" className="w-full rounded-xl" disabled={loading || !isSupabaseConfigured}>
                 {loading ? 'Creating...' : 'Register'}
               </Button>
@@ -182,16 +251,32 @@ export default function Register() {
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
                   required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   className="rounded-xl"
                   placeholder="Enter code..."
                 />
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
               <Button type="submit" className="w-full rounded-xl" disabled={loading}>
                 {loading ? 'Verifying...' : 'Verify'}
               </Button>
-              <Button type="button" variant="ghost" className="w-full" onClick={handleResend}>
-                Resend Confirmation
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={handleResend}
+                disabled={resending || cooldown > 0}
+              >
+                {resending
+                  ? 'Sending...'
+                  : cooldown > 0
+                    ? `Resend Confirmation (${cooldown}s)`
+                    : 'Resend Confirmation'}
               </Button>
               <p className="text-center text-sm text-muted-foreground">
                 <Link to="/login" className="text-primary hover:underline">Back to sign in</Link>

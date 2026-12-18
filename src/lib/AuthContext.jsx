@@ -2,19 +2,46 @@ import React, { createContext, useState, useContext, useEffect, useCallback } fr
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { ensureUserProfile, fetchUserProfile } from '@/lib/supabaseDb';
 import { queryClientInstance } from '@/lib/query-client';
+import { stripAuthUrlParams } from '@/lib/authReturnTo';
 
 const AuthContext = createContext();
 
+// Clear per-user cached draft/companion entries while keeping appearance preferences.
+export function clearUserLocalCaches() {
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key) continue;
+      if (
+        key.startsWith('pfw:') ||
+        key.startsWith('pfw_warp_repeat_step_') ||
+        key.startsWith('pfw_weft_repeat_step_')
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+    window.sessionStorage.removeItem('pfw:oauth-return-to');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function mergeUserAndProfile(authUser, profile) {
   if (!authUser) return null;
+  const fallbackName =
+    authUser.user_metadata?.full_name ||
+    authUser.user_metadata?.name ||
+    authUser.email?.split('@')[0] ||
+    'Weaver';
   return {
     id: authUser.id,
     email: profile?.email || authUser.email || '',
-    full_name:
-      profile?.full_name ||
-      authUser.user_metadata?.full_name ||
-      authUser.email?.split('@')[0] ||
-      'Weaver',
+    full_name: profile?.full_name || fallbackName,
     role: profile?.role || 'user',
   };
 }
@@ -42,11 +69,17 @@ export const AuthProvider = ({ children }) => {
     const immediateProfile = {
       id: authUser.id,
       email: authUser.email || '',
-      full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Weaver',
+      full_name:
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        authUser.email?.split('@')[0] ||
+        'Weaver',
       role: 'user',
     };
-    setProfile((prev) => prev || immediateProfile);
-    setUser((prev) => (prev?.id === authUser.id ? prev : mergeUserAndProfile(authUser, immediateProfile)));
+    setProfile((prev) => (prev?.id === authUser.id ? prev : immediateProfile));
+    setUser((prev) =>
+      prev?.id === authUser.id ? prev : mergeUserAndProfile(authUser, immediateProfile)
+    );
     setIsAuthenticated(true);
     setAuthError(null);
     setIsLoadingAuth(false);
@@ -58,8 +91,8 @@ export const AuthProvider = ({ children }) => {
         setProfile(userProfile);
         setUser(mergeUserAndProfile(authUser, userProfile));
       })
-      .catch((err) => {
-        console.error('Failed to load profile:', err);
+      .catch(() => {
+        // Keep the session active; avoid logging raw profile or token payloads.
       });
 
     return immediateProfile;
@@ -79,8 +112,16 @@ export const AuthProvider = ({ children }) => {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
       await loadSessionUser(data.session);
-    } catch (err) {
-      console.error('Auth session check failed:', err);
+      // Remove any OAuth/PKCE callback params only after Supabase has read them,
+      // unless we're on a route displaying its own callback error message.
+      if (
+        typeof window !== 'undefined' &&
+        !window.location.pathname.endsWith('/login') &&
+        !window.location.pathname.endsWith('/reset-password')
+      ) {
+        stripAuthUrlParams();
+      }
+    } catch {
       setUser(null);
       setProfile(null);
       setIsAuthenticated(false);
@@ -103,7 +144,11 @@ export const AuthProvider = ({ children }) => {
     checkUserAuth();
     if (!isSupabaseConfigured || !supabase) return undefined;
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        queryClientInstance.clear();
+        clearUserLocalCaches();
+      }
       loadSessionUser(session);
     });
     return () => {
@@ -111,15 +156,25 @@ export const AuthProvider = ({ children }) => {
     };
   }, [checkUserAuth, loadSessionUser]);
 
-  const logout = async () => {
+  const clearLocalAuthState = useCallback(() => {
     setUser(null);
     setProfile(null);
     setIsAuthenticated(false);
     queryClientInstance.clear();
+    clearUserLocalCaches();
+  }, []);
+
+  const logout = useCallback(async ({ scope = 'global' } = {}) => {
+    clearLocalAuthState();
     if (supabase) {
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut({ scope });
+      } catch {
+        // Fallback to clearing local browser session if remote revocation fails.
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      }
     }
-  };
+  }, [clearLocalAuthState]);
 
   const navigateToLogin = () => {
     const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -141,6 +196,7 @@ export const AuthProvider = ({ children }) => {
         authChecked,
         isConfigured: isSupabaseConfigured,
         logout,
+        clearLocalAuthState,
         navigateToLogin,
         checkUserAuth,
         checkAppState: checkUserAuth,

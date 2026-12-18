@@ -7,6 +7,7 @@
 create or replace function public.set_updated_date()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_date = now();
@@ -34,12 +35,22 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_name text;
 begin
+  v_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+    nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'Weaver'
+  );
+  v_name := left(v_name, 120);
+
   insert into public.profiles (id, email, full_name, role, is_pro)
   values (
     new.id,
     new.email,
-    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), split_part(coalesce(new.email, ''), '@', 1), 'Weaver'),
+    v_name,
     'user',
     false
   )
@@ -536,13 +547,11 @@ create trigger trg_color_palettes_updated
 alter table public.color_palettes enable row level security;
 
 drop policy if exists "color_palettes_select_own_or_admin" on public.color_palettes;
-create policy "color_palettes_select_own_or_admin"
+drop policy if exists "color_palettes_select_own" on public.color_palettes;
+create policy "color_palettes_select_own"
   on public.color_palettes for select
   to authenticated
-  using (
-    (select auth.uid()) = user_id
-    or public.is_admin()
-  );
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "color_palettes_insert_own" on public.color_palettes;
 create policy "color_palettes_insert_own"
@@ -551,26 +560,19 @@ create policy "color_palettes_insert_own"
   with check ((select auth.uid()) = user_id);
 
 drop policy if exists "color_palettes_update_own_or_admin" on public.color_palettes;
-create policy "color_palettes_update_own_or_admin"
+drop policy if exists "color_palettes_update_own" on public.color_palettes;
+create policy "color_palettes_update_own"
   on public.color_palettes for update
   to authenticated
-  using (
-    (select auth.uid()) = user_id
-    or public.is_admin()
-  )
-  with check (
-    (select auth.uid()) = user_id
-    or public.is_admin()
-  );
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "color_palettes_delete_own_or_admin" on public.color_palettes;
-create policy "color_palettes_delete_own_or_admin"
+drop policy if exists "color_palettes_delete_own" on public.color_palettes;
+create policy "color_palettes_delete_own"
   on public.color_palettes for delete
   to authenticated
-  using (
-    (select auth.uid()) = user_id
-    or public.is_admin()
-  );
+  using ((select auth.uid()) = user_id);
 
 -- ---------------------------------------------------------------------------
 -- 9. CompletedProject -> public.completed_projects
@@ -637,4 +639,76 @@ create policy "completed_projects_delete_own"
   on public.completed_projects for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+-- ---------------------------------------------------------------------------
+-- 10. Self-Service Account Deletion RPC & Full Public RLS Enforcement
+-- ---------------------------------------------------------------------------
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_user_id uuid;
+begin
+  v_user_id := auth.uid();
+  if v_user_id is null then
+    raise exception 'Authentication required to delete an account.'
+      using errcode = '42501';
+  end if;
+
+  delete from public.completed_projects where user_id = v_user_id;
+  delete from public.companion_sessions where user_id = v_user_id;
+  delete from public.draft_revisions where user_id = v_user_id;
+  delete from public.weaving_drafts where user_id = v_user_id;
+  delete from public.loom_settings where user_id = v_user_id;
+  delete from public.yarn_stash where user_id = v_user_id;
+  delete from public.color_palettes where user_id = v_user_id;
+  delete from public.profiles where id = v_user_id;
+
+  delete from auth.users where id = v_user_id;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public;
+revoke all on function public.delete_my_account() from anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+revoke all on table
+  public.profiles,
+  public.weaving_drafts,
+  public.draft_revisions,
+  public.loom_settings,
+  public.yarn_stash,
+  public.companion_sessions,
+  public.color_palettes,
+  public.completed_projects
+from anon;
+
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table
+  public.weaving_drafts,
+  public.draft_revisions,
+  public.loom_settings,
+  public.yarn_stash,
+  public.companion_sessions,
+  public.color_palettes,
+  public.completed_projects
+to authenticated;
+
+do $$
+declare
+  tbl record;
+begin
+  for tbl in
+    select schemaname, tablename
+    from pg_tables
+    where schemaname = 'public'
+  loop
+    execute format('alter table %I.%I enable row level security;', tbl.schemaname, tbl.tablename);
+  end loop;
+end;
+$$;
+
 
