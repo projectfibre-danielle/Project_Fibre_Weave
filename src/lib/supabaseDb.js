@@ -345,6 +345,24 @@ export async function deleteMyAccount() {
   return { ok: true };
 }
 
+export async function cancelPendingEmailChange() {
+  const sb = requireSupabase();
+  await currentUserId();
+  const { error } = await sb.rpc('cancel_my_pending_email_change');
+  if (error) {
+    const msg = String(error?.message || '');
+    if (/cancel_my_pending_email_change|does not exist|schema cache/i.test(msg)) {
+      const setupErr = new Error(
+        'Canceling a pending email change directly is not enabled on this database yet. Simply ignore the confirmation link (it expires automatically), or enter a different email below.'
+      );
+      setupErr.code = 'CANCEL_EMAIL_RPC_MISSING';
+      throw setupErr;
+    }
+    throw error;
+  }
+  return { ok: true };
+}
+
 export const weavingDraftsApi = {
   async list() {
     const sb = requireSupabase();

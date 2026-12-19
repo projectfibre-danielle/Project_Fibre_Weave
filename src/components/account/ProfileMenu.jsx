@@ -17,9 +17,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { User, KeyRound, LogOut, Loader2, Mail, Sun, Moon, Sparkles, Terminal, Trash2 } from 'lucide-react';
+import { User, KeyRound, LogOut, Loader2, Sun, Moon, Sparkles, Terminal, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '@/components/ThemeProvider';
+import ChangeEmailSection from '@/components/account/ChangeEmailSection';
 
 // The avatar carries the weaver's initials, so it reads as theirs at a glance.
 function initialsFor(user) {
@@ -32,7 +33,7 @@ function initialsFor(user) {
 
 export default function ProfileMenu({ className = '' }) {
   const navigate = useNavigate();
-  const { user, refreshProfile, logout } = useAuth();
+  const { user, refreshProfile, refreshAuthUser, logout } = useAuth();
   const { theme, setTheme, uiStyle, setUiStyle } = useTheme();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -46,8 +47,11 @@ export default function ProfileMenu({ className = '' }) {
   const deleteLockRef = useRef(false);
 
   useEffect(() => {
-    if (open) setName(user?.full_name || '');
-  }, [open, user?.full_name]);
+    if (open) {
+      setName(user?.full_name || '');
+      refreshAuthUser();
+    }
+  }, [open, user?.full_name, refreshAuthUser]);
 
   useEffect(() => {
     if (!deleteDialogOpen) {
@@ -176,12 +180,7 @@ export default function ProfileMenu({ className = '' }) {
               </Button>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Email</Label>
-              <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                <Mail className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{user.email}</span>
-              </div>
-            </div>
+            <ChangeEmailSection dialogOpen={open} />
 
             <div className="space-y-3 border-t border-border pt-4">
               <div className="space-y-1.5">

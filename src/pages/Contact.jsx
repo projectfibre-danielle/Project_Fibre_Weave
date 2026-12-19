@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -35,6 +35,8 @@ const FEEDBACK_TYPES = [
   'General Feedback',
 ];
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const INITIAL_FORM = {
   name: '',
   email: '',
@@ -43,6 +45,19 @@ const INITIAL_FORM = {
   honeypot: '',
 };
 
+function buildMailtoHref(form) {
+  const subject = `Project Fibre: Weave Feedback — ${form.feedbackType || 'General Feedback'}`;
+  const lines = [];
+  if (form.name.trim()) lines.push(`Name: ${form.name.trim()}`);
+  if (form.email.trim()) lines.push(`Reply Email: ${form.email.trim()}`);
+  lines.push(`Feedback Type: ${form.feedbackType || 'General Feedback'}`);
+  if (form.message.trim()) {
+    lines.push('');
+    lines.push(form.message.trim());
+  }
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 export default function Contact() {
   const { isAuthenticated } = useAuth();
   const [copied, setCopied] = useState(false);
@@ -50,6 +65,7 @@ export default function Contact() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const submitLockRef = useRef(false);
 
   const handleCopyEmail = async () => {
     try {
@@ -70,11 +86,20 @@ export default function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) return;
     setErrorMessage('');
 
     const trimmedMessage = form.message.trim();
+    const trimmedEmail = form.email.trim();
+    const trimmedName = form.name.trim();
+
     if (!trimmedMessage) {
       setErrorMessage('Please enter a message before sending feedback.');
+      return;
+    }
+
+    if (trimmedEmail && !EMAIL_RE.test(trimmedEmail)) {
+      setErrorMessage('Please enter a valid email address, or leave Email blank.');
       return;
     }
 
@@ -85,25 +110,33 @@ export default function Contact() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
-      const payload = {
-        name: form.name.trim() || 'Anonymous Weaver',
-        ...(form.email.trim() ? { email: form.email.trim() } : {}),
-        feedback_type: form.feedbackType,
-        message: trimmedMessage,
-        _subject: 'Project Fibre: Weave Feedback',
-        _honey: form.honeypot,
-        _captcha: 'false',
-      };
+      // Use FormData (no manual Content-Type header) so browsers send a simple
+      // CORS request without triggering a preflight OPTIONS failure on FormSubmit.
+      const formData = new FormData();
+      formData.append('name', trimmedName || 'Anonymous Weaver');
+      if (trimmedEmail) {
+        formData.append('email', trimmedEmail);
+        formData.append('_replyto', trimmedEmail);
+      }
+      formData.append('feedback_type', form.feedbackType);
+      formData.append('message', trimmedMessage);
+      formData.append('_subject', `Project Fibre: Weave Feedback (${form.feedbackType})`);
+      formData.append('_template', 'table');
+      formData.append('_captcha', 'false');
+      formData.append('_honey', form.honeypot);
+      if (typeof window !== 'undefined' && window.location?.href) {
+        formData.append('_url', window.location.href);
+      }
 
       const response = await fetch(FEEDBACK_ENDPOINT_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: formData,
       });
 
       let data = null;
@@ -113,20 +146,38 @@ export default function Contact() {
         data = null;
       }
 
-      if (!response.ok || data?.success === false || data?.success === 'false') {
-        throw new Error(data?.message || 'Unable to send feedback right now.');
+      const succeeded =
+        response.ok && (data?.success === true || data?.success === 'true');
+
+      if (!succeeded) {
+        const serverMsg = String(data?.message || '');
+        if (/activat/i.test(serverMsg)) {
+          throw new Error(
+            `This contact form is waiting for its one-time email activation at ${CONTACT_EMAIL}. Please use the direct email link below in the meantime.`
+          );
+        }
+        throw new Error(
+          serverMsg ||
+            `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
+        );
       }
 
       setForm(INITIAL_FORM);
       setSubmitted(true);
       toast.success('Feedback sent — thank you!');
     } catch (err) {
+      const msg = String(err?.message || '');
+      const isNetworkOrCors =
+        err?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(msg);
       setErrorMessage(
-        err?.message ||
-          `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
+        isNetworkOrCors
+          ? `Your browser or network blocked sending this form directly. Please click "Email instead" below to send your message straight to ${CONTACT_EMAIL}.`
+          : msg ||
+              `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
       );
     } finally {
       setSubmitting(false);
+      submitLockRef.current = false;
     }
   };
 
@@ -197,10 +248,20 @@ export default function Contact() {
             {errorMessage && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive font-body"
+                className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive font-body"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMessage}</span>
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+                <div className="pl-6">
+                  <a
+                    href={buildMailtoHref(form)}
+                    className="font-semibold underline underline-offset-4 hover:opacity-80"
+                  >
+                    Email instead (keeps your message)
+                  </a>
+                </div>
               </div>
             )}
 

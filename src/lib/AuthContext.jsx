@@ -31,6 +31,24 @@ export function clearUserLocalCaches() {
   }
 }
 
+function getProviderInfo(authUser) {
+  const identityProviders = Array.isArray(authUser?.identities)
+    ? authUser.identities.map((id) => String(id?.provider || '').toLowerCase()).filter(Boolean)
+    : [];
+  const metaProviders = Array.isArray(authUser?.app_metadata?.providers)
+    ? authUser.app_metadata.providers.map((p) => String(p || '').toLowerCase()).filter(Boolean)
+    : [];
+  const primaryProvider = authUser?.app_metadata?.provider
+    ? [String(authUser.app_metadata.provider).toLowerCase()]
+    : [];
+  const providers = Array.from(new Set([...identityProviders, ...metaProviders, ...primaryProvider]));
+  return {
+    providers,
+    hasPasswordIdentity: providers.includes('email'),
+    hasGoogleIdentity: providers.includes('google'),
+  };
+}
+
 function mergeUserAndProfile(authUser, profile) {
   if (!authUser) return null;
   const fallbackName =
@@ -38,11 +56,18 @@ function mergeUserAndProfile(authUser, profile) {
     authUser.user_metadata?.name ||
     authUser.email?.split('@')[0] ||
     'Weaver';
+  const { providers, hasPasswordIdentity, hasGoogleIdentity } = getProviderInfo(authUser);
+  // Always trust the verified Supabase Auth email over any stale profile column copy.
+  const verifiedEmail = authUser.email || profile?.email || '';
   return {
     id: authUser.id,
-    email: profile?.email || authUser.email || '',
+    email: verifiedEmail,
+    new_email: authUser.new_email || '',
     full_name: profile?.full_name || fallbackName,
     role: profile?.role || 'user',
+    providers,
+    hasPasswordIdentity,
+    hasGoogleIdentity,
   };
 }
 
@@ -77,9 +102,10 @@ export const AuthProvider = ({ children }) => {
       role: 'user',
     };
     setProfile((prev) => (prev?.id === authUser.id ? prev : immediateProfile));
-    setUser((prev) =>
-      prev?.id === authUser.id ? prev : mergeUserAndProfile(authUser, immediateProfile)
-    );
+    setUser((prev) => {
+      const merged = mergeUserAndProfile(authUser, prev?.id === authUser.id ? { ...immediateProfile, full_name: prev.full_name, role: prev.role } : immediateProfile);
+      return merged;
+    });
     setIsAuthenticated(true);
     setAuthError(null);
     setIsLoadingAuth(false);
@@ -113,11 +139,12 @@ export const AuthProvider = ({ children }) => {
       if (error) throw error;
       await loadSessionUser(data.session);
       // Remove any OAuth/PKCE callback params only after Supabase has read them,
-      // unless we're on a route displaying its own callback error message.
+      // unless we're on a route displaying its own callback error/notice message.
       if (
         typeof window !== 'undefined' &&
         !window.location.pathname.endsWith('/login') &&
-        !window.location.pathname.endsWith('/reset-password')
+        !window.location.pathname.endsWith('/reset-password') &&
+        !window.location.pathname.endsWith('/email-change')
       ) {
         stripAuthUrlParams();
       }
@@ -135,10 +162,49 @@ export const AuthProvider = ({ children }) => {
     const latest = await fetchUserProfile(user.id);
     if (latest) {
       setProfile(latest);
-      setUser((prev) => (prev ? { ...prev, ...latest } : prev));
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              full_name: latest.full_name || prev.full_name,
+              role: latest.role || prev.role,
+              email: prev.email || latest.email || '',
+            }
+          : prev
+      );
     }
     return latest;
   }, [user?.id]);
+
+  // Fetches the authoritative live user record from Supabase Auth (picks up
+  // confirmed email changes, cleared/pending new_email, and provider identities).
+  const refreshAuthUser = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data?.user) return null;
+      const authUser = data.user;
+      let latestProfile = null;
+      try {
+        latestProfile = await fetchUserProfile(authUser.id);
+        if (latestProfile) setProfile(latestProfile);
+      } catch {
+        latestProfile = null;
+      }
+      const merged = mergeUserAndProfile(authUser, latestProfile);
+      setUser((prev) => {
+        if (!prev || prev.id !== authUser.id) return merged;
+        return {
+          ...merged,
+          full_name: latestProfile?.full_name || prev.full_name || merged.full_name,
+        };
+      });
+      setIsAuthenticated(true);
+      return merged;
+    } catch {
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     checkUserAuth();
@@ -177,7 +243,7 @@ export const AuthProvider = ({ children }) => {
   }, [clearLocalAuthState]);
 
   const navigateToLogin = () => {
-    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
     const loginPath = `${base}/login`;
     if (typeof window !== 'undefined' && window.location.pathname !== loginPath) {
       window.location.assign(loginPath);
@@ -201,6 +267,7 @@ export const AuthProvider = ({ children }) => {
         checkUserAuth,
         checkAppState: checkUserAuth,
         refreshProfile,
+        refreshAuthUser,
       }}
     >
       {children}

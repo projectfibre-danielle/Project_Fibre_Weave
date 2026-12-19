@@ -29,4 +29,8 @@ dist-ssr
 
 .env
 .vite
-base44/.app.jsonc
+
+# AI Studio workspace cache & raw data exports
+.aistudio/
+public/assets/aistudio/
+supabase/imports/

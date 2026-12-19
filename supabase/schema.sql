@@ -64,20 +64,27 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Prevent authenticated clients from modifying is_pro or role directly
+-- Prevent authenticated clients from modifying is_pro, role, or email directly
 create or replace function public.prevent_profile_privilege_escalation()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_syncing boolean;
 begin
+  v_syncing := coalesce(current_setting('pfw.syncing_auth_email', true), '') = 'on';
+
   if auth.role() = 'authenticated' then
     if new.is_pro is distinct from old.is_pro then
       raise exception 'is_pro cannot be modified from the client';
     end if;
     if new.role is distinct from old.role then
       raise exception 'role cannot be modified from the client';
+    end if;
+    if new.email is distinct from old.email and not v_syncing then
+      raise exception 'email cannot be modified directly from the client; use email change verification';
     end if;
   end if;
   new.updated_date = now();
@@ -89,6 +96,31 @@ drop trigger if exists trg_profiles_protect_fields on public.profiles;
 create trigger trg_profiles_protect_fields
   before update on public.profiles
   for each row execute function public.prevent_profile_privilege_escalation();
+
+-- Keep public.profiles.email synced whenever Supabase Auth verifies an email change
+create or replace function public.handle_user_email_updated()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.email is distinct from old.email then
+    perform set_config('pfw.syncing_auth_email', 'on', true);
+    update public.profiles
+    set
+      email = new.email,
+      updated_date = now()
+    where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_email_updated on auth.users;
+create trigger on_auth_user_email_updated
+  after update of email on auth.users
+  for each row execute function public.handle_user_email_updated();
 
 -- Security-definer helpers so RLS policies can inspect profiles/draft counts without recursion
 create or replace function public.current_profile_is_pro()
@@ -674,6 +706,36 @@ $$;
 revoke all on function public.delete_my_account() from public;
 revoke all on function public.delete_my_account() from anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+create or replace function public.cancel_my_pending_email_change()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_user_id uuid;
+begin
+  v_user_id := auth.uid();
+  if v_user_id is null then
+    raise exception 'Authentication required to cancel a pending email change.'
+      using errcode = '42501';
+  end if;
+
+  update auth.users
+  set
+    email_change = '',
+    email_change_token_new = '',
+    email_change_token_current = '',
+    email_change_confirm_status = 0,
+    email_change_sent_at = null
+  where id = v_user_id;
+end;
+$$;
+
+revoke all on function public.cancel_my_pending_email_change() from public;
+revoke all on function public.cancel_my_pending_email_change() from anon;
+grant execute on function public.cancel_my_pending_email_change() to authenticated;
 
 revoke all on table
   public.profiles,

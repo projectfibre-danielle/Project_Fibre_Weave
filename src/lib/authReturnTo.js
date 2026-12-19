@@ -13,6 +13,7 @@ const SENSITIVE_AUTH_PARAMS = [
   'token',
   'token_hash',
   'type',
+  'message',
   'error',
   'error_code',
   'error_description',
@@ -23,6 +24,7 @@ const AUTH_LOOP_PATHS = new Set([
   '/register',
   '/forgot-password',
   '/reset-password',
+  '/email-change',
 ]);
 
 const OAUTH_RETURN_KEY = 'pfw:oauth-return-to';
@@ -128,6 +130,33 @@ export function readAuthCallbackError() {
         ''
     ),
   };
+}
+
+// Reads Supabase's informational email-change confirmation message (e.g., when
+// double confirmation requires clicking the link sent to the other inbox).
+export function readAuthCallbackNotice() {
+  if (typeof window === 'undefined') return '';
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : '';
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const raw =
+    searchParams.get('message') ||
+    hashParams.get('message') ||
+    '';
+
+  if (!raw) return '';
+  // Normalize known Supabase double-confirmation wording safely rather than echoing arbitrary query strings.
+  const lower = raw.toLowerCase();
+  if (/other email|proceed to confirm/.test(lower)) {
+    return 'partial_confirm';
+  }
+  if (/confirmed|email.*updated|email.*changed/.test(lower)) {
+    return 'confirmed';
+  }
+  return 'generic';
 }
 
 export function stripAuthUrlParams() {

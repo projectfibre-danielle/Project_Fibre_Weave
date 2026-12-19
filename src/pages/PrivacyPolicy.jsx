@@ -203,6 +203,13 @@ export default function PrivacyPolicy() {
                 from the Draft Editor (and download PNG sheets from Completed Projects) at any time.
               </li>
               <li>
+                <strong className="text-foreground">Updating Your Email Address:</strong> Signed-in users
+                can change their account email from the account menu in the upper-right corner. Password
+                accounts must confirm their current password first, and your current email stays active
+                until the confirmation link(s) sent via Supabase Auth are completed. Once verified, your
+                profile email syncs automatically from your authenticated account.
+              </li>
+              <li>
                 <strong className="text-foreground">Deleting Your Account:</strong> When signed in, open
                 the account button in the upper-right corner on any page, scroll to{' '}
                 <strong className="text-foreground">Delete account</strong>, and confirm by typing{' '}

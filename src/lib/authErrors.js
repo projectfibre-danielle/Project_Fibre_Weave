@@ -16,6 +16,8 @@ const AUTH_ERROR_MESSAGES = {
   user_banned: 'This account is currently unable to sign in. Please contact danielle@projectfibre.com for help.',
   weak_password: 'Please choose a stronger password (at least 8 characters).',
   same_password: 'Please choose a password that is different from your current password.',
+  reauthentication_needed: 'Please confirm your current password (or sign out and sign back in) before changing your email address.',
+  email_address_invalid: 'Please enter a valid email address.',
   signup_disabled: 'New account registration is currently unavailable.',
 };
 
@@ -48,8 +50,14 @@ export function friendlyAuthError(err, fallback = 'Something went wrong. Please 
   if (/same password|different from the old/.test(msg)) {
     return AUTH_ERROR_MESSAGES.same_password;
   }
+  if (/reauth|re-auth/.test(msg)) {
+    return AUTH_ERROR_MESSAGES.reauthentication_needed;
+  }
+  if (/invalid.*email|unable to validate email/.test(msg)) {
+    return AUTH_ERROR_MESSAGES.email_address_invalid;
+  }
   if (/already registered|already exists|duplicate/.test(msg)) {
-    // Keep generic so registration/linking does not disclose account existence.
+    // Keep generic so unauthenticated registration does not disclose account existence.
     return 'We could not complete registration with those details. If you already have an account, try signing in with Google or email, or reset your password.';
   }
   if (/supabase is not configured/.test(msg)) {
@@ -57,6 +65,37 @@ export function friendlyAuthError(err, fallback = 'Something went wrong. Please 
   }
 
   return fallback;
+}
+
+// Tailored error mapping for authenticated email-change requests, where clear
+// feedback about rate limits, re-authentication, and in-use addresses is helpful.
+export function friendlyEmailChangeError(
+  err,
+  fallback = 'Could not request the email change right now. Please try again.'
+) {
+  const code = String(err?.code || err?.error_code || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
+
+  if (
+    code === 'email_exists' ||
+    /already been registered|already exists|already in use|duplicate/.test(msg)
+  ) {
+    return 'That email address is already associated with another account. Please choose a different email address.';
+  }
+  if (
+    code === 'same_email' ||
+    /same email|same as current|already your email/.test(msg)
+  ) {
+    return 'That is already your current email address.';
+  }
+  if (code === 'email_address_not_authorized') {
+    return 'We could not send a confirmation email to that address right now. Please check the address or try again later.';
+  }
+  if (code === 'reauthentication_needed' || /reauth|re-auth/.test(msg)) {
+    return AUTH_ERROR_MESSAGES.reauthentication_needed;
+  }
+
+  return friendlyAuthError(err, fallback);
 }
 
 export function isRateLimitError(err) {
