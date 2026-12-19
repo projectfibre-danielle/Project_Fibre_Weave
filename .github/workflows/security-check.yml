@@ -1,0 +1,92 @@
+name: Public Repo Security Check
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    # Runs weekly on Mondays at 14:00 UTC
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "security-check-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Security & Safety Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for blocked files & raw data exports
+        id: blocked_files
+        run: |
+          BAD_FILES=$(git ls-files | grep -P '(^|/)(\.env($|\.(?!example$).+)|\.aistudio(/|$)|public/assets/aistudio(/|$)|supabase/imports(/|$)|.*\.csv$|.*\.pem$|.*\.key$|id_rsa)' || true)
+          if [ -n "$BAD_FILES" ]; then
+            echo "::error::Blocked files or raw exports are tracked in Git:"
+            echo "$BAD_FILES"
+            {
+              echo "### Blocked Files & Exports: FAIL"
+              echo "The following files should not be committed to a public repo:"
+              echo '```'
+              echo "$BAD_FILES"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "### Blocked Files & Exports: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "No .env, .aistudio, raw export CSVs, or private key files tracked." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan working tree for secrets (Gitleaks CLI)
+        id: gitleaks
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          chmod +x /tmp/gitleaks
+          # --redact prevents accidental secret values from appearing in public Actions logs
+          if /tmp/gitleaks dir . --no-banner --redact --exit-code 1; then
+            echo "### Secret Scan (Gitleaks): PASS" >> "$GITHUB_STEP_SUMMARY"
+            echo "No leaked API keys, tokens, or credentials detected." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Secret Scan (Gitleaks): FAIL" >> "$GITHUB_STEP_SUMMARY"
+            echo "Potential secret detected. Check the redacted finding locations in the job log and rotate any real key immediately." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Lint code
+        id: lint
+        run: |
+          if npm run lint; then
+            echo "### ESLint Check: PASS" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ESLint Check: FAIL" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Audit dependencies (high & critical)
+        id: audit
+        run: |
+          if npm audit --audit-level=high; then
+            echo "### Dependency Audit (npm audit): PASS" >> "$GITHUB_STEP_SUMMARY"
+            echo "No high or critical known vulnerabilities found." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Dependency Audit (npm audit): FAIL" >> "$GITHUB_STEP_SUMMARY"
+            echo "One or more high/critical dependency vulnerabilities were found. Review the job log or Dependabot alerts." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
