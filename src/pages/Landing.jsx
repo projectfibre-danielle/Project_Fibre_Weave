@@ -94,8 +94,8 @@ export default function Landing() {
                 Sign in
               </Link>
               <Button asChild size="sm" className="rounded-full font-body font-medium gap-1.5 whitespace-nowrap shrink-0">
-                <Link to="/editor" state={{ newDraft: true }}>
-                  New Draft <ArrowRight className="h-3.5 w-3.5" />
+                <Link to="/try">
+                  Try Editor <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </Button>
             </>
@@ -115,21 +115,35 @@ export default function Landing() {
             Make your draft your way.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild size="lg" className="rounded-full font-body font-medium gap-2 px-7 whitespace-nowrap">
-              <Link to="/editor" state={{ newDraft: true }}>
-                Start weaving <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
             {isAuthenticated ? (
-              <Button asChild variant="outline" size="lg" className="rounded-full font-body font-medium border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap">
-                <Link to="/library">My library</Link>
-              </Button>
+              <>
+                <Button asChild size="lg" className="rounded-full font-body font-medium gap-2 px-7 whitespace-nowrap">
+                  <Link to="/editor" state={{ newDraft: true }}>
+                    Start weaving <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="rounded-full font-body font-medium border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap">
+                  <Link to="/library">My library</Link>
+                </Button>
+              </>
             ) : (
-              <Button asChild variant="outline" size="lg" className="rounded-full font-body font-medium border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap">
-                <Link to="/login">Sign in</Link>
-              </Button>
+              <>
+                <Button asChild size="lg" className="rounded-full font-body font-medium gap-2 px-7 whitespace-nowrap">
+                  <Link to="/try">
+                    Try the Editor <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="rounded-full font-body font-medium border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap">
+                  <Link to="/login">Sign in</Link>
+                </Button>
+              </>
             )}
           </div>
+          {!isAuthenticated && (
+            <p className="mt-3 font-body text-xs text-muted-foreground">
+              No account required — runs locally in your browser with live Reed Sley Plan &amp; Yardage calculations. Sign in to save or export.
+            </p>
+          )}
         </section>
 
         <section className="manila-folder rounded-[2rem] border border-border bg-card p-5 shadow-sm md:p-8">
@@ -142,7 +156,16 @@ export default function Landing() {
                 Threading, tie-up, treadling, and drawdown together
               </p>
             </div>
-            <HelpDialog defaultTab="drafting" label="Weaving guide" />
+            <div className="flex flex-wrap items-center gap-2">
+              {!isAuthenticated && (
+                <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+                  <Link to="/try">
+                    Try interactively <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              )}
+              <HelpDialog defaultTab="drafting" label="Weaving guide" />
+            </div>
           </div>
           <div className="overflow-auto pt-1">
             <div className="pointer-events-none inline-block select-none">

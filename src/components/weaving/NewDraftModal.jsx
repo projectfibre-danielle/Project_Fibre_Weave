@@ -23,7 +23,7 @@ const DEFAULT_FIELDS = {
   weftPicks: 24,
 };
 
-export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile }) {
+export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile, demoMode = false }) {
   const [fields, setFields] = useState(DEFAULT_FIELDS);
   const [step, setStep] = useState(1);
   const [loomId, setLoomId] = useState('none');
@@ -32,7 +32,7 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
   const { data: looms = [] } = useQuery({
     queryKey: ['loom-settings'],
     queryFn: () => loomSettingsApi.list(),
-    enabled: open,
+    enabled: open && !demoMode,
   });
 
   // Start every new draft from a clean loom and size
@@ -158,14 +158,18 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
               <Button className="rounded-full w-full" onClick={() => setStep(2)}>
                 Next: draft size →
               </Button>
-              <input ref={fileRef} type="file" accept=".wif" className="hidden" onChange={handleFile} />
-              <Button
-                variant="outline"
-                className="rounded-full w-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-                onClick={() => fileRef.current?.click()}
-              >
-                <FileUp className="w-3.5 h-3.5" /> Open from .WIF file
-              </Button>
+              {!demoMode && onOpenFile && (
+                <>
+                  <input ref={fileRef} type="file" accept=".wif" className="hidden" onChange={handleFile} />
+                  <Button
+                    variant="outline"
+                    className="rounded-full w-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <FileUp className="w-3.5 h-3.5" /> Open from .WIF file
+                  </Button>
+                </>
+              )}
             </div>
           </>
         ) : (

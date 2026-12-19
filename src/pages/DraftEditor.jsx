@@ -19,8 +19,9 @@ import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, FlipHorizontal2 } from 'lucide-react';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, RotateCcw, FlipHorizontal2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { buildDemoDraft } from '@/lib/demoDraft';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
@@ -139,16 +140,25 @@ function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 
   };
 }
 
-export default function DraftEditor() {
-  const { state: draft, pushState, undo, redo, canUndo, canRedo, setState: setDraft } = useUndoRedo(buildInitialState());
-  const [title, setTitle] = useState('Untitled Draft');
-  const [notes, setNotes] = useState('');
-  const [projectNotes, setProjectNotes] = useState(EMPTY_PROJECT_NOTES);
+export default function DraftEditor({ demoMode = false }) {
+  const [initialDemo] = useState(() => (demoMode ? buildDemoDraft() : null));
+  const { state: draft, pushState, undo, redo, canUndo, canRedo, setState: setDraft } = useUndoRedo(
+    initialDemo ? initialDemo.state : buildInitialState()
+  );
+  const [title, setTitle] = useState(initialDemo ? initialDemo.title : 'Untitled Draft');
+  const [notes, setNotes] = useState(initialDemo ? initialDemo.notes : '');
+  const [projectNotes, setProjectNotes] = useState(
+    initialDemo ? initialDemo.projectNotes : EMPTY_PROJECT_NOTES
+  );
   const [sinkingShaft, setSinkingShaft] = useState(false);
   const [countermarch, setCountermarch] = useState(false);
   const [multipleTreadles, setMultipleTreadles] = useState(false);
-  const [activeWarpColor, setActiveWarpColor] = useState(DEFAULT_WARP_COLOR);
-  const [activeWeftColor, setActiveWeftColor] = useState(DEFAULT_WEFT_COLOR);
+  const [activeWarpColor, setActiveWarpColor] = useState(
+    initialDemo?.state?.warpColors?.[0] || DEFAULT_WARP_COLOR
+  );
+  const [activeWeftColor, setActiveWeftColor] = useState(
+    initialDemo?.state?.weftColors?.[0] || DEFAULT_WEFT_COLOR
+  );
   // A picked palette replaces the swatches shown inside the colour pickers
   const [activePalette, setActivePalette] = useState(null);
   const [eraserMode, setEraserMode] = useState(false);
@@ -167,7 +177,7 @@ export default function DraftEditor() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
-  const canLoadStash = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
+  const canLoadStash = !demoMode && authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
   const { data: stashItems = [] } = useQuery({
     queryKey: ['yarn-stash', user?.id],
     queryFn: () => yarnStashApi.list(),
@@ -175,9 +185,11 @@ export default function DraftEditor() {
   });
   // Saved drafts and .wif imports hold the editor on a loading screen until laid out
   const [loadingDraft, setLoadingDraft] = useState(
-    location.state?.draft
-      ? location.state.draft.title || 'Untitled Draft'
-      : location.state?.loadingLabel || (location.state?.importedDraft ? location.state.importedDraft.title || 'Imported Draft' : null)
+    demoMode
+      ? null
+      : location.state?.draft
+        ? location.state.draft.title || 'Untitled Draft'
+        : location.state?.loadingLabel || (location.state?.importedDraft ? location.state.importedDraft.title || 'Imported Draft' : null)
   );
 
   // Pinch-to-zoom
@@ -281,6 +293,10 @@ export default function DraftEditor() {
   });
 
   const handleSave = useCallback(() => {
+    if (demoMode) {
+      toast.info('Demo mode runs locally — sign in to save or export drafts.');
+      return;
+    }
     saveMutation.mutate({
       title,
       shafts: draft.shafts,
@@ -303,10 +319,29 @@ export default function DraftEditor() {
       countermarch,
       multiple_treadles: multipleTreadles,
     });
-  }, [title, draft, notes, projectNotes, draftId, sinkingShaft, countermarch, multipleTreadles]);
+  }, [demoMode, title, draft, notes, projectNotes, draftId, sinkingShaft, countermarch, multipleTreadles]);
+
+  const handleResetDemo = useCallback(() => {
+    const fresh = buildDemoDraft();
+    cp.cancel();
+    setTitle(fresh.title);
+    setNotes(fresh.notes);
+    setProjectNotes(fresh.projectNotes);
+    setSinkingShaft(false);
+    setCountermarch(false);
+    setMultipleTreadles(false);
+    setActiveWarpColor(fresh.state.warpColors[0] || DEFAULT_WARP_COLOR);
+    setActiveWeftColor(fresh.state.weftColors[0] || DEFAULT_WEFT_COLOR);
+    setDraft(fresh.state);
+    toast.success('Demo sample reset');
+  }, [cp, setDraft]);
 
   // Fast native Canvas 2D export so Firefox on Linux Mint & iOS tablets stay responsive
   const handleDownload = async () => {
+    if (demoMode) {
+      toast.info('Exports are disabled in demo mode — sign in to export PNG or .wif files.');
+      return;
+    }
     try {
       const blob = await exportDraftPng({
         draft,
@@ -742,6 +777,7 @@ export default function DraftEditor() {
 
   // A draft, imported .wif file, or loom setting opened from the library arrives with navigation.
   useEffect(() => {
+    if (demoMode) return;
     const incomingDraft = location.state?.draft;
     const incomingLoom = location.state?.loomSetting;
     const incomingImport = location.state?.importedDraft;
@@ -769,14 +805,15 @@ export default function DraftEditor() {
       toast.success(`Loom setting "${incomingLoom.name}" applied`);
     }
     navigate('/editor', { replace: true });
-  }, [location.state]);
+  }, [demoMode, location.state]);
 
   // "Start weaving" from the landing page asks about the loom first, the same as New Draft.
   useEffect(() => {
+    if (demoMode) return;
     if (!location.state?.newDraft) return;
     setNewDraftOpen(true);
     navigate('/editor', { replace: true });
-  }, [location.state]);
+  }, [demoMode, location.state]);
 
   const applyThreadingStraight = () => {
     const threading = draft.threading.map((_, e) => {
@@ -1141,7 +1178,8 @@ export default function DraftEditor() {
         open={newDraftOpen}
         onOpenChange={setNewDraftOpen}
         onCreate={handleCreateDraft}
-        onOpenFile={handleOpenDraftFile}
+        onOpenFile={demoMode ? undefined : handleOpenDraftFile}
+        demoMode={demoMode}
       />
 
       <RepeatDialog
@@ -1224,8 +1262,36 @@ export default function DraftEditor() {
           onSave={handleSave}
           onDownload={handleDownload}
           isSaving={saveMutation.isPending}
-          draftId={draftId}
+          draftId={demoMode ? null : draftId}
+          demoMode={demoMode}
         />
+
+        {demoMode && (
+          <div className="manila-folder-compact flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-heading text-sm font-semibold text-foreground">
+                Local Demo Mode — Nothing is saved or sent to our servers
+              </p>
+              <p className="font-body text-xs text-muted-foreground">
+                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan and Yardage Calculator. Saving, exports (.wif / PNG), Yarn Stash, and loom companions unlock when you sign in.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResetDemo}
+                className="rounded-full gap-1.5 border-primary/30 bg-card/80 text-primary hover:bg-card"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset sample
+              </Button>
+              <Button asChild size="sm" className="rounded-full">
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+          </div>
+        )}
 
         {limitMessage && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -1437,26 +1503,30 @@ export default function DraftEditor() {
           >
             <FlipHorizontal2 className="w-3.5 h-3.5" /> Mirror / Flip
           </Button>
-          <div className="h-5 w-px bg-border" />
-          <PaletteManager
-            currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}
-            activePaletteKey={activePalette?.id || activePalette?.name || '__default__'}
-            onSelectPalette={handleSelectPalette}
-          />
-          <SavedDrafts onLoad={handleLoadDraft} />
-          <DraftFileMenu
-            draft={draft}
-            title={title}
-            notes={notes}
-            author={user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''}
-            projectNotes={projectNotes}
-            sinkingShaft={sinkingShaft}
-            countermarch={countermarch}
-            multipleTreadles={multipleTreadles}
-            onImport={handleImport}
-            onOpenFile={handleOpenDraftFile}
-          />
-          <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
+          {!demoMode && (
+            <>
+              <div className="h-5 w-px bg-border" />
+              <PaletteManager
+                currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}
+                activePaletteKey={activePalette?.id || activePalette?.name || '__default__'}
+                onSelectPalette={handleSelectPalette}
+              />
+              <SavedDrafts onLoad={handleLoadDraft} />
+              <DraftFileMenu
+                draft={draft}
+                title={title}
+                notes={notes}
+                author={user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''}
+                projectNotes={projectNotes}
+                sinkingShaft={sinkingShaft}
+                countermarch={countermarch}
+                multipleTreadles={multipleTreadles}
+                onImport={handleImport}
+                onOpenFile={handleOpenDraftFile}
+              />
+              <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
+            </>
+          )}
           <div className="h-5 w-px bg-border" />
           <Button
             size="sm"
@@ -1465,7 +1535,7 @@ export default function DraftEditor() {
           >
             <Plus className="w-3.5 h-3.5" /> New
           </Button>
-          <HelpDialog />
+          <HelpDialog defaultTab="drafting" />
         </div>
 
         {/* Draft area — scrollable + zoomable inside manila-folder wrapper so top tab is never clipped */}
@@ -1517,6 +1587,7 @@ export default function DraftEditor() {
             threadingBrackets={draft.threadingBrackets || []}
             notes={notes}
             onNotesChange={setNotes}
+            demoMode={demoMode}
           />
         </ErrorBoundary>
 

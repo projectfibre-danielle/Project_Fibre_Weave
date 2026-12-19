@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { yarnStashApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
+import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -122,6 +123,7 @@ export default function ProjectNotesPanel({
   threadingBrackets = [],
   notes,
   onNotesChange,
+  demoMode = false,
 }) {
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
@@ -131,7 +133,7 @@ export default function ProjectNotesPanel({
   const treadlingMode = projectNotes.treadling_repeat_mode || 'auto';
 
   const { user, isAuthenticated, isLoadingAuth, authChecked } = useAuth();
-  const canLoad = authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
+  const canLoad = !demoMode && authChecked && !isLoadingAuth && isAuthenticated && Boolean(user?.id);
 
   const { data: stash = [] } = useQuery({
     queryKey: ['yarn-stash', user?.id],
@@ -692,13 +694,22 @@ export default function ProjectNotesPanel({
               {unitPlural} → {outputUnitPlural}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setStashModalOpen(true)}
-            className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
-          >
-            <YarnBallIcon className="h-3.5 w-3.5" /> Open Yarn Stash
-          </button>
+          {demoMode ? (
+            <Link
+              to="/login"
+              className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline"
+            >
+              <YarnBallIcon className="h-3.5 w-3.5" /> Sign in to link Yarn Stash
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStashModalOpen(true)}
+              className="flex items-center gap-1 font-body text-xs font-medium text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
+            >
+              <YarnBallIcon className="h-3.5 w-3.5" /> Open Yarn Stash
+            </button>
+          )}
         </div>
         <YarnTable
           rows={yarnRows}

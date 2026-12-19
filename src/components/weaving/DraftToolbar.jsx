@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play, Check } from 'lucide-react';
+import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play, Check, LogIn } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
@@ -44,6 +44,7 @@ export default function DraftToolbar({
   onSettingsChange,
   onUndo, onRedo, canUndo, canRedo,
   onSave, onDownload, isSaving, draftId,
+  demoMode = false,
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tempSettings, setTempSettings] = useState({ shafts, treadles, warpEnds, weftPicks });
@@ -66,8 +67,14 @@ export default function DraftToolbar({
   return (
     <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
       <div className="flex items-center gap-2.5 mr-auto min-w-0">
-        <Button asChild variant="ghost" size="icon" title="Draft Library" className="rounded-full h-8 w-8 shrink-0 text-primary hover:bg-primary/10">
-          <Link to="/library" aria-label="Home — Draft Library">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          title={demoMode ? 'Back to home' : 'Draft Library'}
+          className="rounded-full h-8 w-8 shrink-0 text-primary hover:bg-primary/10"
+        >
+          <Link to={demoMode ? '/' : '/library'} aria-label={demoMode ? 'Back to home' : 'Home — Draft Library'}>
             <House className="w-4 h-4" />
           </Link>
         </Button>
@@ -172,37 +179,50 @@ export default function DraftToolbar({
           </DialogContent>
         </Dialog>
 
-        {draftId ? (
+        {demoMode ? (
           <>
-            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
-              <Link to={`/companion/warping/${draftId}`}>
-                <Layers className="w-3.5 h-3.5" /> Warping
+            <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary/90">
+              <Link to="/login">
+                <LogIn className="w-3.5 h-3.5" /> Sign in to save
               </Link>
             </Button>
-            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
-              <Link to={`/companion/weaving/${draftId}`}>
-                <Play className="w-3.5 h-3.5" /> Weaving
-              </Link>
-            </Button>
+            <HelpDialog defaultTab="drafting" iconOnly label="Drafting help" />
           </>
         ) : (
           <>
-            <Button variant="outline" size="sm" disabled title="Save the draft first" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary">
-              <Layers className="w-3.5 h-3.5" /> Warping
+            {draftId ? (
+              <>
+                <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+                  <Link to={`/companion/warping/${draftId}`}>
+                    <Layers className="w-3.5 h-3.5" /> Warping
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+                  <Link to={`/companion/weaving/${draftId}`}>
+                    <Play className="w-3.5 h-3.5" /> Weaving
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" disabled title="Save the draft first" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary">
+                  <Layers className="w-3.5 h-3.5" /> Warping
+                </Button>
+                <Button variant="outline" size="sm" disabled title="Save the draft first" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary">
+                  <Play className="w-3.5 h-3.5" /> Weaving
+                </Button>
+              </>
+            )}
+
+            <Button variant="outline" size="sm" onClick={onSave} disabled={isSaving} className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+              <Save className="w-3.5 h-3.5" /> {isSaving ? 'Saving...' : 'Save'}
             </Button>
-            <Button variant="outline" size="sm" disabled title="Save the draft first" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary">
-              <Play className="w-3.5 h-3.5" /> Weaving
+            <Button size="sm" onClick={onDownload} className="rounded-full gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary/90">
+              <Download className="w-3.5 h-3.5" /> Export
             </Button>
+            <HelpDialog defaultTab="exports" iconOnly label="Save & export help" />
           </>
         )}
-
-        <Button variant="outline" size="sm" onClick={onSave} disabled={isSaving} className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
-          <Save className="w-3.5 h-3.5" /> {isSaving ? 'Saving...' : 'Save'}
-        </Button>
-        <Button size="sm" onClick={onDownload} className="rounded-full gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary/90">
-          <Download className="w-3.5 h-3.5" /> Export
-        </Button>
-        <HelpDialog defaultTab="exports" iconOnly label="Save & export help" />
         <ProfileMenu />
       </div>
     </div>
