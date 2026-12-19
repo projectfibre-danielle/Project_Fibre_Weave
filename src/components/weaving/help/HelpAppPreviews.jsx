@@ -258,7 +258,7 @@ function ExportsPreview() {
             <FlipHorizontal2 className="h-2.5 w-2.5" /> Mirror / Flip
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
-            <FileCode2 className="h-2.5 w-2.5" /> File (.wif)
+            <FileCode2 className="h-2.5 w-2.5" /> File (.wif / Liftplan)
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <History className="h-2.5 w-2.5" /> History

@@ -20,7 +20,7 @@ export default function DraftFileMenu({
 }) {
   const inputRef = useRef(null);
 
-  const handleExport = () => {
+  const handleExport = ({ asLiftplan = false } = {}) => {
     try {
       const wif = draftToWif(draft, title, notes, {
         author,
@@ -28,11 +28,12 @@ export default function DraftFileMenu({
         sinkingShaft,
         countermarch,
         multipleTreadles,
+        asLiftplan,
         doubleWidth: Boolean(projectNotes?.double_width),
         foldSide: projectNotes?.fold_side === 'right' ? 'right' : 'left',
       });
       const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
-      const filename = `${safeName}.wif`;
+      const filename = asLiftplan ? `${safeName}_liftplan.wif` : `${safeName}.wif`;
 
       // Use application/octet-stream + anchor download so iOS/iPadOS Safari saves
       // a single valid .wif file instead of creating a duplicate .txt document.
@@ -46,9 +47,9 @@ export default function DraftFileMenu({
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      toast.success('WIF file saved');
+      toast.success(asLiftplan ? 'Liftplan WIF 1.1 saved' : 'WIF file saved');
     } catch {
-      toast.error('Could not export .wif file.');
+      toast.error(asLiftplan ? 'Could not export liftplan .wif file.' : 'Could not export .wif file.');
     }
   };
 
@@ -84,9 +85,12 @@ export default function DraftFileMenu({
             <FileText className="w-3.5 h-3.5" /> File
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-48">
-          <DropdownMenuItem onClick={handleExport} className="gap-2">
+        <DropdownMenuContent align="start" className="w-56">
+          <DropdownMenuItem onClick={() => handleExport({ asLiftplan: false })} className="gap-2">
             <Download className="w-4 h-4" /> Save as .wif
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => handleExport({ asLiftplan: true })} className="gap-2">
+            <Download className="w-4 h-4" /> Save as Liftplan (.wif)
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => inputRef.current?.click()} className="gap-2">
             <Upload className="w-4 h-4" /> Open .wif file

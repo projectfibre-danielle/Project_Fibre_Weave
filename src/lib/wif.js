@@ -133,6 +133,62 @@ function buildStandardTieUp({ tieUp = [], tieUpStates = [], countermarch = false
   });
 }
 
+/**
+ * Compute lifted shaft numbers (1-based) per pick for WIF 1.1 [LIFTPLAN] export,
+ * matching drawdown.js shed logic across rising, sinking, and countermarch modes.
+ */
+function buildLiftplanRows({
+  treadling = [],
+  tieUp = [],
+  tieUpStates = [],
+  weftPicks = 0,
+  treadles = 0,
+  shafts = 0,
+  sinkingShaft = false,
+  countermarch = false,
+}) {
+  const rows = [];
+  for (let p = 0; p < weftPicks; p++) {
+    const pickRow = treadling?.[p] || [];
+    const pressed = [];
+    for (let t = 0; t < treadles; t++) {
+      if (pickRow[t]) pressed.push(t);
+    }
+
+    if (pressed.length === 0) {
+      rows.push([]);
+      continue;
+    }
+
+    const lifted = [];
+    if (countermarch) {
+      let hasExplicitLift = false;
+      let hasExplicitSink = false;
+      for (let s = 0; s < shafts; s++) {
+        if (pressed.some((t) => tieUpStates?.[t]?.[s] === 1)) hasExplicitLift = true;
+        if (pressed.some((t) => tieUpStates?.[t]?.[s] === 2)) hasExplicitSink = true;
+      }
+      for (let s = 0; s < shafts; s++) {
+        const isLifted = pressed.some((t) => tieUpStates?.[t]?.[s] === 1);
+        const isSunk = pressed.some((t) => tieUpStates?.[t]?.[s] === 2);
+        if (hasExplicitLift ? isLifted : hasExplicitSink ? !isSunk : false) {
+          lifted.push(s + 1);
+        }
+      }
+    } else {
+      for (let s = 0; s < shafts; s++) {
+        const tied = pressed.some((t) => Boolean(tieUp?.[t]?.[s]));
+        if (sinkingShaft ? !tied : tied) {
+          lifted.push(s + 1);
+        }
+      }
+    }
+
+    rows.push(lifted);
+  }
+  return rows;
+}
+
 function safePrivateLine(key, value) {
   const cleaned = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
   const safeVal = cleaned.startsWith('[') ? encodeUtf8Base64(cleaned) : cleaned;
@@ -154,6 +210,7 @@ export function draftToWif(draft, title, notes, options = {}) {
   const countermarch = Boolean(options.countermarch);
   const sinkingShaft = !countermarch && Boolean(options.sinkingShaft);
   const multipleTreadles = !countermarch && Boolean(options.multipleTreadles);
+  const asLiftplan = Boolean(options.asLiftplan);
   const doubleWidth = Boolean(options.doubleWidth ?? options.projectNotes?.double_width);
   const foldSide = (options.foldSide ?? options.projectNotes?.fold_side) === 'right' ? 'right' : 'left';
 
@@ -216,6 +273,20 @@ export function draftToWif(draft, title, notes, options = {}) {
   const hasNotes = normalizedNotes.trim().length > 0;
   const noteLines = hasNotes ? normalizedNotes.split('\n') : [];
 
+  const normalizedTieUpStates = normalizeTieUpStates(draft?.tieUpStates, draft?.tieUp, treadles, shafts);
+  const liftplanRows = asLiftplan
+    ? buildLiftplanRows({
+        treadling: draft?.treadling || [],
+        tieUp: draft?.tieUp || [],
+        tieUpStates: normalizedTieUpStates,
+        weftPicks,
+        treadles,
+        shafts,
+        sinkingShaft,
+        countermarch,
+      })
+    : [];
+
   // Track ONLY standard WIF 1.1 sections actually written; never list [PRIVATE PROJECTFIBRE].
   const contentsKeys = [
     'COLOR PALETTE',
@@ -226,8 +297,12 @@ export function draftToWif(draft, title, notes, options = {}) {
     'WARP COLORS',
     'WEFT COLORS',
     'THREADING',
-    ...(tieUpLines.length > 0 ? ['TIEUP'] : []),
-    'TREADLING',
+    ...(asLiftplan
+      ? ['LIFTPLAN']
+      : [
+          ...(tieUpLines.length > 0 ? ['TIEUP'] : []),
+          'TREADLING',
+        ]),
     'TEXT',
     ...(hasNotes ? ['NOTES'] : []),
   ];
@@ -249,9 +324,11 @@ export function draftToWif(draft, title, notes, options = {}) {
 
   L.push('');
   L.push('[WEAVING]');
-  L.push(`Rising Shed=${sinkingShaft ? '0' : '1'}`);
+  L.push(`Rising Shed=${asLiftplan ? '1' : sinkingShaft ? '0' : '1'}`);
   L.push(`Shafts=${shafts}`);
-  L.push(`Treadles=${treadles}`);
+  if (!asLiftplan) {
+    L.push(`Treadles=${treadles}`);
+  }
 
   L.push('');
   L.push('[WARP]');
@@ -297,18 +374,26 @@ export function draftToWif(draft, title, notes, options = {}) {
     L.push(`${e + 1}=${shaft >= 0 ? shaft + 1 : 0}`);
   }
 
-  if (tieUpLines.length > 0) {
+  if (asLiftplan) {
     L.push('');
-    L.push('[TIEUP]');
-    tieUpLines.forEach((line) => L.push(line));
-  }
+    L.push('[LIFTPLAN]');
+    liftplanRows.forEach((lifts, p) => {
+      L.push(`${p + 1}=${lifts.length ? lifts.join(',') : 0}`);
+    });
+  } else {
+    if (tieUpLines.length > 0) {
+      L.push('');
+      L.push('[TIEUP]');
+      tieUpLines.forEach((line) => L.push(line));
+    }
 
-  L.push('');
-  L.push('[TREADLING]');
-  for (let p = 0; p < weftPicks; p++) {
-    const row = draft?.treadling?.[p] || [];
-    const list = row.map((on, t) => (on ? t + 1 : null)).filter(Boolean);
-    L.push(`${p + 1}=${list.length ? list.join(',') : 0}`);
+    L.push('');
+    L.push('[TREADLING]');
+    for (let p = 0; p < weftPicks; p++) {
+      const row = draft?.treadling?.[p] || [];
+      const list = row.map((on, t) => (on ? t + 1 : null)).filter(Boolean);
+      L.push(`${p + 1}=${list.length ? list.join(',') : 0}`);
+    }
   }
 
   L.push('');
@@ -327,7 +412,7 @@ export function draftToWif(draft, title, notes, options = {}) {
   }
 
   const treadleLayers = normalizeLayers(draft?.treadleLayers, treadles);
-  const tieUpStates = normalizeTieUpStates(draft?.tieUpStates, draft?.tieUp, treadles, shafts);
+  const tieUpStates = normalizedTieUpStates;
   const yarnColorsPayload = {
     warpColors: Array.from({ length: warpEnds }, (_, i) => rawWarpColors[i] || DEFAULT_WARP_COLOR),
     weftColors: Array.from({ length: weftPicks }, (_, i) => rawWeftColors[i] || DEFAULT_WEFT_COLOR),
@@ -345,6 +430,9 @@ export function draftToWif(draft, title, notes, options = {}) {
   L.push(safePrivateLine('SinkingShaft', sinkingShaft ? 'true' : 'false'));
   L.push(safePrivateLine('Countermarch', countermarch ? 'true' : 'false'));
   L.push(safePrivateLine('MultipleTreadles', multipleTreadles ? 'true' : 'false'));
+  if (asLiftplan) {
+    L.push(safePrivateLine('ExportFormat', 'liftplan'));
+  }
   L.push(safePrivateLine('TreadleLayersBase64', encodeJsonBase64(treadleLayers)));
   L.push(safePrivateLine('TieUpStatesBase64', encodeJsonBase64(tieUpStates)));
   L.push(safePrivateLine('NotesBase64', encodeUtf8Base64(normalizedNotes)));
@@ -581,16 +669,20 @@ export function wifToDraft(text) {
   let projectNotes = null;
   let threadingBrackets = [];
   let treadlingBrackets = [];
-  let multipleTreadles = treadling.some((row) => row.filter(Boolean).length > 1);
+  const hasMultiPick = treadling.some((row) => row.filter(Boolean).length > 1);
+  let multipleTreadles = hasMultiPick;
 
   if (hasPrivateSection) {
-    countermarch = parseBoolFlag(privateSec.countermarch, false);
-    sinkingShaft = countermarch ? false : parseBoolFlag(privateSec.sinkingshaft, sinking);
+    const isLiftplanExport = String(privateSec.exportformat || '').toLowerCase() === 'liftplan';
+    countermarch = isLiftplanExport ? false : parseBoolFlag(privateSec.countermarch, false);
+    sinkingShaft = isLiftplanExport || countermarch ? false : parseBoolFlag(privateSec.sinkingshaft, sinking);
     doubleWidth = parseBoolFlag(privateSec.doublewidth, false);
     foldSide = String(privateSec.foldside || '').toLowerCase() === 'right' ? 'right' : 'left';
-    multipleTreadles = countermarch
-      ? false
-      : parseBoolFlag(privateSec.multipletreadles, multipleTreadles);
+    multipleTreadles = isLiftplanExport
+      ? hasMultiPick
+      : countermarch
+        ? false
+        : parseBoolFlag(privateSec.multipletreadles, hasMultiPick);
 
     if (typeof privateSec.notesbase64 === 'string') {
       try {
@@ -605,7 +697,7 @@ export function wifToDraft(text) {
       treadleLayers = normalizeLayers(decodedLayers, treadles);
     }
 
-    const decodedStates = decodeJsonBase64(privateSec.tieupstatesbase64, null);
+    const decodedStates = isLiftplanExport ? null : decodeJsonBase64(privateSec.tieupstatesbase64, null);
     if (Array.isArray(decodedStates)) {
       tieUpStates = normalizeTieUpStates(decodedStates, tieUp, treadles, shafts);
     } else {
