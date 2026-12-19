@@ -52,7 +52,7 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           chmod +x /tmp/gitleaks
           # --redact prevents accidental secret values from appearing in public Actions logs
-          if /tmp/gitleaks dir . --no-banner --redact --exit-code 1; then
+          if /tmp/gitleaks dir . --config .gitleaks.toml --no-banner --verbose --redact --exit-code 1; then
             echo "### Secret Scan (Gitleaks): PASS" >> "$GITHUB_STEP_SUMMARY"
             echo "No leaked API keys, tokens, or credentials detected." >> "$GITHUB_STEP_SUMMARY"
           else

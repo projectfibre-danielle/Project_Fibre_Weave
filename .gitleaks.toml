@@ -1,0 +1,22 @@
+title = "Project Fibre: Weave Gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Cloudflare Web Analytics beacon site token in index.html (designed to be public, not a secret)"
+condition = "AND"
+paths = ['''(^|/)index\.html$''']
+regexTarget = "line"
+regexes = [
+  "data-cf-beacon='\\{\"token\":\\s*\"[a-f0-9]{32}\"\\}'",
+]
+
+[[allowlists]]
+description = "Public Pinterest domain verification meta tag in index.html (designed to be public, not a secret)"
+condition = "AND"
+paths = ['''(^|/)index\.html$''']
+regexTarget = "line"
+regexes = [
+  '''<meta\s+name="p:domain_verify"\s+content="[a-f0-9]{32}"\s*/?>''',
+]
