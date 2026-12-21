@@ -27,7 +27,7 @@ import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
 import { mirrorDraftParts } from '@/lib/mirrorDraft';
 import { resizeDraftState, resizeWarpCount } from '@/lib/resizeDraft';
-import { lengthNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
+import { computeMultiProjectPlan, lengthNeeded, normalizeWarpProjects, treadlingRepeatPlan } from '@/lib/projectMath';
 import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
 import DrawMenu from '@/components/weaving/DrawMenu';
@@ -62,6 +62,13 @@ const EMPTY_PROJECT_NOTES = {
   treadling_repeat_mode: 'auto',
   units: 'in',
   take_up_mode: 'percent',
+  multi_project_enabled: false,
+  outer_fringe_start: '',
+  outer_fringe_end: '',
+  divider_mode: 'cut_fringe',
+  divider_length: '',
+  divider_multiplier: '2',
+  warp_projects: [],
   yarn_details: [],
 };
 
@@ -86,6 +93,15 @@ function projectNotesFromDraft(d) {
     treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
     units: d.units || 'in',
     take_up_mode: d.take_up_mode || 'percent',
+    multi_project_enabled: Boolean(d.multi_project_enabled),
+    outer_fringe_start: d.outer_fringe_start != null ? String(d.outer_fringe_start) : '',
+    outer_fringe_end: d.outer_fringe_end != null ? String(d.outer_fringe_end) : '',
+    divider_mode: ['none', 'fixed', 'cut_fringe', 'custom'].includes(d.divider_mode)
+      ? d.divider_mode
+      : 'cut_fringe',
+    divider_length: d.divider_length != null ? String(d.divider_length) : '',
+    divider_multiplier: d.divider_multiplier != null ? String(d.divider_multiplier) : '2',
+    warp_projects: normalizeWarpProjects(d.warp_projects),
     yarn_details: d.yarn_details || [],
   };
 }
@@ -1072,7 +1088,7 @@ export default function DraftEditor({ demoMode = false }) {
   // Keep the layout component stable so selection updates do not unmount the
   // grids and discard their captured pointer halfway through a drag.
   // The length the warp has to be, then how many treadling repeats fill it.
-  const lengthInfo = lengthNeeded({
+  const singleLengthInfo = lengthNeeded({
     plannedLength: projectNotes.planned_length,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
@@ -1080,6 +1096,9 @@ export default function DraftEditor({ demoMode = false }) {
     takeUpMode: projectNotes.take_up_mode,
     units: projectNotes.units,
   });
+  const lengthInfo = projectNotes.multi_project_enabled
+    ? computeMultiProjectPlan({ projectNotes, weftPicks: draft.weftPicks, units: projectNotes.units }).lengthInfo
+    : singleLengthInfo;
   const treadlingParts = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
     lengthValue: lengthInfo?.wovenWithTakeUp,
@@ -1273,7 +1292,7 @@ export default function DraftEditor({ demoMode = false }) {
                 Local Demo Mode — Nothing is saved or sent to our servers
               </p>
               <p className="font-body text-xs text-muted-foreground">
-                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan and Yardage Calculator. Saving, exports (.wif / PNG), Yarn Stash, and loom companions unlock when you sign in.
+                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan, Yardage Calculator, the &ldquo;Multiple projects on one warp&rdquo; toggle (pre-loaded with Hand Towels + Tea Towels), and Print Plan preview. Saving, .wif / PNG exports, Yarn Stash, and loom companions unlock when you sign in.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1568,6 +1587,7 @@ export default function DraftEditor({ demoMode = false }) {
           description="Your draft and notes are still intact. Click Try again to reload the Project Notes panel."
         >
           <ProjectNotesPanel
+            title={title}
             projectNotes={projectNotes}
             onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
             onYarnChange={(color, key, value) => setProjectNotes((prev) => {

@@ -8,16 +8,22 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, StickyNote } from 'lucide-react';
+import { Plus, Printer, StickyNote } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import MultiProjectWarpSection from '@/components/weaving/MultiProjectWarpSection';
+import WarpPrintPreviewModal from '@/components/weaving/WarpPrintPreviewModal';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
 import {
+  DIVIDER_MODE_LABELS,
+  computeMultiProjectPlan,
+  createWarpProject,
   formatLength,
   formatMeters,
   lengthNeeded,
@@ -51,6 +57,39 @@ const TAKE_UP_OPTIONS = [
 const REPEAT_MODES = [
   { value: 'auto', label: 'Auto' },
   { value: 'custom', label: 'Custom' },
+];
+
+const SHARED_WARP_INPUTS = [
+  {
+    key: 'epi',
+    label: (u) => (u === 'cm' ? 'EPC (ends/cm)' : 'EPI (ends/in)'),
+    placeholder: (u) => (u === 'cm' ? '5' : '12'),
+  },
+  {
+    key: 'reed_dpi',
+    label: (u) => (u === 'cm' ? 'Reed DPC (dents/cm)' : 'Reed DPI (dents/in)'),
+    placeholder: (u) => (u === 'cm' ? '4' : '10'),
+  },
+  {
+    key: 'reed_length',
+    label: () => 'Reed Length',
+    placeholder: (u) => (u === 'cm' ? '25 cm' : '10 in'),
+  },
+  {
+    key: 'planned_width',
+    label: () => 'Planned Weaving Width',
+    placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
+  },
+  {
+    key: 'loom_waste',
+    label: () => 'Estimated Loom Waste',
+    placeholder: (u) => (u === 'cm' ? '55 cm' : '22 in'),
+  },
+  {
+    key: 'ppi',
+    label: (u) => (u === 'cm' ? 'Default PPC (optional)' : 'Default PPI (optional)'),
+    placeholder: (u) => (u === 'cm' ? '5' : '12'),
+  },
 ];
 
 // Arranged so Reed Length sits immediately to the right of Reed DPI/DPC,
@@ -111,6 +150,7 @@ function Calculated({ label, value, hint }) {
 }
 
 export default function ProjectNotesPanel({
+  title = 'Untitled Draft',
   projectNotes = {},
   onChange,
   onYarnChange,
@@ -128,6 +168,7 @@ export default function ProjectNotesPanel({
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
   const doubleWidth = Boolean(projectNotes.double_width);
+  const multiEnabled = Boolean(projectNotes.multi_project_enabled);
   const takeUpMode = projectNotes.take_up_mode || 'percent';
   const repeatMode = projectNotes.threading_repeat_mode || 'auto';
   const treadlingMode = projectNotes.treadling_repeat_mode || 'auto';
@@ -145,6 +186,7 @@ export default function ProjectNotesPanel({
   const [stashModalOpen, setStashModalOpen] = useState(false);
   const [stashFormOpen, setStashFormOpen] = useState(false);
   const [editingStash, setEditingStash] = useState(null);
+  const [printOpen, setPrintOpen] = useState(false);
 
   const saveStashMutation = useMutation({
     mutationFn: (data) => (editingStash
@@ -170,7 +212,51 @@ export default function ProjectNotesPanel({
     onError: (error) => toast.error('Could not remove: ' + (error?.message || 'Unknown error')),
   });
 
-  const length = lengthNeeded({
+  const handleToggleMultiProject = (enabled) => {
+    const next = Boolean(enabled);
+    onChange('multi_project_enabled', next);
+    if (!next) return;
+
+    // Seed multi-project fields seamlessly from existing single-project notes on first toggle ON
+    const existing = Array.isArray(projectNotes.warp_projects) ? projectNotes.warp_projects : [];
+    if (existing.length === 0) {
+      onChange('warp_projects', [
+        createWarpProject({
+          name: 'Project 1',
+          quantity: '1',
+          ppi: '',
+          planned_length: projectNotes.planned_length || '',
+          take_up: projectNotes.take_up || '',
+          take_up_mode: projectNotes.take_up_mode || 'percent',
+          treadling_repeat_mode: projectNotes.treadling_repeat_mode || 'auto',
+          treadling_repeats: projectNotes.treadling_repeats || '',
+          notes: '',
+        }),
+      ]);
+    }
+    if (
+      (projectNotes.outer_fringe_start === '' || projectNotes.outer_fringe_start == null) &&
+      projectNotes.fringe !== '' &&
+      projectNotes.fringe != null
+    ) {
+      onChange('outer_fringe_start', String(projectNotes.fringe));
+    }
+    if (
+      (projectNotes.outer_fringe_end === '' || projectNotes.outer_fringe_end == null) &&
+      projectNotes.fringe !== '' &&
+      projectNotes.fringe != null
+    ) {
+      onChange('outer_fringe_end', String(projectNotes.fringe));
+    }
+    if (!projectNotes.divider_mode) {
+      onChange('divider_mode', 'cut_fringe');
+    }
+    if (projectNotes.divider_multiplier === '' || projectNotes.divider_multiplier == null) {
+      onChange('divider_multiplier', '2');
+    }
+  };
+
+  const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
@@ -178,19 +264,28 @@ export default function ProjectNotesPanel({
     takeUpMode,
     units,
   });
+  const multiPlan = computeMultiProjectPlan({
+    projectNotes,
+    weftPicks,
+    units,
+  });
+  const length = multiEnabled ? multiPlan.lengthInfo : singleLength;
+
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
-    lengthValue: length?.wovenWithTakeUp,
-    lengthInches: length?.wovenWithTakeUpInches,
+    lengthValue: singleLength?.wovenWithTakeUp,
+    lengthInches: singleLength?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
     mode: treadlingMode,
   });
   const repeats = treadling ? Math.max(1, Math.ceil(treadling.total)) : null;
-  const totalPicks = totalPicksNeeded({
-    weftPicks,
-    treadlingRepeats: treadling?.total,
-  });
+  const totalPicks = multiEnabled
+    ? multiPlan.grandTotalPicks
+    : totalPicksNeeded({
+        weftPicks,
+        treadlingRepeats: treadling?.total,
+      });
   const customSeqInfo = parseCustomThreadingSequence(projectNotes.custom_threading_repeat);
   const nonRepeatedInfo = parseNonRepeatedWarpEnds(projectNotes.non_repeated_warp_ends);
   const manualBracketSummary = summarizeManualThreadingBrackets(threadingBrackets, warpEnds, warpColors);
@@ -248,6 +343,7 @@ export default function ProjectNotesPanel({
     totalWarpEnds: threading?.endsNeeded,
     threadingRepeatMode: preferCustomEnds ? 'custom' : repeatMode,
     expandedWarpColors: threading?.expandedColors || null,
+    totalPicksOverride: multiEnabled ? multiPlan.grandTotalPicks : null,
   });
   const breakdown = projectLengthBreakdown({
     warpColorsLength: warpColors.length,
@@ -261,6 +357,7 @@ export default function ProjectNotesPanel({
     totalWarpEnds: threading?.endsNeeded,
     threadingRepeatMode: preferCustomEnds ? 'custom' : repeatMode,
     units,
+    totalPicksOverride: multiEnabled ? multiPlan.grandTotalPicks : null,
   });
 
   const yarnColorsSignature = yarnRows.map((row) => normalizeYarnColor(row.color)).join('|');
@@ -294,6 +391,15 @@ export default function ProjectNotesPanel({
           <h2 className="text-lg font-heading text-foreground">Project Notes</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPrintOpen(true)}
+            className="h-8 rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+          >
+            <Printer className="h-3.5 w-3.5" /> Print Plan
+          </Button>
           <HelpDialog defaultTab="notes" label="Notes help" />
           <UnitToggle
             value={units}
@@ -303,8 +409,29 @@ export default function ProjectNotesPanel({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {INPUTS.map((field) => (
+      {/* Multiple projects on one warp toggle (OFF by default) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/25 px-3 py-2.5">
+        <label
+          htmlFor="pn-multi_project_enabled"
+          className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground"
+        >
+          <Switch
+            id="pn-multi_project_enabled"
+            checked={multiEnabled}
+            onCheckedChange={handleToggleMultiProject}
+          />
+          <span>Multiple projects on one warp</span>
+        </label>
+        <p className="text-[11px] text-muted-foreground">
+          {multiEnabled
+            ? `Shared warp specs above · ${multiPlan.projectCount} project${multiPlan.projectCount === 1 ? '' : 's'} · ${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · Prints Master Sheet + 1 page per project.`
+            : 'Plan a single project (default), or toggle ON to weave towels, scarves, or sets on one continuous warp.'}
+        </p>
+      </div>
+
+      {/* Shared / single-project top inputs */}
+      <div className={multiEnabled ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
+        {(multiEnabled ? SHARED_WARP_INPUTS : INPUTS).map((field) => (
           <div key={field.key} className="space-y-1">
             <Label htmlFor={`pn-${field.key}`} className="text-xs font-medium">
               {field.label(units)}
@@ -321,25 +448,27 @@ export default function ProjectNotesPanel({
         ))}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="space-y-1">
-          <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
-          <div className="flex items-center gap-1.5">
-            <Input
-              id="pn-take_up"
-              value={projectNotes.take_up || ''}
-              onChange={(event) => onChange('take_up', event.target.value)}
-              inputMode="decimal"
-              placeholder={takeUpPlaceholder}
-              className="h-9 rounded-xl text-sm tabular-nums"
-            />
-            <UnitToggle
-              value={takeUpMode}
-              onChange={(value) => onChange('take_up_mode', value)}
-              options={TAKE_UP_OPTIONS}
-            />
+      <div className={multiEnabled ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'}>
+        {!multiEnabled && (
+          <div className="space-y-1">
+            <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                id="pn-take_up"
+                value={projectNotes.take_up || ''}
+                onChange={(event) => onChange('take_up', event.target.value)}
+                inputMode="decimal"
+                placeholder={takeUpPlaceholder}
+                className="h-9 rounded-xl text-sm tabular-nums"
+              />
+              <UnitToggle
+                value={takeUpMode}
+                onChange={(value) => onChange('take_up_mode', value)}
+                options={TAKE_UP_OPTIONS}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="space-y-1">
           <Label htmlFor="pn-threading_repeats" className="text-xs font-medium">Threading repeats</Label>
@@ -495,40 +624,54 @@ export default function ProjectNotesPanel({
           </div>
         ) : null}
 
-        <Calculated
-          label="Length Needed"
-          value={length ? formatLength(length.value, units) : ''}
-          hint="Needed finished length + (fringe × 2) + loom waste + take up"
-        />
-
-        <div className="space-y-1">
-          <Label htmlFor="pn-treadling_repeats" className="text-xs font-medium">Treadling repeats</Label>
-          <div className="flex items-center gap-1.5">
-            <Input
-              id="pn-treadling_repeats"
-              value={getRepeatDisplayValue({ mode: treadlingMode, customValue: projectNotes.treadling_repeats, plan: treadling })}
-              onChange={(event) => onChange('treadling_repeats', event.target.value)}
-              readOnly={treadlingMode !== 'custom'}
-              placeholder={treadlingMode === 'custom' ? '6' : `Add ${settWeftLabel} and length`}
-              className={`h-9 rounded-xl text-sm tabular-nums ${treadlingMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
+        {!multiEnabled && (
+          <>
+            <Calculated
+              label="Length Needed"
+              value={length ? formatLength(length.value, units) : ''}
+              hint="Needed finished length + (fringe × 2) + loom waste + take up"
             />
-            <UnitToggle
-              value={treadlingMode}
-              onChange={(value) => onChange('treadling_repeat_mode', value)}
-              options={REPEAT_MODES}
-            />
-          </div>
-          <p className="text-[11px] leading-tight text-muted-foreground">
-            Auto calculates repeats from {settWeftLabel} and woven length plus take up; Custom uses your count.
-          </p>
-        </div>
 
-        <Calculated
-          label="Total Picks"
-          value={totalPicks ? `${totalPicks.toLocaleString()} picks` : ''}
-          hint="Treadling rows × treadling repeats"
-        />
+            <div className="space-y-1">
+              <Label htmlFor="pn-treadling_repeats" className="text-xs font-medium">Treadling repeats</Label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="pn-treadling_repeats"
+                  value={getRepeatDisplayValue({ mode: treadlingMode, customValue: projectNotes.treadling_repeats, plan: treadling })}
+                  onChange={(event) => onChange('treadling_repeats', event.target.value)}
+                  readOnly={treadlingMode !== 'custom'}
+                  placeholder={treadlingMode === 'custom' ? '6' : `Add ${settWeftLabel} and length`}
+                  className={`h-9 rounded-xl text-sm tabular-nums ${treadlingMode === 'custom' ? '' : 'bg-muted/40 text-muted-foreground'}`}
+                />
+                <UnitToggle
+                  value={treadlingMode}
+                  onChange={(value) => onChange('treadling_repeat_mode', value)}
+                  options={REPEAT_MODES}
+                />
+              </div>
+              <p className="text-[11px] leading-tight text-muted-foreground">
+                Auto calculates repeats from {settWeftLabel} and woven length plus take up; Custom uses your count.
+              </p>
+            </div>
+
+            <Calculated
+              label="Total Picks"
+              value={totalPicks ? `${totalPicks.toLocaleString()} picks` : ''}
+              hint="Treadling rows × treadling repeats"
+            />
+          </>
+        )}
       </div>
+
+      {multiEnabled && (
+        <MultiProjectWarpSection
+          projectNotes={projectNotes}
+          multiPlan={multiPlan}
+          units={units}
+          onChange={onChange}
+          onProjectsChange={(nextProjects) => onChange('warp_projects', nextProjects)}
+        />
+      )}
 
       <div className="space-y-1">
         <span className="text-xs font-medium text-foreground">Reed Sley Plan</span>
@@ -752,6 +895,39 @@ export default function ProjectNotesPanel({
           </div>
         )}
 
+        {multiEnabled && multiPlan.projects.length > 0 && (
+          <div className="rounded-xl border border-border bg-muted/20 p-3 text-xs tabular-nums space-y-1.5">
+            <span className="font-heading text-xs text-foreground">
+              Per-Project Weft Share (Warp is Shared Across All Projects)
+            </span>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {multiPlan.projects.map((p) => {
+                const effWidth = breakdown?.widthInUnits || Number(projectNotes.planned_width) || 0;
+                const projWeftBase = p.totalPicks && effWidth ? p.totalPicks * effWidth : 0;
+                const projWeftOut = projWeftBase
+                  ? isMetric
+                    ? `${formatMeters(projWeftBase / 100)} m`
+                    : `${Math.round(projWeftBase / 36).toLocaleString()} yd`
+                  : '—';
+                return (
+                  <div
+                    key={`weft-share-${p.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5"
+                  >
+                    <span className="truncate font-medium text-foreground">
+                      {p.quantity}× {p.name}
+                    </span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {p.totalPicks ? `${p.totalPicks.toLocaleString()} picks · ` : ''}
+                      <strong className="text-foreground">≈ {projWeftOut}</strong>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <p className="text-[11px] leading-tight text-muted-foreground">
           {isMetric
             ? `EPC, PPC, and Reed DPC use centimeters when units are set to cm. Meterage divides total centimeters needed by 100 to calculate meters; grams are calculated only for stash yarns from their meters-to-grams ratio.`
@@ -761,16 +937,35 @@ export default function ProjectNotesPanel({
 
       <div className="space-y-1">
         <Label htmlFor="pn-more" className="text-xs font-medium">
-          More notes
+          {multiEnabled ? 'Warp-wide & general notes' : 'More notes'}
         </Label>
         <Textarea
           id="pn-more"
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}
-          placeholder="Yarn notes, sett adjustments, wet-finishing steps, or loom reminders..."
+          placeholder={
+            multiEnabled
+              ? 'Shared warp instructions, beaming/tie-on reminders, dye lots, or loom setup notes (put item-specific finishing notes on each project above)...'
+              : 'Yarn notes, sett adjustments, wet-finishing steps, or loom reminders...'
+          }
           className="min-h-[88px] resize-y rounded-xl border-border/60 text-sm focus:border-primary/50"
         />
       </div>
+
+      <WarpPrintPreviewModal
+        open={printOpen}
+        onOpenChange={setPrintOpen}
+        title={title}
+        projectNotes={projectNotes}
+        notes={notes}
+        warpColors={warpColors}
+        weftColors={weftColors}
+        warpEnds={warpEnds}
+        weftPicks={weftPicks}
+        threadingBrackets={threadingBrackets}
+        stash={stash}
+        demoMode={demoMode}
+      />
 
       <Dialog open={stashModalOpen} onOpenChange={setStashModalOpen}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">

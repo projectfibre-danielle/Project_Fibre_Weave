@@ -13,6 +13,7 @@ import {
   Layers,
   Play,
   Plus,
+  Printer,
   Save,
   Sparkles,
   StickyNote,
@@ -25,25 +26,41 @@ import HelpDraftPreview from './HelpDraftPreview';
 function ProjectNotesPreview() {
   return (
     <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
         <div className="flex items-center gap-1.5">
           <StickyNote className="h-3.5 w-3.5 text-primary" />
           <span className="font-heading text-sm text-foreground">Project Notes</span>
         </div>
-        <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5 text-[10px] font-body font-medium">
-          <span className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground">in</span>
-          <span className="px-2 py-0.5 text-muted-foreground">cm</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/10 px-2 py-0.5 text-[10px] font-body font-semibold text-primary">
+            <Printer className="h-2.5 w-2.5" /> Print Plan
+          </span>
+          <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5 text-[10px] font-body font-medium">
+            <span className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground">in</span>
+            <span className="px-2 py-0.5 text-muted-foreground">cm</span>
+          </div>
         </div>
+      </div>
+
+      {/* Multi-project toggle preview */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-2.5 py-1.5 font-body text-[10px]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-3.5 w-6 items-center rounded-full bg-primary p-0.5 justify-end">
+            <span className="h-2.5 w-2.5 rounded-full bg-primary-foreground" />
+          </span>
+          <span className="font-semibold text-foreground">Multiple projects on one warp</span>
+        </div>
+        <span className="text-muted-foreground tabular-nums">Cut &amp; fringe (×2) · 5 seams</span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-body">
         {[
           { label: 'EPI (ends/in)', value: '12' },
-          { label: 'PPI (picks/in)', value: '12' },
           { label: 'Reed DPI (dents/in)', value: '10' },
-          { label: 'Length Needed', value: '88.0 in', calc: true },
-          { label: 'Total Ends', value: '240 ends', calc: true, highlight: true },
-          { label: 'Treadling repeats', value: '26.4x', calc: true },
+          { label: 'Total Ends', value: '96 ends', calc: true },
+          { label: 'Total Warp Length', value: '195.6 in', calc: true, highlight: true },
+          { label: 'Fringe & Dividers', value: '26.0 in', calc: true },
+          { label: 'Grand Total Picks', value: '1,972 picks', calc: true },
         ].map((item) => (
           <div key={item.label} className="space-y-0.5">
             <span className="block text-[10px] font-medium text-muted-foreground">{item.label}</span>
@@ -62,6 +79,19 @@ function ProjectNotesPreview() {
         ))}
       </div>
 
+      {/* Sequence strip preview */}
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/25 px-2.5 py-1.5 text-[10px] font-body tabular-nums text-foreground">
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">Start 3.0 in</span>
+        <span className="text-muted-foreground">→</span>
+        <span className="rounded border border-border bg-card px-1.5 py-0.5 font-medium">2× Hand Towels</span>
+        <span className="text-muted-foreground">→</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">4.0 in seam</span>
+        <span className="text-muted-foreground">→</span>
+        <span className="rounded border border-border bg-card px-1.5 py-0.5 font-medium">4× Tea Towels</span>
+        <span className="text-muted-foreground">→</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">End 3.0 in</span>
+      </div>
+
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1">
           <div className="flex items-center justify-between gap-1">
@@ -73,7 +103,7 @@ function ProjectNotesPreview() {
             </span>
           </div>
           <p className="font-heading text-sm text-foreground">Sley 1-1-1-1-2 ends per dent</p>
-          <p className="font-body text-[10px] text-muted-foreground">Doubles automatically when Double Width is on</p>
+          <p className="font-body text-[10px] text-muted-foreground">Shared across every project on the warp</p>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/30 p-2.5">
@@ -90,7 +120,7 @@ function ProjectNotesPreview() {
             />
             <div className="min-w-0 font-body text-[11px]">
               <p className="font-semibold text-foreground truncate">2/16 Wool · Rosewood Ombré</p>
-              <p className="text-[10px] tabular-nums text-muted-foreground">Need ≈ 380 yd · Stash 448 yd</p>
+              <p className="text-[10px] tabular-nums text-muted-foreground">Warp-wide total · Per-project weft share</p>
             </div>
           </div>
         </div>
@@ -266,10 +296,18 @@ function ExportsPreview() {
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <Save className="h-2.5 w-2.5" /> Save
           </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
+            <Printer className="h-2.5 w-2.5" /> Print Plan
+          </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
             <Download className="h-2.5 w-2.5" /> Export
           </span>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-2.5 py-1.5 font-body text-[10px]">
+        <span className="font-semibold text-foreground">Multi-project printing:</span>
+        <span className="text-muted-foreground">Page 1: Master Sheet · Page 2+: 1 separate sheet per project</span>
       </div>
 
       <div className="rounded-xl border border-[#e8d5e0] bg-white p-3 space-y-2 text-[#2d1f3d]">

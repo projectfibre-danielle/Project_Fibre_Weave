@@ -223,6 +223,13 @@ create table if not exists public.weaving_drafts (
   threading_repeat_mode text not null default 'auto' check (threading_repeat_mode in ('auto', 'custom')),
   treadling_repeats text default '',
   treadling_repeat_mode text not null default 'auto' check (treadling_repeat_mode in ('auto', 'custom')),
+  multi_project_enabled boolean not null default false,
+  outer_fringe_start text default '',
+  outer_fringe_end text default '',
+  divider_mode text not null default 'cut_fringe' check (divider_mode in ('none', 'fixed', 'cut_fringe', 'custom')),
+  divider_length text default '',
+  divider_multiplier text default '2',
+  warp_projects jsonb not null default '[]'::jsonb,
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now()
 );
@@ -341,6 +348,13 @@ create table if not exists public.draft_revisions (
   threading_repeat_mode text not null default 'auto' check (threading_repeat_mode in ('auto', 'custom')),
   treadling_repeats text default '',
   treadling_repeat_mode text not null default 'auto' check (treadling_repeat_mode in ('auto', 'custom')),
+  multi_project_enabled boolean not null default false,
+  outer_fringe_start text default '',
+  outer_fringe_end text default '',
+  divider_mode text not null default 'cut_fringe' check (divider_mode in ('none', 'fixed', 'cut_fringe', 'custom')),
+  divider_length text default '',
+  divider_multiplier text default '2',
+  warp_projects jsonb not null default '[]'::jsonb,
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now()
 );

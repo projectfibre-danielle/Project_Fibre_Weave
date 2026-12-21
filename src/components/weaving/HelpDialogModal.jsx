@@ -41,7 +41,7 @@ const SECTIONS = [
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
           'Click Turn Draft in the toolbar to mirror the draft, rotate it counterclockwise three times (turning warp into weft and weft into warp), and invert the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted) — accurately handling rising-shed, sinking-shed, countermarch (O/X), and multi-treadle combination picks. Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
           'Click Mirror / Flip in the toolbar to open the selection modal and reverse Warp Colors, Threading, Weft Colors, and/or Treadling independently in place (with Select All and Clear shortcuts). Mirror / Flip leaves shaft assignments, tie-ups, and countermarch raised/sunk mappings intact and supports Undo / Redo.',
-          'Try the Editor without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, the full drawing grids, and live Project Notes (Reed Sley Plan and Yardage Calculator). Demo mode runs strictly in browser memory with no saving, .wif / PNG exports, or account storage.',
+          'Try the Editor without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, live Project Notes (Reed Sley Plan and Yardage Calculator), the "Multiple projects on one warp" toggle (pre-seeded with 2× Hand Towels + 4× Tea Towels), and the Print Plan preview. Demo mode runs strictly in browser memory — Save, .wif / Liftplan, and PNG exports stay hidden until you sign in.',
         ],
       },
     ],
@@ -102,14 +102,25 @@ const SECTIONS = [
     id: 'notes',
     label: 'Project Notes',
     appPreview: 'notes',
-    caption: 'Project Notes panel inside the Editor: live calculations for Length Needed, Total Ends, Reed Sley Plan, and Yarns Used.',
+    caption: 'Project Notes panel inside the Editor: single-project defaults with an optional "Multiple projects on one warp" toggle, fringe/divider spacing modes, roll-up totals, Reed Sley Plan, Yarns Used, and Print Plan.',
     groups: [
       {
         title: 'Sett, dimensions, fringe, waste & take-up',
         tips: [
           'Choose inches (in) or centimeters (cm) at the top right of Project Notes. Selecting in uses EPI, PPI, Reed DPI, and Yardage (inches ÷ 36 = yards); selecting cm switches to EPC, PPC, Reed DPC, and Meterage (centimeters ÷ 100 = meters).',
-          'Enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
+          'Single-project mode is the default: enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
           'Once sett, reed dents, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
+        ],
+      },
+      {
+        title: 'Multiple projects on one warp',
+        tips: [
+          'Toggle "Multiple projects on one warp" ON at the top of Project Notes to plan towels, scarves, runners, or samples sharing the same warp. Single-project drafts stay backwards-compatible — toggling ON seeds Project 1 and outer fringe from your existing fields without losing data.',
+          'Shared warp specs stay at the top: EPI/EPC, Reed DPI/DPC, Reed Length, Planned Weaving Width, Estimated Loom Waste, optional Default PPI/PPC, Threading repeats (Auto/Custom), Total Ends, and Reed Sley Plan.',
+          'Add, remove, and reorder projects using the Up / Down controls to match the order on your loom. Each project supports a name, quantity, finished length per piece, optional PPI/PPC override, optional take-up override (% / in / cm), Auto/Custom treadling repeats, calculated picks, and per-project finishing notes.',
+          'Choose flexible Fringe & Between-Project Spacing instead of assuming a single ×2: set independent Start Fringe (outer) and End Fringe (outer), plus a divider mode — None, Fixed gap, Cut & fringe (×2), or Custom multiplier. Seams equal total pieces across all projects minus 1.',
+          'Roll-up totals sum woven length, per-project take-up, outer fringe, dividers, and single-warp loom waste into Total Warp Length and Grand Total Picks. Yarns Used tracks warp-wide totals alongside a Per-Project Weft Share summary, while More notes holds warp-wide instructions separately from each project’s finishing notes.',
+          'Click Print Plan inside Project Notes to preview and print a Warp Summary / Master Sheet on page 1 followed by each project on its own separate sheet.',
         ],
       },
       {
@@ -127,7 +138,7 @@ const SECTIONS = [
           'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count, paste a custom threading sequence, and add any non-repeated border/lead-in warp ends — or bracket a repeat directly on the grid leaving edge threads outside.',
           'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage (or meterage in cm mode); grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
           'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
-          'Use More notes at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and prints on your PNG export.',
+          'Use More notes (or Warp-wide & general notes in multi-project mode) at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and appears on your prints and PNG export.',
         ],
       },
     ],
@@ -220,13 +231,21 @@ const SECTIONS = [
     id: 'exports',
     label: 'Exports',
     appPreview: 'exports',
-    caption: 'Editor toolbar (Home → Library, Mirror / Flip, File (.wif / Liftplan .wif), History, Save, Export) plus the printable PNG pattern sheet generated by Project Fibre: Weave.',
+    caption: 'Editor toolbar (Home → Library, Mirror / Flip, File (.wif / Liftplan .wif), History, Save, Export), Project Notes Print Plan preview, and the printable PNG pattern sheet.',
     groups: [
       {
         title: 'Saving drafts & Revision History',
         tips: [
-          'Click Save (or press ⌘S / Ctrl+S) to save your draft, Project Notes, and repeats to your Library.',
+          'Click Save (or press ⌘S / Ctrl+S) to save your draft, Project Notes (including any multi-project warp setup), and repeats to your Library.',
           'Every save records a timestamped snapshot under History in the Editor toolbar so you can restore an earlier version anytime.',
+        ],
+      },
+      {
+        title: 'Separate printable pages (Print Plan)',
+        tips: [
+          'Click Print Plan in Project Notes to open the Print Preview before sending to your printer or saving as PDF.',
+          'For single-project drafts, Print Plan outputs one clean project sheet with sett, reed sley plan, yardage/meterage, notes, and ruled lines for handwritten loom notes.',
+          'For multi-project warps, Print Plan outputs a Warp Summary / Master Sheet on Page 1 (shared warp specs, reed sley plan, spacing formula, sequence strip, roll-up totals, overview table, and warp-wide yarns), followed by each project on its own separate printable page with math breakdown, repeats/picks, spacing before/after, estimated weft share, finishing notes, piece check-off boxes, and loom note lines.',
         ],
       },
       {
@@ -234,10 +253,10 @@ const SECTIONS = [
         tips: [
           'Choose File → Save as .wif to download a standards-compliant WIF 1.1 file ([WEAVING], [COLOR TABLE], [THREADING], [TIEUP], [TREADLING], [TEXT], and [NOTES]) that opens cleanly across desktop and tablet weaving software. Multi-peddle picks are written as comma-separated treadle lists (for example, 1=1,3).',
           'Choose File → Save as Liftplan (.wif) to export a standards-compliant WIF 1.1 Liftplan file (*_liftplan.wif) using [LIFTPLAN] and Rising Shed=1 (omitting [TIEUP] and [TREADLING]). Each pick explicitly lists the lifted shafts — automatically combining multi-treadle picks and converting sinking-shaft and countermarch (O/X) drafts for dobby and table looms.',
-          'Both WIF 1.1 exports also store Project Fibre: Weave state (double-width mode, Fold side, T / B treadle toggles, marled/ombré colors, repeat brackets, Project Notes, and full multiline notes) so re-importing restores everything cleanly. Liftplan exports re-import as rising-shed drafts so the woven cloth matches identically.',
+          'Both WIF 1.1 exports also store Project Fibre: Weave state (double-width mode, Fold side, T / B treadle toggles, marled/ombré colors, repeat brackets, Project Notes including multi-project warp fields, and full multiline notes) so re-importing restores everything cleanly. Liftplan exports re-import as rising-shed drafts so the woven cloth matches identically.',
           'Import standard WIF 1.1 files — including external [LIFTPLAN] drafts — from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library. External liftplan drafts with up to 18 unique lifts map to treadles; larger ones switch to direct tie-up + Multi-peddle automatically.',
-          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including Top-Right / Bottom-Left split drawdown, Fold / Selvedge edge labels, and per-pick shuttle arrows when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes.',
-          'In Local Demo Mode (/try), Save, .wif export, Liftplan export, and PNG export are hidden until you sign in.',
+          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including Top-Right / Bottom-Left split drawdown, Fold / Selvedge edge labels, and per-pick shuttle arrows when Double Width is active), yarn colors, repeat brackets, loom badges, and Project Notes (summarizing multi-project warps when enabled).',
+          'In Local Demo Mode (/try), Print Plan works locally in your browser so you can test single- and multi-project print layouts anytime, while Save, .wif export, Liftplan export, and PNG export remain hidden until you sign in.',
         ],
       },
     ],

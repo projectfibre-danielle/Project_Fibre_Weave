@@ -125,6 +125,226 @@ export function treadlingRepeatPlan({ ppi, lengthValue, lengthInches, weftPicks,
   return { total, full, partial: total - full };
 }
 
+export const DIVIDER_MODES = ['none', 'fixed', 'cut_fringe', 'custom'];
+
+export const DIVIDER_MODE_LABELS = {
+  none: 'None',
+  fixed: 'Fixed gap',
+  cut_fringe: 'Cut & fringe (×2)',
+  custom: 'Custom multiplier',
+};
+
+let projectSeq = 0;
+export function createWarpProject(overrides = {}) {
+  projectSeq += 1;
+  const id = overrides.id || `wp_${Date.now().toString(36)}_${projectSeq}_${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    name: '',
+    quantity: '1',
+    ppi: '',
+    planned_length: '',
+    take_up: '',
+    take_up_mode: 'percent',
+    treadling_repeat_mode: 'auto',
+    treadling_repeats: '',
+    notes: '',
+    ...overrides,
+  };
+}
+
+export function normalizeWarpProjects(rawProjects) {
+  if (!Array.isArray(rawProjects)) return [];
+  return rawProjects
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) =>
+      createWarpProject({
+        ...item,
+        id: item.id || `wp_legacy_${idx + 1}`,
+        name: String(item.name ?? ''),
+        quantity: String(item.quantity ?? '1'),
+        ppi: item.ppi != null ? String(item.ppi) : '',
+        planned_length: item.planned_length != null ? String(item.planned_length) : '',
+        take_up: item.take_up != null ? String(item.take_up) : '',
+        take_up_mode: TAKE_UP_MODES.includes(item.take_up_mode) ? item.take_up_mode : 'percent',
+        treadling_repeat_mode: item.treadling_repeat_mode === 'custom' ? 'custom' : 'auto',
+        treadling_repeats: item.treadling_repeats != null ? String(item.treadling_repeats) : '',
+        notes: String(item.notes ?? ''),
+      })
+    );
+}
+
+// Compute roll-up warp length, spacing, per-project repeats/picks, and breakdown
+// for a warp carrying multiple projects (possibly with quantities and PPI overrides).
+export function computeMultiProjectPlan({
+  projectNotes = {},
+  weftPicks = 0,
+  units: unitsOverride,
+} = {}) {
+  const units = unitsOverride || projectNotes.units || 'in';
+  const defaultPpi = num(projectNotes.ppi);
+  const defaultTakeUp = num(projectNotes.take_up) ?? 0;
+  const defaultTakeUpMode = TAKE_UP_MODES.includes(projectNotes.take_up_mode)
+    ? projectNotes.take_up_mode
+    : 'percent';
+  const waste = Math.max(0, num(projectNotes.loom_waste) || 0);
+
+  // Outer fringe falls back to legacy single-project `fringe` only when empty/unset.
+  const hasExplicitStart = projectNotes.outer_fringe_start !== '' && projectNotes.outer_fringe_start != null;
+  const hasExplicitEnd = projectNotes.outer_fringe_end !== '' && projectNotes.outer_fringe_end != null;
+  const legacyFringe = Math.max(0, num(projectNotes.fringe) || 0);
+  const outerStart = Math.max(0, hasExplicitStart ? (num(projectNotes.outer_fringe_start) || 0) : legacyFringe);
+  const outerEnd = Math.max(0, hasExplicitEnd ? (num(projectNotes.outer_fringe_end) || 0) : legacyFringe);
+  const outerFringeTotal = outerStart + outerEnd;
+
+  const dividerMode = DIVIDER_MODES.includes(projectNotes.divider_mode)
+    ? projectNotes.divider_mode
+    : 'cut_fringe';
+  const dividerBase = Math.max(0, num(projectNotes.divider_length) || 0);
+  const rawMultiplier = num(projectNotes.divider_multiplier);
+  const dividerMultiplier =
+    dividerMode === 'none'
+      ? 0
+      : dividerMode === 'fixed'
+        ? 1
+        : dividerMode === 'cut_fringe'
+          ? 2
+          : Math.max(0, rawMultiplier !== null ? rawMultiplier : 2);
+  const dividerPerSeam = dividerMode === 'none' ? 0 : dividerBase * dividerMultiplier;
+
+  const rawList = Array.isArray(projectNotes.warp_projects) ? projectNotes.warp_projects : [];
+  const projects = rawList.map((raw, index) => {
+    const qtyRaw = Math.round(num(raw.quantity) ?? 1);
+    const quantity = Math.max(1, Number.isFinite(qtyRaw) ? qtyRaw : 1);
+    const wovenPerPiece = Math.max(0, num(raw.planned_length) || 0);
+    const hasLength = wovenPerPiece > 0;
+
+    const hasTakeUpOverride = raw.take_up !== '' && raw.take_up != null;
+    const takeUpMode = hasTakeUpOverride
+      ? (TAKE_UP_MODES.includes(raw.take_up_mode) ? raw.take_up_mode : 'percent')
+      : defaultTakeUpMode;
+    const takeUpEntered = hasTakeUpOverride ? (num(raw.take_up) || 0) : defaultTakeUp;
+    const takeUpPerPiece = hasLength
+      ? (takeUpMode === 'percent'
+          ? wovenPerPiece * (takeUpEntered / 100)
+          : (convertLength(takeUpEntered, takeUpMode, units) || 0))
+      : 0;
+    const wovenWithTakeUpPerPiece = wovenPerPiece + takeUpPerPiece;
+
+    const hasPpiOverride = raw.ppi !== '' && raw.ppi != null && num(raw.ppi) > 0;
+    const effectivePpi = hasPpiOverride ? num(raw.ppi) : (defaultPpi && defaultPpi > 0 ? defaultPpi : null);
+
+    const repeatMode = raw.treadling_repeat_mode === 'custom' ? 'custom' : 'auto';
+    const treadling = treadlingRepeatPlan({
+      ppi: effectivePpi,
+      lengthValue: hasLength ? wovenWithTakeUpPerPiece : null,
+      lengthInches: hasLength ? toInches(wovenWithTakeUpPerPiece, units) : null,
+      weftPicks,
+      customCount: raw.treadling_repeats,
+      mode: repeatMode,
+    });
+    const picksPerPiece = totalPicksNeeded({
+      weftPicks,
+      treadlingRepeats: treadling?.total,
+    });
+    const totalPicks = picksPerPiece
+      ? picksPerPiece * quantity
+      : (effectivePpi && hasLength ? Math.round(effectivePpi * wovenWithTakeUpPerPiece * quantity) : null);
+
+    const totalWoven = wovenPerPiece * quantity;
+    const totalTakeUp = takeUpPerPiece * quantity;
+    const totalWovenWithTakeUp = wovenWithTakeUpPerPiece * quantity;
+    const internalSeams = Math.max(0, quantity - 1);
+    const internalDividerTotal = internalSeams * dividerPerSeam;
+
+    return {
+      index,
+      id: raw.id || `wp_${index + 1}`,
+      name: String(raw.name || '').trim() || `Project ${index + 1}`,
+      rawName: String(raw.name || ''),
+      quantity,
+      hasLength,
+      wovenPerPiece,
+      takeUpMode,
+      takeUpEntered,
+      hasTakeUpOverride,
+      takeUpPerPiece,
+      wovenWithTakeUpPerPiece,
+      totalWoven,
+      totalTakeUp,
+      totalWovenWithTakeUp,
+      effectivePpi,
+      isPpiOverride: hasPpiOverride,
+      repeatMode,
+      customRepeats: raw.treadling_repeats || '',
+      treadling,
+      picksPerPiece,
+      totalPicks,
+      internalSeams,
+      internalDividerTotal,
+      spaceBefore: index === 0 ? outerStart : dividerPerSeam,
+      spaceAfter: index === rawList.length - 1 ? outerEnd : dividerPerSeam,
+      notes: String(raw.notes || ''),
+      raw,
+    };
+  });
+
+  const totalPieces = projects.reduce((sum, p) => sum + p.quantity, 0);
+  const seamCount = Math.max(0, totalPieces - 1);
+  const dividerTotal = seamCount * dividerPerSeam;
+  const totalWoven = projects.reduce((sum, p) => sum + p.totalWoven, 0);
+  const totalTakeUp = projects.reduce((sum, p) => sum + p.totalTakeUp, 0);
+  const totalWovenWithTakeUp = projects.reduce((sum, p) => sum + p.totalWovenWithTakeUp, 0);
+  const totalWarpLength = totalWovenWithTakeUp + dividerTotal + outerFringeTotal + waste;
+  const grandTotalPicks = projects.reduce((sum, p) => sum + (p.totalPicks || 0), 0);
+  const hasAnyLength = projects.some((p) => p.hasLength);
+  const hasAnyPicks = projects.some((p) => p.totalPicks && p.totalPicks > 0);
+
+  const lengthInfo = hasAnyLength && totalWarpLength > 0
+    ? {
+        units,
+        value: totalWarpLength,
+        inches: toInches(totalWarpLength, units),
+        cm: toCm(totalWarpLength, units),
+        woven: totalWoven,
+        fringeEach: outerStart,
+        fringeTotal: outerFringeTotal,
+        outerStart,
+        outerEnd,
+        dividerTotal,
+        waste,
+        takeUp: totalTakeUp,
+        wovenWithTakeUp: totalWovenWithTakeUp,
+        wovenWithTakeUpInches: toInches(totalWovenWithTakeUp, units),
+        wovenWithTakeUpCm: toCm(totalWovenWithTakeUp, units),
+      }
+    : null;
+
+  return {
+    units,
+    projects,
+    projectCount: projects.length,
+    totalPieces,
+    seamCount,
+    outerStart,
+    outerEnd,
+    outerFringeTotal,
+    dividerMode,
+    dividerBase,
+    dividerMultiplier,
+    dividerPerSeam,
+    dividerTotal,
+    waste,
+    totalWoven,
+    totalTakeUp,
+    totalWovenWithTakeUp,
+    totalWarpLength: hasAnyLength ? totalWarpLength : 0,
+    grandTotalPicks: hasAnyPicks ? grandTotalPicks : null,
+    hasAnyLength,
+    lengthInfo,
+  };
+}
+
 export const FIBERS = ['wool', 'alpaca', 'mohair', 'silk', 'cotton', 'linen', 'hemp', 'bamboo', 'synthetic', 'blend', 'other'];
 export const CONSTRUCTIONS = ['single', '2-ply', '3-ply', '4-ply', 'cable'];
 
@@ -276,6 +496,7 @@ export function yarnUsage({
   lengthNeededInches, wovenLengthInches, lengthNeededCm, wovenLengthCm,
   threadingRepeats, treadlingRepeats: repeatCount,
   totalWarpEnds, threadingRepeatMode = 'auto', expandedWarpColors = null,
+  totalPicksOverride = null,
 }) {
   const effectiveWarpColors =
     Array.isArray(expandedWarpColors) && expandedWarpColors.length > 0
@@ -324,7 +545,12 @@ export function yarnUsage({
       : explicitEnds && explicitEnds > 0
         ? explicitEnds
         : warpColors.length * threadRepeats;
-  const totalPicks = picksPerUnit && wovenInUnits ? picksPerUnit * wovenInUnits : weftColors.length * (num(repeatCount) || 1);
+  const explicitPicks = num(totalPicksOverride);
+  const totalPicks = explicitPicks && explicitPicks > 0
+    ? explicitPicks
+    : picksPerUnit && wovenInUnits
+      ? picksPerUnit * wovenInUnits
+      : weftColors.length * (num(repeatCount) || 1);
   const effectiveWidth = preferCustomEnds
     ? (endsPerUnit && totalEnds ? totalEnds / endsPerUnit : widthInUnits)
     : (widthInUnits || (endsPerUnit && explicitEnds ? explicitEnds / endsPerUnit : null));
@@ -410,6 +636,7 @@ export function projectLengthBreakdown({
   totalWarpEnds,
   threadingRepeatMode = 'auto',
   units = 'in',
+  totalPicksOverride = null,
 }) {
   const isMetric = units === 'cm';
   const widthInUnits = num(plannedWidth);
@@ -440,9 +667,12 @@ export function projectLengthBreakdown({
   if (!lengthInUnits || lengthInUnits <= 0) return null;
   if ((!effectiveWidth || effectiveWidth <= 0) && (!explicitEnds || explicitEnds <= 0)) return null;
 
-  const totalPicks = picksPerUnit && wovenInUnits
-    ? picksPerUnit * wovenInUnits
-    : weftColorsLength * (num(repeatCount) || 1);
+  const explicitPicks = num(totalPicksOverride);
+  const totalPicks = explicitPicks && explicitPicks > 0
+    ? explicitPicks
+    : picksPerUnit && wovenInUnits
+      ? picksPerUnit * wovenInUnits
+      : weftColorsLength * (num(repeatCount) || 1);
 
   if (!totalEnds && !totalPicks) return null;
 

@@ -505,4 +505,59 @@
   }
 }
 
+/* Printable warp planning sheets (rendered via body portal while Print Preview is open) */
+.pfw-print-root {
+  display: none;
+}
 
+@media print {
+  @page {
+    margin: 0.55in;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #2d1f3d !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.pfw-printing > :not(.pfw-print-root) {
+    display: none !important;
+  }
+
+  body.pfw-printing > .pfw-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #2d1f3d !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .pfw-print-page {
+    background: #ffffff !important;
+    color: #2d1f3d !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pfw-print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+}

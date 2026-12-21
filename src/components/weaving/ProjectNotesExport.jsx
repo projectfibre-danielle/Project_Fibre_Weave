@@ -1,6 +1,15 @@
 import React from 'react';
 import {
-  formatLength, formatMeters, gramsFor, lengthNeeded, treadlingRepeatPlan, unitLabel, yarnSpec, yarnUsage,
+  DIVIDER_MODE_LABELS,
+  computeMultiProjectPlan,
+  formatLength,
+  formatMeters,
+  gramsFor,
+  lengthNeeded,
+  treadlingRepeatPlan,
+  unitLabel,
+  yarnSpec,
+  yarnUsage,
 } from '@/lib/projectMath';
 import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
@@ -26,20 +35,29 @@ export default function ProjectNotesExport({
   threadingBrackets = [],
 }) {
   const units = projectNotes.units || 'in';
+  const isMetric = units === 'cm';
+  const unitShort = unitLabel(units);
   const takeUpMode = projectNotes.take_up_mode || 'percent';
+  const multiEnabled = Boolean(projectNotes.multi_project_enabled);
 
-  const length = lengthNeeded({
+  const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode,
     units,
   });
-  const isMetric = units === 'cm';
+  const multiPlan = computeMultiProjectPlan({
+    projectNotes,
+    weftPicks,
+    units,
+  });
+  const length = multiEnabled ? multiPlan.lengthInfo : singleLength;
+
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
-    lengthValue: length?.wovenWithTakeUp,
-    lengthInches: length?.wovenWithTakeUpInches,
+    lengthValue: singleLength?.wovenWithTakeUp,
+    lengthInches: singleLength?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
     mode: projectNotes.treadling_repeat_mode,
@@ -82,24 +100,31 @@ export default function ProjectNotesExport({
     lengthNeededCm: length?.cm,
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: treadling?.total ?? projectNotes.treadling_repeats,
+    treadlingRepeats: multiEnabled ? undefined : (treadling?.total ?? projectNotes.treadling_repeats),
     totalWarpEnds: threading?.endsNeeded,
     threadingRepeatMode: preferCustomEnds ? 'custom' : (projectNotes.threading_repeat_mode || 'auto'),
     expandedWarpColors: threading?.expandedColors || null,
+    totalPicksOverride: multiEnabled ? multiPlan.grandTotalPicks : null,
   });
 
-  const rows = ROWS
-    .filter((row) => (projectNotes[row.key] || '').trim())
+  const activeRowDefs = multiEnabled
+    ? ROWS.filter((row) => row.key !== 'planned_length' && row.key !== 'take_up')
+    : ROWS;
+  const rows = activeRowDefs
+    .filter((row) => String(projectNotes[row.key] || '').trim())
     .map((row) => {
       const raw = projectNotes[row.key];
+      const baseLabel = multiEnabled && row.key === 'ppi'
+        ? (isMetric ? 'Default PPC' : 'Default PPI')
+        : row.label(units);
       const value = row.length
-        ? `${raw} ${unitLabel(units)}`
+        ? `${raw} ${unitShort}`
         : row.key === 'take_up' && takeUpMode !== 'percent'
           ? `${raw} ${unitLabel(takeUpMode)}`
           : row.key === 'take_up'
             ? `${raw}%`
             : raw;
-      return { label: row.label(units), value };
+      return { label: baseLabel, value };
     });
 
   // The reed sleying plan sits right under the reed it comes from.
@@ -129,7 +154,21 @@ export default function ProjectNotesExport({
     else rows.push(sleyRow);
   }
 
-  if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  if (multiEnabled) {
+    rows.push({
+      label: 'Outer fringe',
+      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort} start + ${multiPlan.outerEnd.toFixed(1)} ${unitShort} end`,
+    });
+    rows.push({
+      label: 'Divider mode',
+      value: multiPlan.dividerMode === 'none'
+        ? 'None'
+        : `${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${formatLength(multiPlan.dividerTotal, units)} (${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'})`,
+    });
+    if (length) rows.push({ label: 'Total warp length', value: formatLength(length.value, units) });
+  } else if (length) {
+    rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  }
   if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
   if (threading?.repeatLength && (threading.isCustom || threading.nonRepeatedEnds > 0)) {
     rows.push({ label: 'Repeat length', value: `${threading.repeatLength} ends` });
@@ -138,9 +177,16 @@ export default function ProjectNotesExport({
     rows.push({ label: 'Non-repeated ends', value: `${threading.nonRepeatedEnds} ends` });
   }
   if (threading?.endsNeeded) rows.push({ label: 'Total ends', value: `${threading.endsNeeded} ends` });
-  if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
+  if (multiEnabled) {
+    if (multiPlan.grandTotalPicks) {
+      rows.push({ label: 'Grand total picks', value: `${multiPlan.grandTotalPicks.toLocaleString()} picks` });
+    }
+  } else if (treadlingDisplay) {
+    rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
+  }
 
-  if (!rows.length && !notes.trim() && !yarns.length) return null;
+  const hasMultiProjects = multiEnabled && multiPlan.projects.length > 0;
+  if (!rows.length && !notes.trim() && !yarns.length && !hasMultiProjects) return null;
 
   // Two columns of labels keep the printed notes wide and short.
   const half = Math.ceil(rows.length / 2);
@@ -185,6 +231,24 @@ export default function ProjectNotesExport({
               ))}
             </div>
           ))}
+        </div>
+      )}
+
+      {hasMultiProjects && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#8a7080' }}>
+            Projects on this warp ({multiPlan.totalPieces} pieces)
+          </div>
+          <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
+            {multiPlan.projects.map((p, idx) => (
+              <div key={p.id}>
+                <strong>{idx + 1}. {p.quantity}× {p.name}</strong>
+                {p.hasLength ? ` · ${formatLength(p.wovenPerPiece, units)} each` : ''}
+                {p.effectivePpi ? ` · ${p.effectivePpi} ${isMetric ? 'PPC' : 'PPI'}${p.isPpiOverride ? ' (override)' : ''}` : ''}
+                {p.totalPicks ? ` · ${p.totalPicks.toLocaleString()} picks` : ''}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

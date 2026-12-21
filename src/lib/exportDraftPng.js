@@ -1,5 +1,7 @@
 import { normalizeYarnColor, parseYarnEffect } from '@/lib/yarnEffects';
 import {
+  DIVIDER_MODE_LABELS,
+  computeMultiProjectPlan,
   formatLength,
   formatMeters,
   lengthNeeded,
@@ -235,9 +237,12 @@ function buildNotesData({
   stash = [],
 }) {
   const units = projectNotes.units || 'in';
+  const isMetric = units === 'cm';
+  const unitShort = unitLabel(units);
   const takeUpMode = projectNotes.take_up_mode || 'percent';
+  const multiEnabled = Boolean(projectNotes.multi_project_enabled);
 
-  const length = lengthNeeded({
+  const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
@@ -245,11 +250,17 @@ function buildNotesData({
     takeUpMode,
     units,
   });
-  const isMetric = units === 'cm';
+  const multiPlan = computeMultiProjectPlan({
+    projectNotes,
+    weftPicks,
+    units,
+  });
+  const length = multiEnabled ? multiPlan.lengthInfo : singleLength;
+
   const treadling = treadlingRepeatPlan({
     ppi: projectNotes.ppi,
-    lengthValue: length?.wovenWithTakeUp,
-    lengthInches: length?.wovenWithTakeUpInches,
+    lengthValue: singleLength?.wovenWithTakeUp,
+    lengthInches: singleLength?.wovenWithTakeUpInches,
     weftPicks,
     customCount: projectNotes.treadling_repeats,
     mode: projectNotes.treadling_repeat_mode,
@@ -293,30 +304,40 @@ function buildNotesData({
     lengthNeededCm: length?.cm,
     wovenLengthCm: length?.wovenWithTakeUpCm,
     threadingRepeats: threading?.total ?? projectNotes.threading_repeats,
-    treadlingRepeats: treadling?.total ?? projectNotes.treadling_repeats,
+    treadlingRepeats: multiEnabled ? undefined : (treadling?.total ?? projectNotes.treadling_repeats),
     totalWarpEnds: threading?.endsNeeded,
     threadingRepeatMode: preferCustomEnds ? 'custom' : (projectNotes.threading_repeat_mode || 'auto'),
     expandedWarpColors: threading?.expandedColors || null,
+    totalPicksOverride: multiEnabled ? multiPlan.grandTotalPicks : null,
   });
 
-  const defs = [
-    { key: 'epi', label: isMetric ? 'EPC' : 'EPI' },
-    { key: 'ppi', label: isMetric ? 'PPC' : 'PPI' },
-    { key: 'reed_dpi', label: isMetric ? 'Reed DPC' : 'Reed DPI' },
-    { key: 'reed_length', label: 'Reed length', length: true },
-    { key: 'planned_width', label: 'Planned weaving width', length: true },
-    { key: 'planned_length', label: 'Needed finished length', length: true },
-    { key: 'fringe', label: 'Fringe (each end)', length: true },
-    { key: 'loom_waste', label: 'Estimated loom waste', length: true },
-    { key: 'take_up', label: 'Estimated take up' },
-  ];
+  const defs = multiEnabled
+    ? [
+        { key: 'epi', label: isMetric ? 'EPC' : 'EPI' },
+        { key: 'ppi', label: isMetric ? 'Default PPC' : 'Default PPI' },
+        { key: 'reed_dpi', label: isMetric ? 'Reed DPC' : 'Reed DPI' },
+        { key: 'reed_length', label: 'Reed length', length: true },
+        { key: 'planned_width', label: 'Planned weaving width', length: true },
+        { key: 'loom_waste', label: 'Estimated loom waste', length: true },
+      ]
+    : [
+        { key: 'epi', label: isMetric ? 'EPC' : 'EPI' },
+        { key: 'ppi', label: isMetric ? 'PPC' : 'PPI' },
+        { key: 'reed_dpi', label: isMetric ? 'Reed DPC' : 'Reed DPI' },
+        { key: 'reed_length', label: 'Reed length', length: true },
+        { key: 'planned_width', label: 'Planned weaving width', length: true },
+        { key: 'planned_length', label: 'Needed finished length', length: true },
+        { key: 'fringe', label: 'Fringe (each end)', length: true },
+        { key: 'loom_waste', label: 'Estimated loom waste', length: true },
+        { key: 'take_up', label: 'Estimated take up' },
+      ];
 
   const rows = defs
     .filter((row) => String(projectNotes[row.key] || '').trim())
     .map((row) => {
       const raw = projectNotes[row.key];
       const value = row.length
-        ? `${raw} ${unitLabel(units)}`
+        ? `${raw} ${unitShort}`
         : row.key === 'take_up' && takeUpMode !== 'percent'
           ? `${raw} ${unitLabel(takeUpMode)}`
           : row.key === 'take_up'
@@ -353,7 +374,21 @@ function buildNotesData({
     else rows.push(sleyRow);
   }
 
-  if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  if (multiEnabled) {
+    rows.push({
+      label: 'Outer fringe',
+      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort} start + ${multiPlan.outerEnd.toFixed(1)} ${unitShort} end`,
+    });
+    rows.push({
+      label: 'Between-project',
+      value: multiPlan.dividerMode === 'none'
+        ? 'None'
+        : `${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${formatLength(multiPlan.dividerTotal, units)} (${multiPlan.seamCount} seams)`,
+    });
+    if (length) rows.push({ label: 'Total warp length', value: formatLength(length.value, units) });
+  } else if (length) {
+    rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  }
   if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
   if (threading?.repeatLength && (threading.isCustom || threading.nonRepeatedEnds > 0)) {
     rows.push({ label: 'Repeat length', value: `${threading.repeatLength} ends` });
@@ -362,8 +397,20 @@ function buildNotesData({
     rows.push({ label: 'Non-repeated ends', value: `${threading.nonRepeatedEnds} ends` });
   }
   if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends` });
-  if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
-  if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
+  if (multiEnabled) {
+    if (multiPlan.grandTotalPicks) {
+      rows.push({ label: 'Grand Total Picks', value: `${multiPlan.grandTotalPicks.toLocaleString()} picks` });
+    }
+    if (multiPlan.projects.length > 0) {
+      const listSummary = multiPlan.projects
+        .map((p) => `${p.quantity}× ${p.name}${p.hasLength ? ` (${p.wovenPerPiece}${unitShort}` : ''}${p.effectivePpi ? `${p.hasLength ? ', ' : ' ('}${p.effectivePpi} ${isMetric ? 'PPC' : 'PPI'})` : (p.hasLength ? ')' : '')}`)
+        .join(' · ');
+      rows.push({ label: `Projects (${multiPlan.totalPieces} pcs)`, value: listSummary });
+    }
+  } else {
+    if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
+    if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
+  }
 
   return { units, rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
 }

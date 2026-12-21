@@ -42,6 +42,16 @@ const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
 const TREADLE_LAYERS_STORAGE_PREFIX = 'pfw:treadle-layers:';
 const FOLD_SIDE_STORAGE_PREFIX = 'pfw:fold-side:';
 const CUSTOM_THREADING_EXTRAS_PREFIX = 'pfw:custom-threading-extras:';
+const MULTI_PROJECT_STORAGE_PREFIX = 'pfw:multi-project:';
+const MULTI_PROJECT_KEYS = [
+  'multi_project_enabled',
+  'outer_fringe_start',
+  'outer_fringe_end',
+  'divider_mode',
+  'divider_length',
+  'divider_multiplier',
+  'warp_projects',
+];
 
 function readCachedDoubleWidth(draftId) {
   if (!draftId || typeof window === 'undefined') return null;
@@ -136,12 +146,45 @@ function writeCachedCustomThreadingExtras(draftId, extras) {
   }
 }
 
+function readCachedMultiProject(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${MULTI_PROJECT_STORAGE_PREFIX}${draftId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedMultiProject(draftId, extras) {
+  if (!draftId || typeof window === 'undefined' || !extras) return;
+  try {
+    window.localStorage.setItem(
+      `${MULTI_PROJECT_STORAGE_PREFIX}${draftId}`,
+      JSON.stringify({
+        multi_project_enabled: Boolean(extras.multi_project_enabled),
+        outer_fringe_start: extras.outer_fringe_start ?? '',
+        outer_fringe_end: extras.outer_fringe_end ?? '',
+        divider_mode: extras.divider_mode || 'cut_fringe',
+        divider_length: extras.divider_length ?? '',
+        divider_multiplier: extras.divider_multiplier ?? '2',
+        warp_projects: Array.isArray(extras.warp_projects) ? extras.warp_projects : [],
+      })
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function hydrateDraftExtras(
   row,
   explicitDoubleWidth,
   explicitTreadleLayers,
   explicitFoldSide,
-  explicitThreadingExtras
+  explicitThreadingExtras,
+  explicitMultiProject
 ) {
   if (!row || typeof row !== 'object') return row;
   let next = row;
@@ -202,6 +245,29 @@ function hydrateDraftExtras(
     };
   }
 
+  const hasDbMulti = MULTI_PROJECT_KEYS.some((key) => row[key] !== undefined && row[key] !== null);
+  if (hasDbMulti) {
+    const mergedMulti = {
+      multi_project_enabled: Boolean(next.multi_project_enabled),
+      outer_fringe_start: next.outer_fringe_start ?? '',
+      outer_fringe_end: next.outer_fringe_end ?? '',
+      divider_mode: next.divider_mode || 'cut_fringe',
+      divider_length: next.divider_length ?? '',
+      divider_multiplier: next.divider_multiplier ?? '2',
+      warp_projects: Array.isArray(next.warp_projects) ? next.warp_projects : [],
+    };
+    writeCachedMultiProject(next.id, mergedMulti);
+    next = { ...next, ...mergedMulti };
+  } else if (explicitMultiProject) {
+    writeCachedMultiProject(next.id, explicitMultiProject);
+    next = { ...next, ...explicitMultiProject };
+  } else {
+    const cachedMulti = readCachedMultiProject(next.id);
+    if (cachedMulti) {
+      next = { ...next, ...cachedMulti };
+    }
+  }
+
   return next;
 }
 
@@ -229,6 +295,29 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('non_repeated_warp_ends' in next) {
     next.non_repeated_warp_ends = next.non_repeated_warp_ends == null ? '' : String(next.non_repeated_warp_ends);
+  }
+  if ('multi_project_enabled' in next) {
+    next.multi_project_enabled = Boolean(next.multi_project_enabled);
+  }
+  if ('outer_fringe_start' in next) {
+    next.outer_fringe_start = next.outer_fringe_start == null ? '' : String(next.outer_fringe_start);
+  }
+  if ('outer_fringe_end' in next) {
+    next.outer_fringe_end = next.outer_fringe_end == null ? '' : String(next.outer_fringe_end);
+  }
+  if ('divider_mode' in next) {
+    next.divider_mode = ['none', 'fixed', 'cut_fringe', 'custom'].includes(next.divider_mode)
+      ? next.divider_mode
+      : 'cut_fringe';
+  }
+  if ('divider_length' in next) {
+    next.divider_length = next.divider_length == null ? '' : String(next.divider_length);
+  }
+  if ('divider_multiplier' in next) {
+    next.divider_multiplier = next.divider_multiplier == null ? '2' : String(next.divider_multiplier);
+  }
+  if ('warp_projects' in next) {
+    next.warp_projects = Array.isArray(next.warp_projects) ? next.warp_projects : [];
   }
   return next;
 }
@@ -417,6 +506,7 @@ export const weavingDraftsApi = {
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
     const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
+    const hasMultiProject = MULTI_PROJECT_KEYS.some((key) => key in clean);
     try {
       const created = await mutateWithColumnFallback(
         { ...clean, user_id: userId },
@@ -431,6 +521,17 @@ export const weavingDraftsApi = {
           ? {
               custom_threading_repeat: clean.custom_threading_repeat || '',
               non_repeated_warp_ends: clean.non_repeated_warp_ends ?? '',
+            }
+          : undefined,
+        hasMultiProject
+          ? {
+              multi_project_enabled: Boolean(clean.multi_project_enabled),
+              outer_fringe_start: clean.outer_fringe_start ?? '',
+              outer_fringe_end: clean.outer_fringe_end ?? '',
+              divider_mode: clean.divider_mode || 'cut_fringe',
+              divider_length: clean.divider_length ?? '',
+              divider_multiplier: clean.divider_multiplier ?? '2',
+              warp_projects: Array.isArray(clean.warp_projects) ? clean.warp_projects : [],
             }
           : undefined
       );
@@ -464,6 +565,7 @@ export const weavingDraftsApi = {
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
     const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
+    const hasMultiProject = MULTI_PROJECT_KEYS.some((key) => key in clean);
     const updated = await mutateWithColumnFallback(
       { ...clean, updated_date: new Date().toISOString() },
       (row) =>
@@ -484,6 +586,17 @@ export const weavingDraftsApi = {
         ? {
             custom_threading_repeat: clean.custom_threading_repeat || '',
             non_repeated_warp_ends: clean.non_repeated_warp_ends ?? '',
+          }
+        : undefined,
+      hasMultiProject
+        ? {
+            multi_project_enabled: Boolean(clean.multi_project_enabled),
+            outer_fringe_start: clean.outer_fringe_start ?? '',
+            outer_fringe_end: clean.outer_fringe_end ?? '',
+            divider_mode: clean.divider_mode || 'cut_fringe',
+            divider_length: clean.divider_length ?? '',
+            divider_multiplier: clean.divider_multiplier ?? '2',
+            warp_projects: Array.isArray(clean.warp_projects) ? clean.warp_projects : [],
           }
         : undefined
     );
