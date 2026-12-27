@@ -28,7 +28,7 @@ jobs:
       - name: Check for blocked files & raw data exports
         id: blocked_files
         run: |
-          BAD_FILES=$(git ls-files | grep -P '(^|/)(\.env($|\.(?!example$).+)|\.aistudio(/|$)|public/assets/aistudio(/|$)|supabase/imports(/|$)|.*\.csv$|.*\.pem$|.*\.key$|id_rsa)' || true)
+          BAD_FILES=$(git ls-files | grep -P '(^|/)(\.env($|\.(?!example$).+)|\.aistudio(/|$)|public/assets/aistudio(/|$)|supabase/imports(/|$)|.*\.csv$|.*\.sarif$|.*\.pem$|.*\.key$|.*\.p12$|.*\.pfx$|id_rsa|id_ed25519)' || true)
           if [ -n "$BAD_FILES" ]; then
             echo "::error::Blocked files or raw exports are tracked in Git:"
             echo "$BAD_FILES"
@@ -42,14 +42,23 @@ jobs:
             exit 1
           fi
           echo "### Blocked Files & Exports: PASS" >> "$GITHUB_STEP_SUMMARY"
-          echo "No .env, .aistudio, raw export CSVs, or private key files tracked." >> "$GITHUB_STEP_SUMMARY"
+          echo "No .env, .aistudio, raw export CSVs, SARIF reports, or private key files tracked." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scan working tree for secrets (Gitleaks CLI)
         id: gitleaks
         run: |
-          GITLEAKS_VERSION="8.24.2"
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          GITLEAKS_VERSION="8.30.1"
+          GITLEAKS_ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL "${BASE_URL}/${GITLEAKS_ARCHIVE}" -o "/tmp/${GITLEAKS_ARCHIVE}"
+          curl -sSfL "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" -o /tmp/gitleaks_checksums.txt
+          EXPECTED_SHA256="$(awk -v f="${GITLEAKS_ARCHIVE}" '$2 == f { print $1 }' /tmp/gitleaks_checksums.txt)"
+          if [ -z "${EXPECTED_SHA256}" ]; then
+            echo "::error::Could not find SHA-256 checksum entry for ${GITLEAKS_ARCHIVE}"
+            exit 1
+          fi
+          echo "${EXPECTED_SHA256}  /tmp/${GITLEAKS_ARCHIVE}" | sha256sum -c -
+          tar -xzf "/tmp/${GITLEAKS_ARCHIVE}" -C /tmp gitleaks
           chmod +x /tmp/gitleaks
           # --redact prevents accidental secret values from appearing in public Actions logs
           if /tmp/gitleaks dir . --config .gitleaks.toml --no-banner --verbose --redact --exit-code 1; then

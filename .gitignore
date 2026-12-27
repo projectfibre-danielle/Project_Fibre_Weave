@@ -1,6 +1,7 @@
 #env
 .env
 .env.*
+!.env.example
 
 # Logs
 /logs
@@ -27,8 +28,29 @@ dist-ssr
 *.sln
 *.sw?
 
-.env
 .vite
+
+# Test, coverage & build metadata
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Security scan & report artifacts
+*.sarif
+gitleaks-report*
+reports/
+
+# Raw exports, private keys & local DB state
+*.csv
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.supabase/
 
 # AI Studio workspace cache & raw data exports
 .aistudio/

@@ -3,10 +3,13 @@ title = "Project Fibre: Weave Gitleaks config"
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Public, non-secret HTML verification and web analytics tags"
+[[allowlists]]
+description = "Public, non-secret HTML verification and Cloudflare analytics tags in index.html only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^(\./)?index\.html$''']
 regexTarget = "line"
 regexes = [
-  "data-cf-beacon='\\{\"token\":\\s*\"[a-f0-9]{32}\"\\}'",
-  '''<meta\s+name="p:domain_verify"\s+content="[a-f0-9]{32}"\s*/?>''',
+  '''^\s*(?:<!--\s*Cloudflare Web Analytics\s*-->\s*)?<script\b(?:\s+(?:type=['"]module['"]|defer|async|crossorigin(?:=['"](?:anonymous|use-credentials)['"])?|src=['"]https://static\.cloudflareinsights\.com/beacon\.min\.js['"]|data-cf-beacon='\{"token":\s*"[a-f0-9]{32}"\}'))+\s*></script>(?:\s*<!--\s*End Cloudflare Web Analytics\s*-->)?\s*$''',
+  '''^\s*<meta\s+name=['"]p:domain_verify['"]\s+content=['"][a-f0-9]{32}['"]\s*/?>\s*$''',
 ]
