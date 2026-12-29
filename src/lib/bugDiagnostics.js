@@ -17,6 +17,8 @@ export function sanitizeRoutePath(pathname = '/') {
 export function resolveViewLabel(pathname = '/', viewContext = null) {
   if (viewContext?.viewLabel) return viewContext.viewLabel;
   const path = sanitizeRoutePath(pathname);
+  if (path.startsWith('/try/warping')) return 'Warping Companion (Try It Out)';
+  if (path.startsWith('/try/weaving')) return 'Weaving Companion (Try It Out)';
   if (path === '/try') return 'Draft Editor (Try It Out)';
   if (path.startsWith('/editor')) return 'Draft Editor';
   if (path.startsWith('/companion/warping')) return 'Warping Companion';
@@ -44,7 +46,9 @@ export function defaultBugAreaForView(pathname = '/', viewContext = null) {
 export function collectBugDiagnostics({ pathname = '/', viewContext = null } = {}) {
   const route = sanitizeRoutePath(pathname);
   const view = resolveViewLabel(pathname, viewContext);
-  const isTryMode = Boolean(viewContext?.demoMode || route === '/try');
+  const isTryMode = Boolean(
+    viewContext?.demoMode || route === '/try' || route.startsWith('/try/')
+  );
   const mode = isTryMode ? 'Try It Out (local sandbox)' : 'Standard';
 
   let draftDimensions = 'None open';

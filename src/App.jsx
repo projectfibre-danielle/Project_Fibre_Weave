@@ -13,6 +13,7 @@ import SiteFooter from '@/components/SiteFooter';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { DiagnosticProvider } from '@/lib/DiagnosticContext';
+import { TryDraftProvider } from '@/lib/TryDraftContext';
 
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
@@ -68,6 +69,8 @@ const AuthenticatedApp = () => {
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/try" element={<DraftEditor demoMode />} />
+        <Route path="/try/warping" element={<WarpingCompanion demoMode />} />
+        <Route path="/try/weaving" element={<WeavingCompanion demoMode />} />
         <Route path="/" element={<Landing />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route path="/editor" element={<DraftEditor />} />
@@ -89,19 +92,21 @@ function App() {
       <AuthProvider>
         <QueryClientProvider client={queryClientInstance}>
           <Router basename={import.meta.env.BASE_URL}>
-            <DiagnosticProvider>
-              <div className="min-h-screen flex flex-col bg-background">
-                <div className="flex-1 flex flex-col">
-                  <ErrorBoundary
-                    title="Something went wrong"
-                    description="Try returning to the page or refreshing your browser — your saved drafts remain safe."
-                  >
-                    <AuthenticatedApp />
-                  </ErrorBoundary>
+            <TryDraftProvider>
+              <DiagnosticProvider>
+                <div className="min-h-screen flex flex-col bg-background">
+                  <div className="flex-1 flex flex-col">
+                    <ErrorBoundary
+                      title="Something went wrong"
+                      description="Try returning to the page or refreshing your browser — your saved drafts remain safe."
+                    >
+                      <AuthenticatedApp />
+                    </ErrorBoundary>
+                  </div>
+                  <SiteFooter />
                 </div>
-                <SiteFooter />
-              </div>
-            </DiagnosticProvider>
+              </DiagnosticProvider>
+            </TryDraftProvider>
           </Router>
           <Toaster />
           <SonnerToaster />

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import CompanionSection from '@/components/companion/CompanionSection';
 
 export default function WarpEndPanel({
   endNumber,
@@ -14,6 +15,8 @@ export default function WarpEndPanel({
   outerContext = '',
   draftEndNumber = null,
   isCompleted = false,
+  collapsed = false,
+  onToggleCollapse,
 }) {
   const hasSetContext = Boolean(setLabel && threadInSet != null && setLength != null && totalEnds > 0);
   const contextLine = hasSetContext
@@ -22,35 +25,42 @@ export default function WarpEndPanel({
       ? `${endNumber} of ${totalEnds}`
       : '';
 
+  const headerBadges = !isCompleted && hasSetContext ? (
+    <>
+      {outerContext && (
+        <span className="rounded-full bg-accent px-2.5 py-0.5 font-body text-[11px] font-semibold text-accent-foreground tabular-nums">
+          {outerContext}
+        </span>
+      )}
+      <span
+        className={`rounded-full px-2.5 py-0.5 font-body text-[11px] font-semibold tabular-nums ${
+          isNonRepeating
+            ? 'bg-secondary text-secondary-foreground'
+            : 'bg-primary/10 text-primary'
+        }`}
+      >
+        {setLabel} · Thread {threadInSet} of {setLength}
+      </span>
+    </>
+  ) : null;
+
   return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Now Threading
-        </p>
-
-        {!isCompleted && hasSetContext && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {outerContext && (
-              <span className="rounded-full bg-accent px-2.5 py-0.5 font-body text-[11px] font-semibold text-accent-foreground tabular-nums">
-                {outerContext}
-              </span>
-            )}
-            <span
-              className={`rounded-full px-2.5 py-0.5 font-body text-[11px] font-semibold tabular-nums ${
-                isNonRepeating
-                  ? 'bg-secondary text-secondary-foreground'
-                  : 'bg-primary/10 text-primary'
-              }`}
-            >
-              {setLabel} · Thread {threadInSet} of {setLength}
-            </span>
-          </div>
-        )}
-      </div>
-
+    <CompanionSection
+      title="Now Threading"
+      titleClassName="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+      collapsedSummary={
+        isCompleted
+          ? `All ${totalEnds} ends threaded`
+          : `End ${endNumber} of ${totalEnds}${shaft ? ` · Shaft ${shaft}` : ' · Not threaded'}`
+      }
+      headerExtra={headerBadges}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-now-threading-body"
+      className="md:p-6"
+    >
       {isCompleted ? (
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 md:p-5">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 md:p-5">
           <CheckCircle2 className="h-7 w-7 shrink-0 text-primary" />
           <div>
             <p className="font-heading text-xl font-bold text-foreground">
@@ -63,7 +73,7 @@ export default function WarpEndPanel({
         </div>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-4 md:p-5">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-body text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -116,7 +126,6 @@ export default function WarpEndPanel({
           </div>
         </>
       )}
-    </section>
+    </CompanionSection>
   );
 }
-

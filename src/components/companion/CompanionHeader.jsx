@@ -11,9 +11,20 @@ const OTHER = {
   warping: { kind: 'weaving', label: 'Weaving companion', Icon: Play },
 };
 
-export default function CompanionHeader({ kind, draftId, draftTitle, draft, extraControl = null }) {
+export default function CompanionHeader({
+  kind,
+  draftId,
+  draftTitle,
+  draft,
+  extraControl = null,
+  demoMode = false,
+}) {
   const other = OTHER[kind];
   const OtherIcon = other.Icon;
+  const homeTo = demoMode ? '/' : '/library';
+  const homeLabel = demoMode ? 'Home' : 'Library';
+  const draftTo = demoMode ? '/try' : '/editor';
+  const otherTo = demoMode ? `/try/${other.kind}` : `/companion/${other.kind}/${draftId}`;
 
   return (
     <header className="manila-folder relative flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -31,8 +42,8 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft, extr
           size="sm"
           className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10"
         >
-          <Link to="/library">
-            <ArrowLeft className="h-3.5 w-3.5" /> Library
+          <Link to={homeTo}>
+            <ArrowLeft className="h-3.5 w-3.5" /> {homeLabel}
           </Link>
         </Button>
         <Button
@@ -41,12 +52,12 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft, extr
           size="sm"
           className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10"
         >
-          <Link to="/editor" state={draft ? { draft } : undefined}>
+          <Link to={draftTo} state={!demoMode && draft ? { draft } : undefined}>
             <BookOpen className="h-3.5 w-3.5" /> Draft
           </Link>
         </Button>
         <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap">
-          <Link to={`/companion/${other.kind}/${draftId}`}>
+          <Link to={otherTo}>
             <OtherIcon className="h-3.5 w-3.5" /> {other.label}
           </Link>
         </Button>

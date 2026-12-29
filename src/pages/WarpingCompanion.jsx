@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { CheckCircle2, ChevronLeft, ChevronRight, Pin, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import CompanionHeader from '@/components/companion/CompanionHeader';
+import CompanionSection from '@/components/companion/CompanionSection';
 import DraftMissing from '@/components/companion/DraftMissing';
 import WarpEndPanel from '@/components/companion/WarpEndPanel';
 import WarpColorRuns from '@/components/companion/WarpColorRuns';
@@ -14,6 +14,8 @@ import HeddlesPerShaft from '@/components/companion/HeddlesPerShaft';
 import TieUpPlan from '@/components/companion/TieUpPlan';
 import SleyingPlan from '@/components/companion/SleyingPlan';
 import useCompanionSession from '@/hooks/useCompanionSession';
+import useSessionCollapse from '@/hooks/useSessionCollapse';
+import { useTryDraft } from '@/lib/TryDraftContext';
 import { computeShaftHeddlesPlan, threadingOrder, yarnNameFor } from '@/lib/companionPlans';
 import { CM_PER_METER, INCHES_PER_YARD, computeMultiProjectPlan, formatLength, formatMeters, lengthNeeded } from '@/lib/projectMath';
 import { buildWarpingThreadingPlan, planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
@@ -21,14 +23,15 @@ import DraftImage from '@/components/companion/DraftImage';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 
-export default function WarpingCompanion() {
+export default function WarpingCompanion({ demoMode = false }) {
   const { draftId } = useParams();
   const queryClient = useQueryClient();
+  const tryDraft = useTryDraft();
   const [reed, setReed] = useState('');
   const [reedLength, setReedLength] = useState('');
   const [doubleWidth, setDoubleWidth] = useState(false);
-  const [stickyDraft, setStickyDraft] = useState(() => {
-    if (typeof window === 'undefined') return false;
+  const [localStickyDraft, setLocalStickyDraft] = useState(() => {
+    if (demoMode || typeof window === 'undefined') return false;
     try {
       return window.localStorage.getItem('pfw_warping_sticky_draft') === '1';
     } catch {
@@ -36,9 +39,17 @@ export default function WarpingCompanion() {
     }
   });
 
+  const stickyDraft = demoMode
+    ? Boolean(tryDraft.companionState?.stickyDraft)
+    : localStickyDraft;
+
   const handleStickyDraftChange = (checked) => {
     const next = Boolean(checked);
-    setStickyDraft(next);
+    if (demoMode) {
+      tryDraft.updateCompanionState({ stickyDraft: next });
+      return;
+    }
+    setLocalStickyDraft(next);
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem('pfw_warping_sticky_draft', next ? '1' : '0');
@@ -48,18 +59,30 @@ export default function WarpingCompanion() {
     }
   };
 
-  const { data: draft, isLoading, isError } = useQuery({
+  const { data: fetchedDraft, isLoading, isError } = useQuery({
     queryKey: ['draft', draftId],
     queryFn: () => weavingDraftsApi.get(draftId),
-    enabled: !!draftId,
+    enabled: !demoMode && !!draftId,
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const session = useCompanionSession({ draftId, kind: 'warping', draftTitle: draft?.title });
+
+  const draft = demoMode ? tryDraft.tryCompanionDraft : fetchedDraft;
+  const effectiveDraftId = demoMode ? 'try-demo' : draftId;
+  const session = useCompanionSession({
+    draftId: effectiveDraftId,
+    kind: 'warping',
+    draftTitle: draft?.title,
+    demoMode,
+  });
+  const { isCollapsed, toggleSection } = useSessionCollapse(
+    'warping',
+    demoMode ? 'try' : draftId
+  );
 
   useEffect(() => {
     if (!session.ready) return;
-    // Sync from latest saved draft notes first, falling back to companion session reed size.
+    // Sync from latest draft notes first, falling back to companion session reed size.
     setReed(draft?.reed_dpi ? String(draft.reed_dpi) : session.reedSize ? String(session.reedSize) : '');
     setReedLength(draft?.reed_length ? String(draft.reed_length) : '');
     setDoubleWidth(Boolean(draft?.double_width));
@@ -71,13 +94,13 @@ export default function WarpingCompanion() {
   usePublishDiagnostics(
     draft
       ? {
-          viewLabel: 'Warping Companion',
+          viewLabel: demoMode ? 'Warping Companion (Try It Out)' : 'Warping Companion',
           shafts: draft.shafts || 4,
           treadles: draft.treadles || 6,
           warpEnds,
           weftPicks: draft.weft_picks || 0,
           doubleWidth: Boolean(draft.double_width),
-          demoMode: false,
+          demoMode,
         }
       : null
   );
@@ -92,9 +115,9 @@ export default function WarpingCompanion() {
     [draft?.threading_brackets]
   );
 
-  const { basePlan, plan, threadingBrackets } = useMemo(() => {
+  const { plan, threadingBrackets } = useMemo(() => {
     if (!draft) {
-      return { basePlan: null, plan: null, threadingBrackets: [] };
+      return { plan: null, threadingBrackets: [] };
     }
     const autoOrCustomPlan = threadingRepeatPlan({
       epi: draft.epi,
@@ -130,7 +153,7 @@ export default function WarpingCompanion() {
       ...(nextBasePlan?.fromBrackets ? [] : (nextBasePlan?.brackets || [])),
       ...manualBrackets,
     ];
-    return { basePlan: nextBasePlan, plan: nextPlan, threadingBrackets: nextBrackets };
+    return { plan: nextPlan, threadingBrackets: nextBrackets };
   }, [draft, warpEnds, manualBrackets, colors]);
 
   const warpingPlan = useMemo(() => {
@@ -187,7 +210,7 @@ export default function WarpingCompanion() {
     };
   }, [draft?.multi_project_enabled, draft?.warp_projects]);
 
-  if (isLoading || !session.ready) {
+  if (!demoMode && (isLoading || !session.ready)) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-6">
         <LoomSquirrelLoader size="lg" label="Loading your companion..." />
@@ -195,7 +218,8 @@ export default function WarpingCompanion() {
     );
   }
 
-  if (isError || !draft) return <DraftMissing />;
+  if (!demoMode && (isError || !draft)) return <DraftMissing />;
+  if (!draft) return <DraftMissing />;
 
   const totalPlanEnds = warpingPlan.totalEnds || warpEnds;
   const isCompleted = totalPlanEnds > 0 && session.position >= totalPlanEnds;
@@ -241,6 +265,12 @@ export default function WarpingCompanion() {
       position: session.position,
       reed_size: Number.isFinite(value) && value > 0 ? value : null,
     });
+    if (demoMode) {
+      if (String(reed || '') !== String(draft.reed_dpi || '')) {
+        tryDraft.updateTryProjectNotes({ reed_dpi: reed || '' });
+      }
+      return;
+    }
     if (String(reed || '') !== String(draft.reed_dpi || '')) {
       try {
         const updated = await weavingDraftsApi.update(draftId, { reed_dpi: reed || '' });
@@ -254,6 +284,10 @@ export default function WarpingCompanion() {
 
   const commitReedLength = async () => {
     if (String(reedLength || '') === String(draft.reed_length || '')) return;
+    if (demoMode) {
+      tryDraft.updateTryProjectNotes({ reed_length: reedLength || '' });
+      return;
+    }
     try {
       const updated = await weavingDraftsApi.update(draftId, { reed_length: reedLength || null });
       queryClient.setQueryData(['draft', draftId], updated);
@@ -266,6 +300,10 @@ export default function WarpingCompanion() {
   const handleDoubleWidthChange = async (nextValue) => {
     const next = Boolean(nextValue);
     setDoubleWidth(next);
+    if (demoMode) {
+      tryDraft.updateTryProjectNotes({ double_width: next });
+      return;
+    }
     try {
       const updated = await weavingDraftsApi.update(draftId, { double_width: next });
       queryClient.setQueryData(['draft', draftId], updated);
@@ -275,59 +313,59 @@ export default function WarpingCompanion() {
     }
   };
 
+  const controlsCollapsed = isCollapsed('controls');
+  const detailsCollapsed = isCollapsed('details');
+
   return (
-    <div className="flex-1 bg-background p-3 md:p-6">
+    <div className="flex-1 bg-background p-3 pb-8 md:p-6 md:pb-10">
       <div className="mx-auto max-w-5xl space-y-4">
-        <CompanionHeader kind="warping" draftId={draftId} draftTitle={draft.title} draft={draft} />
-
-        <div className={stickyDraft ? 'sticky top-3 z-30' : ''}>
-          <section
-            aria-label="Threading and tie-up"
-            className={`manila-folder rounded-2xl border bg-card shadow-sm transition-shadow ${
-              stickyDraft
-                ? 'border-primary/40 bg-card/95 p-3 shadow-md ring-1 ring-primary/20 backdrop-blur-md md:p-3.5'
-                : 'border-border p-4'
-            }`}
-          >
-            <div className={`flex flex-wrap items-center justify-between gap-2 ${stickyDraft ? 'mb-2' : 'mb-3'}`}>
-              <div className="min-w-0">
-                <h2 className="font-heading text-lg font-bold text-foreground">Threading and tie-up</h2>
-                {!stickyDraft && (
-                  <p className="text-xs text-muted-foreground">
-                    The draft as it sits in your editor, with any bracketed repeats.
-                  </p>
-                )}
-              </div>
-              <label
-                htmlFor="wc-sticky-draft"
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground select-none hover:border-primary/40"
-              >
-                <Pin className={`h-3.5 w-3.5 ${stickyDraft ? 'text-primary' : 'text-muted-foreground'}`} />
-                <span>Pin while scrolling</span>
-                <Switch
-                  id="wc-sticky-draft"
-                  checked={stickyDraft}
-                  onCheckedChange={handleStickyDraftChange}
-                  aria-label="Pin Threading and tie-up while scrolling"
-                />
-              </label>
-            </div>
-            <div className={stickyDraft ? 'max-h-[30vh] sm:max-h-[36vh] overflow-y-auto overscroll-contain pr-1' : ''}>
-              <DraftImage draft={draft} mode="warp" threadingBrackets={threadingBrackets} />
-            </div>
-          </section>
-        </div>
-
-        <HeddlesPerShaft
-          heddlesPlan={heddlesPlan}
-          draftId={draftId}
-          threadingRepeatsLabel={plan?.label || draft.threading_repeats || ''}
-          hasRepeatContribution={Boolean(plan || manualBrackets.length > 0)}
-          multiProjectSummary={multiProjectSummary}
+        <CompanionHeader
+          kind="warping"
+          draftId={effectiveDraftId}
+          draftTitle={draft.title}
+          draft={draft}
+          demoMode={demoMode}
         />
 
+        {demoMode && (
+          <div className="manila-folder-compact flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-heading text-sm font-semibold text-foreground">
+                Local Demo Mode — Warping Companion
+              </p>
+              <p className="font-body text-xs text-muted-foreground">
+                Explore Warp color order, Total heddles per shaft, step-by-step threading, and the centered Reed Sleying Plan with your sample draft. Nothing is saved or sent to our servers, and exporting or printing is disabled until you sign in.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button asChild variant="outline" size="sm" className="rounded-full border-primary/30 bg-card/80 text-primary hover:bg-card">
+                <Link to="/try">Back to Draft</Link>
+              </Button>
+              <Button asChild size="sm" className="rounded-full">
+                <Link to="/login">Sign in to save</Link>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Only non-collapsible box in Warping Companion: supports Pin while scrolling */}
+        <CompanionSection
+          ariaLabel="Threading and tie-up"
+          title="Threading and tie-up"
+          subtitle="The draft as it sits in your editor, with any bracketed repeats."
+          pinnable
+          pinned={stickyDraft}
+          onPinnedChange={handleStickyDraftChange}
+          pinId="wc-sticky-draft"
+          pinAriaLabel="Pin Threading and tie-up while scrolling"
+          bodyId="wc-draft-top-body"
+          bodyClassName={stickyDraft ? 'max-h-[30vh] sm:max-h-[36vh] overflow-y-auto overscroll-contain pr-1' : ''}
+        >
+          <DraftImage draft={draft} mode="warp" threadingBrackets={threadingBrackets} />
+        </CompanionSection>
+
         <WarpColorRuns
-          draftId={draftId}
+          draftId={effectiveDraftId}
           colors={colors.slice(0, warpEnds || colors.length)}
           yarnDetails={draft.yarn_details || []}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
@@ -335,6 +373,20 @@ export default function WarpingCompanion() {
           threadingBrackets={plan?.usesManualBracketTree ? manualBrackets : (plan?.fromBrackets ? [] : manualBrackets)}
           lengthInfo={lengthInfo}
           units={units}
+          isTryMode={demoMode}
+          collapsed={isCollapsed('warpColors')}
+          onToggleCollapse={() => toggleSection('warpColors')}
+        />
+
+        <HeddlesPerShaft
+          heddlesPlan={heddlesPlan}
+          draftId={effectiveDraftId}
+          isTryMode={demoMode}
+          threadingRepeatsLabel={plan?.label || draft.threading_repeats || ''}
+          hasRepeatContribution={Boolean(plan || manualBrackets.length > 0)}
+          multiProjectSummary={multiProjectSummary}
+          collapsed={isCollapsed('heddles')}
+          onToggleCollapse={() => toggleSection('heddles')}
         />
 
         <WarpEndPanel
@@ -350,9 +402,22 @@ export default function WarpingCompanion() {
           outerContext={activeEntry?.outerContext || ''}
           draftEndNumber={activeEntry?.draftEndNumber ?? null}
           isCompleted={isCompleted}
+          collapsed={isCollapsed('nowThreading')}
+          onToggleCollapse={() => toggleSection('nowThreading')}
         />
 
-        <div className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3">
+        <CompanionSection
+          title="Threading controls & progress"
+          collapsedSummary={
+            isCompleted
+              ? `${totalPlanEnds} of ${totalPlanEnds} ends · Complete`
+              : `${current} of ${totalPlanEnds} ends (${threaded}%)`
+          }
+          collapsed={controlsCollapsed}
+          onToggleCollapse={() => toggleSection('controls')}
+          bodyId="wc-threading-controls-body"
+          bodyClassName="space-y-3"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -473,7 +538,7 @@ export default function WarpingCompanion() {
               {plan ? ` · ${plan.label} threading repeats` : ''}
             </p>
           </div>
-        </div>
+        </CompanionSection>
 
         <ThreadingOrder
           threading={draft.threading}
@@ -481,6 +546,8 @@ export default function WarpingCompanion() {
           currentEnd={isCompleted ? -1 : (activeEntry?.baseEndIndex ?? -1)}
           brackets={threadingBrackets}
           threadingRepeats={plan?.label || draft.threading_repeats || ''}
+          collapsed={isCollapsed('threadingOrder')}
+          onToggleCollapse={() => toggleSection('threadingOrder')}
         />
 
         <SleyingPlan
@@ -497,6 +564,8 @@ export default function WarpingCompanion() {
           units={draft.units || 'in'}
           doubleWidth={doubleWidth}
           onDoubleWidthChange={handleDoubleWidthChange}
+          collapsed={isCollapsed('sleyingPlan')}
+          onToggleCollapse={() => toggleSection('sleyingPlan')}
         />
 
         <TieUpPlan
@@ -506,26 +575,32 @@ export default function WarpingCompanion() {
           tieUpStates={draft.countermarch_tie_up}
           countermarch={!!draft.countermarch}
           sinkingShaft={!!draft.sinking_shaft}
+          collapsed={isCollapsed('tieUpPlan')}
+          onToggleCollapse={() => toggleSection('tieUpPlan')}
         />
 
         {(draft.planned_width || draft.planned_length || draft.fringe || lengthInfo) && (
-          <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <h2 className="font-heading text-lg font-bold text-foreground">Project details</h2>
-            <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {draft.planned_width && (
-                <p>Planned weaving width: {draft.planned_width} {units === 'cm' ? 'cm' : 'in'}</p>
-              )}
-              {draft.planned_length && (
-                <p>Needed finished length: {draft.planned_length} {units === 'cm' ? 'cm' : 'in'}</p>
-              )}
-              {draft.fringe && (
-                <p>Fringe (each end): {draft.fringe} {units === 'cm' ? 'cm' : 'in'}</p>
-              )}
-              {totalLengthText && (
-                <p className="font-medium text-foreground">Total length: {totalLengthText}</p>
-              )}
-            </div>
-          </section>
+          <CompanionSection
+            title="Project details"
+            collapsedSummary={totalLengthText || (draft.planned_width ? `Width: ${draft.planned_width} ${units === 'cm' ? 'cm' : 'in'}` : null)}
+            collapsed={detailsCollapsed}
+            onToggleCollapse={() => toggleSection('details')}
+            bodyId="wc-project-details-body"
+            bodyClassName="space-y-1 text-sm text-muted-foreground"
+          >
+            {draft.planned_width && (
+              <p>Planned weaving width: {draft.planned_width} {units === 'cm' ? 'cm' : 'in'}</p>
+            )}
+            {draft.planned_length && (
+              <p>Needed finished length: {draft.planned_length} {units === 'cm' ? 'cm' : 'in'}</p>
+            )}
+            {draft.fringe && (
+              <p>Fringe (each end): {draft.fringe} {units === 'cm' ? 'cm' : 'in'}</p>
+            )}
+            {totalLengthText && (
+              <p className="font-medium text-foreground">Total length: {totalLengthText}</p>
+            )}
+          </CompanionSection>
         )}
       </div>
     </div>

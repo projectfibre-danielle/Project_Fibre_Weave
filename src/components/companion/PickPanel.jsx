@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { shaftsForTreadle } from '@/lib/companionPlans';
+import CompanionSection from '@/components/companion/CompanionSection';
 
 export default function PickPanel({
   pickNumber,
@@ -23,6 +24,9 @@ export default function PickPanel({
   outerContext = '',
   draftPickNumber = null,
   isCompleted = false,
+  isTryMode = false,
+  collapsed = false,
+  onToggleCollapse,
 }) {
   const hasSetContext = Boolean(setLabel && pickInSet != null && setLength != null && totalPicks > 0);
   const contextLine = hasSetContext
@@ -34,42 +38,51 @@ export default function PickPanel({
     ? `Treadle ${treadles.join('+')} • Pick ${pickInSet} of ${setLength}`
     : '';
 
+  const headerBadges = !isCompleted && hasSetContext ? (
+    <>
+      {outerContext && (
+        <span className="rounded-full bg-accent px-2.5 py-0.5 font-body text-[11px] font-semibold text-accent-foreground tabular-nums">
+          {outerContext}
+        </span>
+      )}
+      <span
+        className={`rounded-full px-2.5 py-0.5 font-body text-[11px] font-semibold tabular-nums ${
+          isNonRepeating
+            ? 'bg-secondary text-secondary-foreground'
+            : 'bg-primary/10 text-primary'
+        }`}
+      >
+        {setLabel} · Pick {pickInSet} of {setLength}
+      </span>
+    </>
+  ) : null;
+
   return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <p className="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Now weaving
-        </p>
-
-        {!isCompleted && hasSetContext && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {outerContext && (
-              <span className="rounded-full bg-accent px-2.5 py-0.5 font-body text-[11px] font-semibold text-accent-foreground tabular-nums">
-                {outerContext}
-              </span>
-            )}
-            <span
-              className={`rounded-full px-2.5 py-0.5 font-body text-[11px] font-semibold tabular-nums ${
-                isNonRepeating
-                  ? 'bg-secondary text-secondary-foreground'
-                  : 'bg-primary/10 text-primary'
-              }`}
-            >
-              {setLabel} · Pick {pickInSet} of {setLength}
-            </span>
-          </div>
-        )}
-      </div>
-
+    <CompanionSection
+      title="Now weaving"
+      titleClassName="font-body text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+      collapsedSummary={
+        isCompleted
+          ? `All ${totalPicks} picks woven`
+          : `Pick ${pickNumber} of ${totalPicks}${treadles.length ? ` · Treadle ${treadles.join('+')}` : ''}`
+      }
+      headerExtra={headerBadges}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-now-weaving-body"
+      className="md:p-6"
+    >
       {isCompleted ? (
-        <div className="mt-1 flex items-center gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 md:p-5">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 md:p-5">
           <CheckCircle2 className="h-7 w-7 shrink-0 text-primary" />
           <div>
             <p className="font-heading text-xl font-bold text-foreground">
               All {totalPicks} picks woven
             </p>
             <p className="font-body text-xs text-muted-foreground tabular-nums">
-              {totalPicks} of {totalPicks} picks complete — mark Weave Complete below to record finishing notes, or restart weaving.
+              {isTryMode
+                ? `${totalPicks} of ${totalPicks} picks complete — sign in to save completed projects, or restart weaving.`
+                : `${totalPicks} of ${totalPicks} picks complete — mark Weave Complete below to record finishing notes, or restart weaving.`}
             </p>
           </div>
         </div>
@@ -186,7 +199,6 @@ export default function PickPanel({
           </div>
         </>
       )}
-    </section>
+    </CompanionSection>
   );
 }
-

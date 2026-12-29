@@ -2,6 +2,7 @@ import React from 'react';
 import { yarnNameFor } from '@/lib/companionPlans';
 import { normalizeTreadleLayers } from '@/lib/drawdown';
 import RepeatBrackets from '@/components/weaving/RepeatBrackets';
+import CompanionSection from '@/components/companion/CompanionSection';
 
 const CELL = 18;
 
@@ -12,6 +13,8 @@ export default function TreadlingWeftColumn({
   isCompleted = false,
   activeEntry = null,
   onJumpPick,
+  pinned = true,
+  onPinnedChange,
 }) {
   if (!draft) return null;
 
@@ -30,38 +33,50 @@ export default function TreadlingWeftColumn({
       ? 'Sinking shaft'
       : 'Rising shaft';
 
+  const headerBadge =
+    !isCompleted && activeEntry ? (
+      <span className="rounded-full bg-primary/10 px-2 py-0.5 font-body text-[10px] font-semibold text-primary tabular-nums">
+        {activeEntry.setLabel} · {activeEntry.pickInSet}/{activeEntry.setLength}
+      </span>
+    ) : null;
+
   return (
-    <section
-      aria-label="Treadling and weft colors"
-      className="manila-folder rounded-2xl border border-primary/30 bg-card/95 p-3.5 shadow-md backdrop-blur-md space-y-2.5"
+    <CompanionSection
+      ariaLabel="Treadling and weft colors"
+      title="Treadling & Weft"
+      titleClassName="font-heading text-base font-bold text-foreground leading-tight"
+      subtitle={
+        <span className="font-body text-[11px] text-muted-foreground tabular-nums">
+          {weftPicks} {weftPicks === 1 ? 'pick' : 'picks'} · {treadles} {treadles === 1 ? 'treadle' : 'treadles'} · {shedModeLabel}
+        </span>
+      }
+      keepSubtitleWhenPinned
+      pinnable
+      pinned={pinned}
+      onPinnedChange={onPinnedChange}
+      pinId="wc-pin-treadling-col"
+      pinAriaLabel="Pin Treadling and Weft while scrolling"
+      wrapSticky={false}
+      headerExtra={headerBadge}
+      bodyId="wc-treadling-col-body"
+      className={pinned ? 'space-y-2' : 'space-y-2.5'}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-heading text-base font-bold text-foreground leading-tight">
-            Treadling &amp; Weft
-          </h2>
-          <p className="font-body text-[11px] text-muted-foreground tabular-nums">
-            {weftPicks} {weftPicks === 1 ? 'pick' : 'picks'} · {treadles} {treadles === 1 ? 'treadle' : 'treadles'} · {shedModeLabel}
-          </p>
-        </div>
-
-        {!isCompleted && activeEntry && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 font-body text-[10px] font-semibold text-primary tabular-nums">
-            {activeEntry.setLabel} · {activeEntry.pickInSet}/{activeEntry.setLength}
-          </span>
-        )}
-      </div>
-
       {weftPicks === 0 ? (
         <p className="text-xs text-muted-foreground">
           This draft has no treadling or weft picks yet.
         </p>
       ) : (
-        <div className="max-h-[36vh] md:max-h-[calc(100vh-8.5rem)] overflow-y-auto overflow-x-auto overscroll-contain pr-1">
+        <div
+          className={`overflow-y-auto overflow-x-auto overscroll-contain pr-1 ${
+            pinned
+              ? 'max-h-[28vh] sm:max-h-[34vh] md:max-h-[calc(100vh-9.5rem)]'
+              : 'max-h-[42vh] md:max-h-[calc(100vh-9.5rem)]'
+          }`}
+        >
           <div className="inline-flex items-start gap-1.5 min-w-full">
             <div className="flex flex-col">
               {/* Treadle column numbers header */}
-              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-card/95 pb-1 border-b border-border/60">
+              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-card pb-1 border-b border-border/60">
                 <span className="w-6 shrink-0 text-right font-mono text-[9px] font-semibold text-muted-foreground">
                   #
                 </span>
@@ -187,6 +202,6 @@ export default function TreadlingWeftColumn({
           </div>
         </div>
       )}
-    </section>
+    </CompanionSection>
   );
 }

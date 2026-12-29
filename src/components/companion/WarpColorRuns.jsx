@@ -4,9 +4,12 @@ import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Layers, Rot
 import { colorRuns, detectRepeat, swatch, yarnNameFor } from '@/lib/companionPlans';
 import { expandBracketedSequence } from '@/lib/threadingRepeats';
 import { CM_PER_METER, INCHES_PER_YARD, formatLength, formatMeters } from '@/lib/projectMath';
+import CompanionSection from '@/components/companion/CompanionSection';
+import { useTryDraft } from '@/lib/TryDraftContext';
 
-function storageKeyFor(draftId) {
-  return draftId ? `pfw_warp_repeat_step_${draftId}` : '';
+function storageKeyFor(draftId, isTryMode) {
+  if (isTryMode || !draftId) return '';
+  return `pfw_warp_repeat_step_${draftId}`;
 }
 
 function formatWarpLengthPair(lengthInfo, units = 'in') {
@@ -39,7 +42,11 @@ export default function WarpColorRuns({
   threadingBrackets = [],
   lengthInfo = null,
   units = 'in',
+  isTryMode = false,
+  collapsed = false,
+  onToggleCollapse,
 }) {
+  const tryDraft = useTryDraft();
   const baseCount = colors.length;
   const { sets, totalItems: totalWarpEnds, hasNestedBrackets } = useMemo(() => {
     const expanded = expandBracketedSequence({
@@ -82,9 +89,9 @@ export default function WarpColorRuns({
     };
   }, [colors, baseCount, repeatPlan, threadingBrackets]);
 
-  const storageKey = storageKeyFor(draftId);
-  const [setStep, setSetStep] = useState(() => {
-    if (!storageKey || typeof window === 'undefined') return 0;
+  const storageKey = storageKeyFor(draftId, isTryMode);
+  const [localSetStep, setLocalSetStep] = useState(() => {
+    if (isTryMode || !storageKey || typeof window === 'undefined') return 0;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
       return Number.isFinite(saved) && saved >= 0 ? saved : 0;
@@ -94,34 +101,49 @@ export default function WarpColorRuns({
   });
 
   useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') return;
+    if (isTryMode || !storageKey || typeof window === 'undefined') return;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
-      setSetStep(Number.isFinite(saved) && saved >= 0 ? saved : 0);
+      setLocalSetStep(Number.isFinite(saved) && saved >= 0 ? saved : 0);
     } catch {
-      setSetStep(0);
+      setLocalSetStep(0);
     }
-  }, [storageKey]);
+  }, [storageKey, isTryMode]);
+
+  const setStep = isTryMode ? tryDraft.companionState?.warpSetStep || 0 : localSetStep;
+  const setSetStep = (nextVal) => {
+    if (isTryMode) {
+      const resolved = typeof nextVal === 'function' ? nextVal(setStep) : nextVal;
+      tryDraft.updateCompanionState({ warpSetStep: resolved });
+      return;
+    }
+    setLocalSetStep(nextVal);
+  };
 
   const safeSetStep = sets.length ? Math.min(Math.max(0, setStep), sets.length) : 0;
 
   useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') return;
+    if (isTryMode || !storageKey || typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(storageKey, String(safeSetStep));
     } catch {
       // Ignore storage quota errors
     }
-  }, [storageKey, safeSetStep]);
+  }, [storageKey, safeSetStep, isTryMode]);
 
   if (!colors.length) {
     return (
-      <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="font-heading text-lg font-bold text-foreground">Warp color order</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <CompanionSection
+        title="Warp color order"
+        collapsedSummary="No warp colors set"
+        collapsed={collapsed}
+        onToggleCollapse={onToggleCollapse}
+        bodyId="wc-warp-color-body"
+      >
+        <p className="text-sm text-muted-foreground">
           This draft has no warp colors yet. Set them in the editor and save.
         </p>
-      </section>
+      </CompanionSection>
     );
   }
 
@@ -154,46 +176,51 @@ export default function WarpColorRuns({
       }))
       .reverse();
 
-  return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="font-heading text-lg font-bold text-foreground">Warp color order</h2>
-          <p className="text-xs text-muted-foreground">
-            Warping board guide: wind each repeat set from End 1 onward (right to left, bottom to top across nested repeats), then click Next set.
-          </p>
-        </div>
+  const headerBadges = (
+    <>
+      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary">
+        Right → Left · Bottom → Top
+      </span>
+      {repeatSummaryLabel ? (
+        <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
+          {repeatSummaryLabel} threading repeats · {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
+        </span>
+      ) : (
+        <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
+          {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
+        </span>
+      )}
+      {warpLengthPair && (
+        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary tabular-nums">
+          Total warp length: {warpLengthPair.primary} ({warpLengthPair.secondary})
+        </span>
+      )}
+      {hasNestedBrackets && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
+          <Layers className="h-3 w-3" /> Nested repeats
+        </span>
+      )}
+      {repeat.count > 1 && (
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
+          Base pattern repeats every {repeat.period} ends ({repeat.count}×)
+        </span>
+      )}
+    </>
+  );
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary">
-            Right → Left · Bottom → Top
-          </span>
-          {repeatSummaryLabel ? (
-            <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
-              {repeatSummaryLabel} threading repeats · {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
-            </span>
-          ) : (
-            <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
-              {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalWarpEnds} ends
-            </span>
-          )}
-          {warpLengthPair && (
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary tabular-nums">
-              Total warp length: {warpLengthPair.primary} ({warpLengthPair.secondary})
-            </span>
-          )}
-          {hasNestedBrackets && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
-              <Layers className="h-3 w-3" /> Nested repeats
-            </span>
-          )}
-          {repeat.count > 1 && (
-            <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
-              Base pattern repeats every {repeat.period} ends ({repeat.count}×)
-            </span>
-          )}
-        </div>
-      </div>
+  return (
+    <CompanionSection
+      title="Warp color order"
+      subtitle="Warping board guide: wind each repeat set from End 1 onward (right to left, bottom to top across nested repeats), then click Next set."
+      collapsedSummary={`${
+        isComplete ? `${totalSets} of ${totalSets} sets done` : `Set ${safeSetStep + 1} of ${totalSets}`
+      } · ${totalWarpEnds} ends`}
+      headerExtra={headerBadges}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-warp-color-body"
+      bodyClassName="space-y-4"
+    >
 
       {/* Overall sets & ends status summary */}
       <div className={`grid grid-cols-2 gap-2 ${warpLengthPair ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'}`}>
@@ -561,6 +588,6 @@ export default function WarpColorRuns({
           </div>
         </div>
       )}
-    </section>
+    </CompanionSection>
   );
 }

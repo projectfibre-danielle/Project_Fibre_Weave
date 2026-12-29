@@ -42,9 +42,9 @@ export const CHANGELOG_RELEASES = [
           'Rotate drafts 90° with automatic shed/tie-up inversion, or mirror Warp Colors, Threading, Weft Colors, and Treadling independently with full Undo / Redo.',
       },
       {
-        heading: 'Warping Companion Heddles per Shaft',
+        heading: 'Warping & Weaving Companions',
         detail:
-          'See exact heddle counts per shaft across the threading grid and all threading repeats, with optional current-on-shaft inputs showing how many heddles to add or remove.',
+          'View Total Heddles per Shaft right below Warp Color Order (grid + repeat totals with optional add/remove delta), collapse any companion card for your session (keeping pinned top views visible), and pin the Treadling & Weft Column in Weaving Companion.',
       },
       {
         heading: 'Multi-Project Warp Planning & Exports',
@@ -54,7 +54,7 @@ export const CHANGELOG_RELEASES = [
       {
         heading: 'Try It Out Sandbox & Report Bug',
         detail:
-          'Experiment freely at /try with a live Point Twill draft, Color Sett builder, Project Notes, and Read-Only Preview Plan, or use Report Bug anytime to send or copy non-sensitive diagnostics.',
+          'Experiment freely at /try with a live Point Twill draft, Color Sett builder, Project Notes, Read-Only Preview Plan, and both Warping & Weaving Companions (zero saving, printing, or exporting), or use Report Bug anytime to send or copy non-sensitive diagnostics.',
       },
     ],
   },

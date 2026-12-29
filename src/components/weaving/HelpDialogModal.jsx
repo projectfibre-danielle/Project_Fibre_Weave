@@ -45,7 +45,7 @@ const SECTIONS = [
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
           'Click Turn Draft in the toolbar to mirror the draft, rotate it counterclockwise three times (turning warp into weft and weft into warp), and invert the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted) — accurately handling rising-shed, sinking-shed, countermarch (O/X), and multi-treadle combination picks. Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
           'Click Mirror / Flip in the toolbar to open the selection modal and reverse Warp Colors, Threading, Weft Colors, and/or Treadling independently in place (with Select All and Clear shortcuts). Mirror / Flip leaves shaft assignments, tie-ups, and countermarch raised/sunk mappings intact and supports Undo / Redo.',
-          'Try the Editor without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, Warp & Weft Color Sett (build, paste/import, scale, and apply setts or load sample presets), crisp Canvas rendering for drafts up to 600×600 ends/picks, live Project Notes (Reed Sley Plan and Yardage Calculator), the "Multiple projects on one warp" toggle (pre-seeded with 2× Hand Towels + 4× Tea Towels), and read-only Preview Plan. All save, export, and print actions (Save, Save as PDF, Print, sett preset saving, .wif / Liftplan, and PNG exports) are disabled in Try It Out mode until you sign in.',
+          'Try the Editor & Companions without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, Warp & Weft Color Sett, crisp Canvas rendering for drafts up to 600×600 ends/picks, live Project Notes (Reed Sley Plan, Yardage Calculator, "Multiple projects on one warp" pre-seeded with 2× Hand Towels + 4× Tea Towels, and read-only Preview Plan), plus interactive Warping Companion (/try/warping) and Weaving Companion (/try/weaving) right from the Editor toolbar. All save, export, and print actions (Save, Save as PDF, Print, sett preset saving, .wif / Liftplan / PNG exports, and Weave Complete saving) stay disabled in Try It Out mode until you sign in.',
         ],
       },
     ],
@@ -98,8 +98,8 @@ const SECTIONS = [
           'Open Warp & Weft Color Sett from the Editor toolbar or click Open Color Sett Builder inside Project Notes. It opens pre-loaded with your current draft’s warp or weft colors (or the sample Tartan preset on a new blank draft), edits warp and weft yarn colors (and draft size when chosen) without altering threading, tie-up, or treadling structure unless cleared, and counts applied colors automatically in Yarns Used.',
           'Choose a target axis: Both (Warp & Weft) automatically mirrors warp and weft so both axes always match, while Warp only and Weft only update just the selected axis and keep the untouched axis and its colors intact.',
           'Paste / Import starts empty every time you open it. Paste hex color pairs (#hex count) or Tartan Sett text (Threadcount: A4 B8 C4 / Colours: A=101010; B=FFFFFF; C=808080;). Pivot slashes (such as A/8) show a non-blocking note with a one-click switch to Pivot (tartan); unrecognized tokens or missing color codes show warnings while valid stripes still load.',
-          'Choose a repeat mode: Exact sequence repeats stripes in order, Pivot (tartan) turns cleanly on the first and last color blocks without doubling seams, and Mirror (double end) repeats the full sequence in reverse including the ends.',
-          'Scale sett uses a custom multiplier input (0.1–20): enter any factor and click Apply to scale every stripe repeat count with a live length preview, minimum 1 thread/pick per stripe, maximum 600 cap, and automatic warp/weft mirroring in Both (Warp & Weft) mode.',
+          'Choose a repeat mode: Exact sequence shows on your draft exactly as listed, Pivot (tartan) turns cleanly on the first and last color blocks without doubling seams, and Mirror (double end) repeats the full sequence in reverse including the ends.',
+          'Scale sett uses a custom multiplier input (0.1 step, 0.1–20): enter or nudge the factor with the box controls and click Apply to scale every color block’s threads/picks count with a live length preview, minimum 1 thread/pick, maximum 600 cap, and automatic warp/weft mirroring in Both (Warp & Weft) mode.',
           'Under How to apply warp/weft color changes, choose Resize draft to match sett (leaves the untouched axis at its current size for Warp only / Weft only), or Tile/repeat sett to match draft (shown only when the current draft is larger than the expanded sett length).',
           'Directional insertion matches weaving direction: Warp / Both reads right-to-left from warp end 1 — "Add starting on the left-most side of the current draft" appends on the left edge, and "Add starting on the right-most side of the current draft" shifts existing warp left so the new sett starts on the right edge. Weft only runs top-to-bottom from pick 1 with "Add to top" (shifts existing picks down) or "Add to bottom" (appends below).',
           'Keep existing threading, tie-up, and treadling is ON by default so your draft structure stays intact as colors change. Turning it OFF cleanly clears threading, tie-up (including countermarch O/X states), treadling, and repeat brackets for the new dimensions while keeping untouched axis colors and supporting Undo / Redo (⌘Z / Ctrl+Z).',
@@ -166,23 +166,26 @@ const SECTIONS = [
     id: 'companions',
     label: 'Companions',
     appPreview: 'companions',
-    caption: 'Warping Companion and Weaving Companion views keep track of your current warp end, shaft, treadle, and weft pick at the loom.',
+      caption: 'Warping Companion and Weaving Companion views feature collapsible session cards, pinned draft/treadling views, Total Heddles per Shaft calculations, and live progress tracking at the loom.',
     groups: [
       {
         title: 'Warping Companion (dressing the loom)',
         tips: [
-          'Save your draft first, then click Warping in the Editor toolbar or Warping Companion on any card in your Library.',
-          'Follow Warp Color Order through every full and partial threading repeat (for example 5 full repeats then a .5 partial repeat), viewing exact threads in order and clicking Next as you finish each color section.',
-          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and inspect Threading Order, Heddles per shaft (grid + repeat totals with optional loom delta), Tie-up chart, and your centered Reed Sleying Plan.',
+          'Save a draft and click Warping in the Editor toolbar (or Warping Companion in your Library) — or click Warping directly from the /try toolbar in Try It Out mode.',
+          'Pin the top Threading and tie-up box with "Pin while scrolling" so it stays visible as you move down the page; this pinned box always stays open.',
+          'Follow Warp color order through every full, partial, and nested threading repeat (right-to-left, bottom-to-top) and track Total heddles per shaft right below it — combining drafted threading grid ends and active repeat counts into a clean per-shaft total and grand total, with optional "Currently on Shaft" / "Uniform on each shaft" inputs showing how many heddles to add or remove.',
+          'Step through warp ends one by one in Now Threading and Threading controls & progress, inspect Threading order, center your warp in Reed sleying plan (supporting Double Width), and review Tie-up plan and Project details.',
+          'Collapse or expand any section card below the pinned Threading and tie-up box using the chevron button in its header — collapse choices stay saved for your current browser session.',
         ],
       },
       {
-        title: 'Weaving Companion & Weave Complete',
+        title: 'Weaving Companion, sticky Treadling column & Weave Complete',
         tips: [
-          'Open Weaving in the Editor toolbar or Weaving Companion from your Library to follow picks at the loom.',
-          'Each step highlights which treadles to press, which shafts lift or sink, and which weft color to throw — saved draft changes sync automatically.',
-          'Click Weave Complete at the bottom of the Weaving Companion when finished to celebrate with confetti and open your Project Complete note card.',
-          'User Settings (theme, UI style, and account controls) is available in the upper-right corner of both the Warping Companion and Weaving Companion — opening or closing it keeps your counters and active session progress intact.',
+          'Open Weaving in the Editor toolbar (or Weaving Companion in your Library) — or try it in the sandbox from the /try Editor toolbar.',
+          'Toggle Treadling & Weft Column in the companion header to pin a live, scrollable side panel showing pick numbers, treadling squares, Double-Width T/B layer headers, weft color swatches, and nested repeat brackets while scrolling; this pinned panel stays open whenever enabled.',
+          'Every main card in Weaving Companion (Now weaving, Weaving controls & progress, Treadling sequence, Drawdown and treadling, Weft & treadling repeat sets, Tie-up plan, Draft notes, and Finished weaving?) can be collapsed or expanded per session with the chevron button in its header.',
+          'Click Weave Complete at the bottom of the Weaving Companion when weaving signed-in drafts to celebrate with confetti and open your Project Complete note card (saving completed projects, exporting, and printing remain disabled in Try It Out mode).',
+          'User Settings (theme, UI style, and account controls) and Report Bug live in the header bar of both companions while keeping your active counters intact.',
         ],
       },
     ],
@@ -236,12 +239,13 @@ const SECTIONS = [
         ],
       },
       {
-        title: 'User Settings, account controls, privacy & feedback',
+        title: 'User Settings, version updates, bug reporting & privacy',
         tips: [
           'The User Settings menu sits in the upper-right corner on every page (Library, Draft Editor, Yarn Stash, Warping & Weaving Companions, About, Contact, and Privacy Policy) for quick access to Day/Night theme, UI style, and account settings.',
           'Change Email Address inside User Settings: Password accounts must confirm their current password first, and your existing email remains active until the confirmation link(s) from Supabase Auth are completed. Your profile email syncs automatically once verified.',
           'Self-service Account Deletion: Inside User Settings, scroll to Delete account and type DELETE to permanently remove your sign-in account and all saved drafts, revisions, yarn stash, color palettes, loom settings, companion sessions, and completed projects.',
-          'Row Level Security (RLS) isolates each signed-in user’s database records, and you can review data collection, third-party services, and exports anytime on the Privacy Policy page (/privacy), use Report Bug (in the toolbar, User Settings, Help, or footer) to send or copy non-sensitive diagnostics, or share feedback on the Contact page (/contact).',
+          'Check the app version indicator and What’s New changelog from the footer or bottom of this Help guide to review recent updates; dismissing What’s New stores your last seen version locally (session-only in Try It Out mode).',
+          'Row Level Security (RLS) isolates each signed-in user’s database records, and you can review data collection, third-party services, and exports anytime on the Privacy Policy page (/privacy). Use Report Bug (from the toolbar, companion header, User Settings, Help modal, or footer) to review toggleable non-sensitive diagnostics, click Copy Diagnostic Summary for plain-text/Markdown output, or submit directly — or reach out on the Contact page (/contact).',
         ],
       },
     ],
@@ -286,7 +290,8 @@ export default function HelpDialogModal({ open, onOpenChange, defaultTab = 'draf
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const location = useLocation();
-  const isTryMode = location.pathname === '/try';
+  const isTryMode =
+    location.pathname === '/try' || location.pathname.startsWith('/try/');
 
   useEffect(() => {
     if (open) {

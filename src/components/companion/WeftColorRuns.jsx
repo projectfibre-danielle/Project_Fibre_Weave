@@ -3,9 +3,12 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Layers, RotateCcw } from 'lucide-react';
 import { colorRuns, swatch, yarnNameFor } from '@/lib/companionPlans';
 import { expandBracketedSequence } from '@/lib/threadingRepeats';
+import CompanionSection from '@/components/companion/CompanionSection';
+import { useTryDraft } from '@/lib/TryDraftContext';
 
-function storageKeyFor(draftId) {
-  return draftId ? `pfw_weft_repeat_step_${draftId}` : '';
+function storageKeyFor(draftId, isTryMode) {
+  if (isTryMode || !draftId) return '';
+  return `pfw_weft_repeat_step_${draftId}`;
 }
 
 // Nested pick / treadling repeat tracker running left-to-right across tiers and top-to-bottom down picks.
@@ -21,7 +24,11 @@ export default function WeftColorRuns({
   repeats = null,
   repeatsLabel = '',
   totalPicks = null,
+  isTryMode = false,
+  collapsed = false,
+  onToggleCollapse,
 }) {
+  const tryDraft = useTryDraft();
   const baseCount = Math.max(colors.length, picks.length);
   const effectiveColors = useMemo(
     () => Array.from({ length: baseCount }, (_, i) => colors[i] || '#e8b4c8'),
@@ -69,9 +76,9 @@ export default function WeftColorRuns({
     };
   }, [baseCount, effectiveColors, brackets, treadlingPlan]);
 
-  const storageKey = storageKeyFor(draftId);
-  const [setStep, setSetStep] = useState(() => {
-    if (!storageKey || typeof window === 'undefined') return 0;
+  const storageKey = storageKeyFor(draftId, isTryMode);
+  const [localSetStep, setLocalSetStep] = useState(() => {
+    if (isTryMode || !storageKey || typeof window === 'undefined') return 0;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
       return Number.isFinite(saved) && saved >= 0 ? saved : 0;
@@ -81,34 +88,49 @@ export default function WeftColorRuns({
   });
 
   useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') return;
+    if (isTryMode || !storageKey || typeof window === 'undefined') return;
     try {
       const saved = parseInt(window.localStorage.getItem(storageKey) || '0', 10);
-      setSetStep(Number.isFinite(saved) && saved >= 0 ? saved : 0);
+      setLocalSetStep(Number.isFinite(saved) && saved >= 0 ? saved : 0);
     } catch {
-      setSetStep(0);
+      setLocalSetStep(0);
     }
-  }, [storageKey]);
+  }, [storageKey, isTryMode]);
+
+  const setStep = isTryMode ? tryDraft.companionState?.weftSetStep || 0 : localSetStep;
+  const setSetStep = (nextVal) => {
+    if (isTryMode) {
+      const resolved = typeof nextVal === 'function' ? nextVal(setStep) : nextVal;
+      tryDraft.updateCompanionState({ weftSetStep: resolved });
+      return;
+    }
+    setLocalSetStep(nextVal);
+  };
 
   const safeSetStep = sets.length ? Math.min(Math.max(0, setStep), sets.length) : 0;
 
   useEffect(() => {
-    if (!storageKey || typeof window === 'undefined') return;
+    if (isTryMode || !storageKey || typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(storageKey, String(safeSetStep));
     } catch {
       // Ignore storage quota errors
     }
-  }, [storageKey, safeSetStep]);
+  }, [storageKey, safeSetStep, isTryMode]);
 
   if (!baseCount) {
     return (
-      <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="font-heading text-lg font-bold text-foreground">Weft &amp; treadling repeat sets</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <CompanionSection
+        title="Weft & treadling repeat sets"
+        collapsedSummary="No weft picks set"
+        collapsed={collapsed}
+        onToggleCollapse={onToggleCollapse}
+        bodyId="wc-weft-color-body"
+      >
+        <p className="text-sm text-muted-foreground">
           This draft has no weft picks yet. Add them in the editor and save.
         </p>
-      </section>
+      </CompanionSection>
     );
   }
 
@@ -136,36 +158,41 @@ export default function WeftColorRuns({
     }
   };
 
-  return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="font-heading text-lg font-bold text-foreground">Weft &amp; treadling repeat sets</h2>
-          <p className="text-xs text-muted-foreground">
-            Weave picks top to bottom, stepping left to right across any nested treadling repeats.
-          </p>
-        </div>
+  const headerBadges = (
+    <>
+      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary">
+        Left → Right · Top → Bottom
+      </span>
+      {displayRepeat ? (
+        <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
+          {displayRepeat}{displayRepeat.endsWith('x') ? '' : 'x'} treadling · {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalPicks || expandedTotalPicks} picks
+        </span>
+      ) : (
+        <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
+          {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {expandedTotalPicks} picks
+        </span>
+      )}
+      {hasNestedBrackets && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
+          <Layers className="h-3 w-3" /> Nested repeats
+        </span>
+      )}
+    </>
+  );
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-body font-semibold text-primary">
-            Left → Right · Top → Bottom
-          </span>
-          {displayRepeat ? (
-            <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
-              {displayRepeat}{displayRepeat.endsWith('x') ? '' : 'x'} treadling · {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {totalPicks || expandedTotalPicks} picks
-            </span>
-          ) : (
-            <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-body font-semibold text-accent-foreground tabular-nums">
-              {totalSets} {totalSets === 1 ? 'set' : 'sets'} · {expandedTotalPicks} picks
-            </span>
-          )}
-          {hasNestedBrackets && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-body font-semibold text-secondary-foreground">
-              <Layers className="h-3 w-3" /> Nested repeats
-            </span>
-          )}
-        </div>
-      </div>
+  return (
+    <CompanionSection
+      title="Weft & treadling repeat sets"
+      subtitle="Weave picks top to bottom, stepping left to right across any nested treadling repeats."
+      collapsedSummary={`${
+        isComplete ? `${totalSets} of ${totalSets} sets done` : `Set ${safeSetStep + 1} of ${totalSets}`
+      } · ${totalPicks || expandedTotalPicks} picks`}
+      headerExtra={headerBadges}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-weft-color-body"
+      bodyClassName="space-y-4"
+    >
 
       {/* Sets & picks status summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -463,6 +490,6 @@ export default function WeftColorRuns({
           </div>
         </div>
       )}
-    </section>
+    </CompanionSection>
   );
 }

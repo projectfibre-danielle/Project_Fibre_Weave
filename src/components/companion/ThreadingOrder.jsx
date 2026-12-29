@@ -1,8 +1,17 @@
 import React, { useState } from 'react';
 import { detectRepeat, threadingOrder } from '@/lib/companionPlans';
 import { assignBracketLanes } from '@/lib/threadingRepeats';
+import CompanionSection from '@/components/companion/CompanionSection';
 
-export default function ThreadingOrder({ threading, warpEnds, currentEnd, brackets = [], threadingRepeats = '' }) {
+export default function ThreadingOrder({
+  threading,
+  warpEnds,
+  currentEnd,
+  brackets = [],
+  threadingRepeats = '',
+  collapsed = false,
+  onToggleCollapse,
+}) {
   const [openBracket, setOpenBracket] = useState(null);
   const ends = threadingOrder(threading, warpEnds);
   // Warp end 1 is the rightmost end, so the row is drawn from the last end leftwards.
@@ -23,14 +32,14 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
   const shownSpan = shown ? Math.max(0, shown.end - shown.start + 1) : 0;
 
   return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="mb-3">
-        <h2 className="font-heading text-lg font-bold text-foreground">Threading order</h2>
-        <p className="text-xs text-muted-foreground">
-          The shaft each warp end goes through, read right to left from end 1 (bottom-to-top across nested repeats).
-        </p>
-      </div>
-
+    <CompanionSection
+      title="Threading order"
+      subtitle="The shaft each warp end goes through, read right to left from end 1 (bottom-to-top across nested repeats)."
+      collapsedSummary={`${order.length} warp ${order.length === 1 ? 'end' : 'ends'}`}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-threading-order-body"
+    >
       {repeat.count > 1 && (
         <p className="mb-3 rounded-lg bg-accent px-3 py-2 text-xs font-body font-semibold text-accent-foreground">
           Threading repeats every {repeat.period} ends · {repeat.count} times
@@ -102,6 +111,6 @@ export default function ThreadingOrder({ threading, warpEnds, currentEnd, bracke
           })}
         </div>
       )}
-    </section>
+    </CompanionSection>
   );
 }

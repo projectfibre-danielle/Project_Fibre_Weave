@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { companionSessionsApi } from '@/lib/supabaseDb';
+import { useTryDraft } from '@/lib/TryDraftContext';
 
 // Keeps a companion's place in the draft so a weaver can pick up where they left off.
-export default function useCompanionSession({ draftId, kind, draftTitle }) {
+// In demoMode (Try It Out), progress is strictly memory-only with zero Supabase calls.
+export default function useCompanionSession({ draftId, kind, draftTitle, demoMode = false }) {
   const queryClient = useQueryClient();
+  const tryDraft = useTryDraft();
   const queryKey = ['companion-session', draftId, kind];
 
   const { data: sessions = [], isLoading } = useQuery({
     queryKey,
     queryFn: () => companionSessionsApi.listForDraft(draftId, kind),
-    enabled: !!draftId,
+    enabled: !demoMode && !!draftId,
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -22,22 +25,44 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (demoMode) {
+      const mem = tryDraft.companionState?.[kind] || {};
+      setPosition(mem.position || 0);
+      setReedSize(mem.reedSize || null);
+      setRecordId(null);
+      setReady(true);
+      return;
+    }
     setReady(false);
     setPosition(0);
     setReedSize(null);
     setRecordId(null);
-  }, [draftId, kind]);
+  }, [demoMode, draftId, kind]);
 
   useEffect(() => {
-    if (isLoading || ready) return;
+    if (demoMode || isLoading || ready) return;
     setPosition(existing?.position || 0);
     setReedSize(existing?.reed_size || null);
     setRecordId(existing?.id || null);
     setReady(true);
-  }, [isLoading, existing, ready]);
+  }, [demoMode, isLoading, existing, ready]);
 
   const save = useCallback(
     async (patch) => {
+      if (demoMode) {
+        const nextPatch = {};
+        if (patch.position !== undefined) {
+          setPosition(patch.position);
+          nextPatch.position = patch.position;
+        }
+        if (patch.reed_size !== undefined) {
+          setReedSize(patch.reed_size);
+          nextPatch.reedSize = patch.reed_size;
+        }
+        tryDraft.updateCompanionSession(kind, nextPatch);
+        return null;
+      }
+
       const payload = {
         draft_id: draftId,
         draft_title: draftTitle || 'Untitled Draft',
@@ -52,16 +77,32 @@ export default function useCompanionSession({ draftId, kind, draftTitle }) {
       queryClient.invalidateQueries({ queryKey: ['companion-session', draftId, kind] });
       return saved;
     },
-    [draftId, draftTitle, kind, recordId, queryClient]
+    [demoMode, draftId, draftTitle, kind, recordId, queryClient, tryDraft]
   );
 
   const moveTo = useCallback(
     (next) => {
       setPosition(next);
+      if (demoMode) {
+        tryDraft.updateCompanionSession(kind, { position: next });
+        return;
+      }
       save({ position: next });
     },
-    [save]
+    [demoMode, kind, save, tryDraft]
   );
+
+  if (demoMode) {
+    const mem = tryDraft.companionState?.[kind] || {};
+    return {
+      position: mem.position ?? position,
+      reedSize: mem.reedSize ?? reedSize,
+      ready: true,
+      isLoading: false,
+      moveTo,
+      save,
+    };
+  }
 
   return { position, reedSize, ready, isLoading, moveTo, save };
 }

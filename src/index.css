@@ -373,6 +373,19 @@
   box-shadow: 0 2px 0 0 hsla(var(--card) / 0.9);
 }
 
+.manila-folder.companion-pinned,
+:root:not([data-ui="kraken"]) .manila-folder.companion-pinned,
+:root:not([data-ui="kraken"]).dark .manila-folder.companion-pinned {
+  background-color: hsl(var(--card));
+}
+
+.manila-folder.companion-pinned::before,
+:root:not([data-ui="kraken"]) .manila-folder.companion-pinned::before,
+:root:not([data-ui="kraken"]).dark .manila-folder.companion-pinned::before {
+  background-color: hsl(var(--card));
+  box-shadow: 0 2px 0 0 hsl(var(--card));
+}
+
 .manila-folder-compact::before {
   width: clamp(54px, 32%, 94px);
   height: 8px;

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, RotateCcw, FlipHorizontal2, Grid2X2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { buildDemoDraft } from '@/lib/demoDraft';
+import { useTryDraft } from '@/lib/TryDraftContext';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
 import TartanSettModal from '@/components/weaving/TartanSettModal';
@@ -169,7 +170,8 @@ function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 
 }
 
 export default function DraftEditor({ demoMode = false }) {
-  const [initialDemo] = useState(() => (demoMode ? buildDemoDraft() : null));
+  const tryDraft = useTryDraft();
+  const [initialDemo] = useState(() => (demoMode ? tryDraft.snapshot : null));
   const {
     state: draft,
     pushState,
@@ -186,15 +188,15 @@ export default function DraftEditor({ demoMode = false }) {
   const [projectNotes, setProjectNotes] = useState(
     initialDemo ? initialDemo.projectNotes : EMPTY_PROJECT_NOTES
   );
-  const [sinkingShaft, setSinkingShaft] = useState(false);
-  const [countermarch, setCountermarch] = useState(false);
-  const [multipleTreadles, setMultipleTreadles] = useState(false);
+  const [sinkingShaft, setSinkingShaft] = useState(Boolean(initialDemo?.sinkingShaft));
+  const [countermarch, setCountermarch] = useState(Boolean(initialDemo?.countermarch));
+  const [multipleTreadles, setMultipleTreadles] = useState(Boolean(initialDemo?.multipleTreadles));
   const [demoResetKey, setDemoResetKey] = useState(0);
   const [activeWarpColor, setActiveWarpColor] = useState(
-    initialDemo?.state?.warpColors?.[0] || DEFAULT_WARP_COLOR
+    initialDemo?.activeWarpColor || initialDemo?.state?.warpColors?.[0] || DEFAULT_WARP_COLOR
   );
   const [activeWeftColor, setActiveWeftColor] = useState(
-    initialDemo?.state?.weftColors?.[0] || DEFAULT_WEFT_COLOR
+    initialDemo?.activeWeftColor || initialDemo?.state?.weftColors?.[0] || DEFAULT_WEFT_COLOR
   );
   // A picked palette replaces the swatches shown inside the colour pickers
   const [activePalette, setActivePalette] = useState(null);
@@ -427,7 +429,35 @@ export default function DraftEditor({ demoMode = false }) {
     });
   }, [demoMode, title, draft, notes, projectNotes, draftId, sinkingShaft, countermarch, multipleTreadles]);
 
+  useEffect(() => {
+    if (!demoMode) return;
+    tryDraft.updateSnapshot({
+      title,
+      notes,
+      state: draft,
+      projectNotes,
+      sinkingShaft,
+      countermarch,
+      multipleTreadles,
+      activeWarpColor,
+      activeWeftColor,
+    });
+  }, [
+    demoMode,
+    tryDraft.updateSnapshot,
+    title,
+    notes,
+    draft,
+    projectNotes,
+    sinkingShaft,
+    countermarch,
+    multipleTreadles,
+    activeWarpColor,
+    activeWeftColor,
+  ]);
+
   const handleResetDemo = useCallback(() => {
+    tryDraft.resetTryDraft();
     const fresh = buildDemoDraft();
     cp.cancel();
     setTitle(fresh.title);
@@ -444,7 +474,7 @@ export default function DraftEditor({ demoMode = false }) {
     setDemoResetKey((k) => k + 1);
     setDraft(fresh.state);
     toast.success('Demo sample reset');
-  }, [cp, setDraft]);
+  }, [cp, setDraft, tryDraft]);
 
   const persistSettPresets = useCallback(
     (nextList) => {
@@ -1687,7 +1717,7 @@ export default function DraftEditor({ demoMode = false }) {
                 Local Demo Mode — Nothing is saved or sent to our servers
               </p>
               <p className="font-body text-xs text-muted-foreground">
-                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan, Yardage Calculator, Warp &amp; Weft Color Sett, &ldquo;Multiple projects on one warp&rdquo; toggle (pre-loaded with Hand Towels + Tea Towels), and read-only Plan Preview. Saving, PDF/PNG/.wif exports, printing, sett preset saving, Yarn Stash, and loom companions are disabled in Try It Out mode — sign in to unlock them.
+                Edit the sample draft, explore Warping &amp; Weaving Companions from the toolbar, or scroll down to Project Notes to try the live Reed Sley Plan, Yardage Calculator, Warp &amp; Weft Color Sett, &ldquo;Multiple projects on one warp&rdquo; toggle (pre-loaded with Hand Towels + Tea Towels), and read-only Plan Preview. Saving, PDF/PNG/.wif exports, printing, sett preset saving, Yarn Stash, and Weave Complete saving are disabled in Try It Out mode — sign in to unlock them.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">

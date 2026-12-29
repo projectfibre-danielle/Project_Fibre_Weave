@@ -2,6 +2,7 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { sleyingPlan } from '@/lib/companionPlans';
+import CompanionSection from '@/components/companion/CompanionSection';
 
 export default function SleyingPlan({
   epi,
@@ -17,6 +18,8 @@ export default function SleyingPlan({
   units = 'in',
   doubleWidth = false,
   onDoubleWidthChange,
+  collapsed = false,
+  onToggleCollapse,
 }) {
   const isMetric = units === 'cm';
   const unitSingular = isMetric ? 'centimeter' : 'inch';
@@ -48,13 +51,20 @@ export default function SleyingPlan({
     </label>
   ) : null;
 
-  return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="mb-3">
-        <h2 className="font-heading text-lg font-bold text-foreground">Reed sleying plan</h2>
-        <p className="text-xs text-muted-foreground">How many ends to pull through each dent, centered in your reed.</p>
-      </div>
+  const summaryParts = [];
+  if (epi) summaryParts.push(`${epi} ends/${unitShort}`);
+  if (reed) summaryParts.push(`${reed}-dent reed`);
+  if (isDouble) summaryParts.push('Double width');
 
+  return (
+    <CompanionSection
+      title="Reed sleying plan"
+      subtitle="How many ends to pull through each dent, centered in your reed."
+      collapsedSummary={summaryParts.length ? summaryParts.join(' · ') : null}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-sleying-body"
+    >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <span className="font-body text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -203,6 +213,6 @@ export default function SleyingPlan({
           </div>
         )}
       </div>
-    </section>
+    </CompanionSection>
   );
 }

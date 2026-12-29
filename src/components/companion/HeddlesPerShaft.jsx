@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { RotateCcw } from 'lucide-react';
+import CompanionSection from '@/components/companion/CompanionSection';
+import { useTryDraft } from '@/lib/TryDraftContext';
 
 const STORAGE_PREFIX = 'pfw:heddles-on-shaft:';
 
@@ -32,12 +34,6 @@ function writeStoredCounts(draftId, isTryMode, counts) {
   }
 }
 
-function formatSignedRepeatDelta(value) {
-  if (value > 0) return `+${value.toLocaleString()}`;
-  if (value < 0) return `-${Math.abs(value).toLocaleString()}`;
-  return '0';
-}
-
 function formatNeededDelta(delta) {
   if (delta > 0) return `+${delta.toLocaleString()} to add`;
   if (delta < 0) return `-${Math.abs(delta).toLocaleString()} to remove`;
@@ -51,27 +47,42 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
   threadingRepeatsLabel = '',
   hasRepeatContribution = false,
   multiProjectSummary = null,
+  collapsed = false,
+  onToggleCollapse,
 }) {
   const location = useLocation();
-  const isTryMode = Boolean(isTryModeProp || location.pathname === '/try');
+  const tryDraft = useTryDraft();
+  const isTryMode = Boolean(
+    isTryModeProp || location.pathname === '/try' || location.pathname.startsWith('/try/')
+  );
 
-  const [onShaftInputs, setOnShaftInputs] = useState(() =>
+  const [localCounts, setLocalCounts] = useState(() =>
     readStoredCounts(draftId, isTryMode)
   );
   const [uniformInput, setUniformInput] = useState('');
 
   useEffect(() => {
-    setOnShaftInputs(readStoredCounts(draftId, isTryMode));
+    if (isTryMode) return;
+    setLocalCounts(readStoredCounts(draftId, false));
     setUniformInput('');
   }, [draftId, isTryMode]);
 
+  const onShaftInputs = isTryMode
+    ? tryDraft.companionState?.heddlesOnShaft || {}
+    : localCounts;
+
+  const persistCounts = (next) => {
+    if (isTryMode) {
+      tryDraft.updateCompanionState({ heddlesOnShaft: next });
+      return;
+    }
+    setLocalCounts(next);
+    writeStoredCounts(draftId, false, next);
+  };
+
   const handleCountChange = (shaftNumber, rawValue) => {
     const sanitized = rawValue === '' ? '' : rawValue.replace(/[^\d]/g, '');
-    setOnShaftInputs((prev) => {
-      const next = { ...prev, [shaftNumber]: sanitized };
-      writeStoredCounts(draftId, isTryMode, next);
-      return next;
-    });
+    persistCounts({ ...onShaftInputs, [shaftNumber]: sanitized });
   };
 
   const handleApplyUniform = (e) => {
@@ -84,14 +95,12 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
     rows.forEach((row) => {
       next[row.shaft] = trimmed;
     });
-    setOnShaftInputs(next);
-    writeStoredCounts(draftId, isTryMode, next);
+    persistCounts(next);
   };
 
   const handleClearEntered = () => {
-    setOnShaftInputs({});
     setUniformInput('');
-    writeStoredCounts(draftId, isTryMode, {});
+    persistCounts({});
   };
 
   const {
@@ -154,28 +163,38 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
   const scopeLabel = isFullWarpScope
     ? `Full warp${threadingRepeatsLabel ? ` (${threadingRepeatsLabel} repeats)` : ''}`
     : 'One draft repeat (1x)';
+  const scopeSummary = `${scopeLabel} · ${heddlesPlan.grandTotal.toLocaleString()} heddles total`;
 
   return (
-    <section
-      aria-label="Heddles per shaft"
-      className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3"
+    <CompanionSection
+      ariaLabel="Heddles per shaft"
+      title="Total heddles per shaft"
+      collapsedSummary={scopeSummary}
+      subtitle={
+        isFullWarpScope
+          ? `${scopeSummary} — Includes all threads in the threading grid and active threading repeats.`
+          : `${scopeSummary} — No threading repeats active yet (showing ${heddlesPlan.totalInGrid.toLocaleString()} threaded ends). Set EPI & weaving width or threading repeats in Project Notes for full-warp totals.`
+      }
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-heddles-body"
+      bodyClassName="space-y-3"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h2 className="font-heading text-lg font-bold text-foreground">
-              Total heddles per shaft
-            </h2>
-            <span className="font-body text-xs font-medium text-primary tabular-nums">
-              Scope: {scopeLabel} &middot; {heddlesPlan.grandTotal.toLocaleString()} heddles total
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {isFullWarpScope
-              ? `Combines threads in the threading grid (${heddlesPlan.totalInGrid.toLocaleString()}) plus repeats (${formatSignedRepeatDelta(heddlesPlan.totalAddedByRepeats)}).`
-              : `No threading repeats active yet — showing counts for one draft repeat (${heddlesPlan.totalInGrid.toLocaleString()} threaded ends). Set EPI & weaving width or threading repeats in Project Notes for full-warp totals.`}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {multiProjectSummary && multiProjectSummary.projectCount > 0 ? (
+          <p className="text-xs text-muted-foreground min-w-0 flex-1">
+            Multi-project warp: shared threading across{' '}
+            <span className="font-medium text-foreground">
+              {multiProjectSummary.projectCount} project
+              {multiProjectSummary.projectCount === 1 ? '' : 's'}
+            </span>{' '}
+            ({multiProjectSummary.totalPieces} total piece
+            {multiProjectSummary.totalPieces === 1 ? '' : 's'}
+            {multiProjectSummary.breakdownText ? `: ${multiProjectSummary.breakdownText}` : ''}).
           </p>
-        </div>
+        ) : (
+          <span />
+        )}
 
         <form
           onSubmit={handleApplyUniform}
@@ -220,31 +239,12 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
         </form>
       </div>
 
-      {multiProjectSummary && multiProjectSummary.projectCount > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Multi-project warp: shared threading across{' '}
-          <span className="font-medium text-foreground">
-            {multiProjectSummary.projectCount} project
-            {multiProjectSummary.projectCount === 1 ? '' : 's'}
-          </span>{' '}
-          ({multiProjectSummary.totalPieces} total piece
-          {multiProjectSummary.totalPieces === 1 ? '' : 's'}
-          {multiProjectSummary.breakdownText ? `: ${multiProjectSummary.breakdownText}` : ''}).
-        </p>
-      )}
-
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[540px] border-collapse text-xs font-body tabular-nums">
+        <table className="w-full min-w-[380px] border-collapse text-xs font-body tabular-nums">
           <thead>
             <tr className="border-b border-border text-left text-[11px] font-semibold text-muted-foreground">
               <th scope="col" className="py-2 pr-3 font-semibold">
                 Shaft
-              </th>
-              <th scope="col" className="py-2 px-3 text-right font-semibold">
-                In Grid
-              </th>
-              <th scope="col" className="py-2 px-3 text-right font-semibold">
-                From Repeats
               </th>
               <th scope="col" className="py-2 px-3 text-right font-semibold text-foreground">
                 Total Heddles
@@ -262,12 +262,6 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
               <tr key={row.shaft} className="hover:bg-muted/25 transition-colors">
                 <td className="py-2 pr-3 font-medium text-foreground whitespace-nowrap">
                   Shaft {row.shaft}
-                </td>
-                <td className="py-2 px-3 text-right text-muted-foreground font-mono">
-                  {row.gridCount.toLocaleString()}
-                </td>
-                <td className="py-2 px-3 text-right text-muted-foreground font-mono">
-                  {formatSignedRepeatDelta(row.repeatAddedCount)}
                 </td>
                 <td className="py-2 px-3 text-right font-mono font-bold text-primary">
                   {row.totalCount.toLocaleString()}
@@ -302,12 +296,6 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
           <tfoot>
             <tr className="border-t-2 border-border bg-muted/20 font-semibold text-foreground">
               <td className="py-2.5 pr-3 whitespace-nowrap">Grand Total</td>
-              <td className="py-2.5 px-3 text-right font-mono text-muted-foreground">
-                {heddlesPlan.totalInGrid.toLocaleString()}
-              </td>
-              <td className="py-2.5 px-3 text-right font-mono text-muted-foreground">
-                {formatSignedRepeatDelta(heddlesPlan.totalAddedByRepeats)}
-              </td>
               <td className="py-2.5 px-3 text-right font-mono font-bold text-primary">
                 {heddlesPlan.grandTotal.toLocaleString()}
               </td>
@@ -358,7 +346,7 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
           This draft exceeded the 500-set expansion cap; counts reflect the first 500 expanded repeat sets.
         </p>
       )}
-    </section>
+    </CompanionSection>
   );
 });
 

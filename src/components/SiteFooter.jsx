@@ -17,7 +17,7 @@ export default function SiteFooter() {
   const year = new Date().getFullYear();
   const location = useLocation();
   const { isAuthenticated } = useAuth();
-  const isTryMode = location.pathname === '/try';
+  const isTryMode = location.pathname === '/try' || location.pathname.startsWith('/try/');
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
   useEffect(() => {

@@ -183,6 +183,16 @@ export default function DraftToolbar({
 
         {demoMode ? (
           <>
+            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+              <Link to="/try/warping">
+                <Layers className="w-3.5 h-3.5" /> Warping
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+              <Link to="/try/weaving">
+                <Play className="w-3.5 h-3.5" /> Weaving
+              </Link>
+            </Button>
             <Button asChild size="sm" className="rounded-full gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary/90">
               <Link to="/login">
                 <LogIn className="w-3.5 h-3.5" /> Sign in to save

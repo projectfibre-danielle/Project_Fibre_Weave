@@ -1,17 +1,31 @@
 import React, { useState } from 'react';
 import { assignBracketLanes } from '@/lib/threadingRepeats';
+import CompanionSection from '@/components/companion/CompanionSection';
 
-export default function PickSequence({ picks, current, brackets = [], shuttleByPick = null, onJump }) {
+export default function PickSequence({
+  picks,
+  current,
+  brackets = [],
+  shuttleByPick = null,
+  onJump,
+  collapsed = false,
+  onToggleCollapse,
+}) {
   const [openBracket, setOpenBracket] = useState(null);
 
   if (!picks.length) {
     return (
-      <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="font-heading text-lg font-bold text-foreground">Treadling sequence</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <CompanionSection
+        title="Treadling sequence"
+        collapsedSummary="No picks yet"
+        collapsed={collapsed}
+        onToggleCollapse={onToggleCollapse}
+        bodyId="wc-pick-seq-body"
+      >
+        <p className="text-sm text-muted-foreground">
           This draft has no treadling yet. Add it in the editor and save, then come back.
         </p>
-      </section>
+      </CompanionSection>
     );
   }
 
@@ -24,14 +38,14 @@ export default function PickSequence({ picks, current, brackets = [], shuttleByP
   const shownSpan = shown ? Math.max(0, shown.end - shown.start + 1) : 0;
 
   return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="mb-3">
-        <h2 className="font-heading text-lg font-bold text-foreground">Treadling sequence</h2>
-        <p className="text-xs text-muted-foreground">
-          Tap a pick to jump to it. Reads top to bottom and left to right across nested repeats.
-        </p>
-      </div>
-
+    <CompanionSection
+      title="Treadling sequence"
+      subtitle="Tap a pick to jump to it. Reads top to bottom and left to right across nested repeats."
+      collapsedSummary={`${picks.length} weft ${picks.length === 1 ? 'pick' : 'picks'}`}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      bodyId="wc-pick-seq-body"
+    >
       {marks.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {marks.map((bracket, index) => {
@@ -97,6 +111,6 @@ export default function PickSequence({ picks, current, brackets = [], shuttleByP
           );
         })}
       </div>
-    </section>
+    </CompanionSection>
   );
 }
