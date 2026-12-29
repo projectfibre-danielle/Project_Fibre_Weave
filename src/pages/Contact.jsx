@@ -25,9 +25,10 @@ import {
 import { useAuth } from '@/lib/AuthContext';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import { toast } from 'sonner';
+import { FEEDBACK_EMAIL, FEEDBACK_ENDPOINT_URL } from '@/lib/bugDiagnostics';
 
-const CONTACT_EMAIL = 'danielle@projectfibre.com';
-export const FEEDBACK_ENDPOINT_URL = 'https://formsubmit.co/ajax/danielle@projectfibre.com';
+const CONTACT_EMAIL = FEEDBACK_EMAIL;
+export { FEEDBACK_ENDPOINT_URL };
 
 const FEEDBACK_TYPES = [
   'Bug / Glitch',

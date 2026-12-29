@@ -9,6 +9,7 @@ import {
   markVersionSeen,
 } from '@/lib/appVersion';
 import WhatsNewModal from '@/components/WhatsNewModal';
+import ReportBugButton from '@/components/ReportBugButton';
 
 const WORKSPACE_ROUTE_PREFIXES = ['/editor', '/library', '/stash', '/companion', '/completed'];
 
@@ -67,6 +68,8 @@ export default function SiteFooter() {
               <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>What&rsquo;s New</span>
             </button>
+            <span aria-hidden="true" className="text-border">&middot;</span>
+            <ReportBugButton asTextLink label="Report Bug" />
           </div>
 
         <nav

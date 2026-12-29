@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { weavingDraftsApi } from '@/lib/supabaseDb';
@@ -10,14 +10,16 @@ import DraftMissing from '@/components/companion/DraftMissing';
 import WarpEndPanel from '@/components/companion/WarpEndPanel';
 import WarpColorRuns from '@/components/companion/WarpColorRuns';
 import ThreadingOrder from '@/components/companion/ThreadingOrder';
+import HeddlesPerShaft from '@/components/companion/HeddlesPerShaft';
 import TieUpPlan from '@/components/companion/TieUpPlan';
 import SleyingPlan from '@/components/companion/SleyingPlan';
 import useCompanionSession from '@/hooks/useCompanionSession';
-import { threadingOrder, yarnNameFor } from '@/lib/companionPlans';
-import { CM_PER_METER, INCHES_PER_YARD, formatLength, formatMeters, lengthNeeded } from '@/lib/projectMath';
+import { computeShaftHeddlesPlan, threadingOrder, yarnNameFor } from '@/lib/companionPlans';
+import { CM_PER_METER, INCHES_PER_YARD, computeMultiProjectPlan, formatLength, formatMeters, lengthNeeded } from '@/lib/projectMath';
 import { buildWarpingThreadingPlan, planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import DraftImage from '@/components/companion/DraftImage';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 
 export default function WarpingCompanion() {
   const { draftId } = useParams();
@@ -63,6 +65,128 @@ export default function WarpingCompanion() {
     setDoubleWidth(Boolean(draft?.double_width));
   }, [session.ready, session.reedSize, draft?.id, draft?.reed_dpi, draft?.reed_length, draft?.double_width, draft?.updated_date]);
 
+  const colors = useMemo(() => draft?.warp_colors || [], [draft?.warp_colors]);
+  const warpEnds = draft ? (draft.warp_ends || colors.length) : 0;
+
+  usePublishDiagnostics(
+    draft
+      ? {
+          viewLabel: 'Warping Companion',
+          shafts: draft.shafts || 4,
+          treadles: draft.treadles || 6,
+          warpEnds,
+          weftPicks: draft.weft_picks || 0,
+          doubleWidth: Boolean(draft.double_width),
+          demoMode: false,
+        }
+      : null
+  );
+
+  const order = useMemo(
+    () => (draft ? threadingOrder(draft.threading, warpEnds) : []),
+    [draft, warpEnds]
+  );
+
+  const manualBrackets = useMemo(
+    () => draft?.threading_brackets || [],
+    [draft?.threading_brackets]
+  );
+
+  const { basePlan, plan, threadingBrackets } = useMemo(() => {
+    if (!draft) {
+      return { basePlan: null, plan: null, threadingBrackets: [] };
+    }
+    const autoOrCustomPlan = threadingRepeatPlan({
+      epi: draft.epi,
+      plannedWidth: draft.planned_width,
+      units: draft.units,
+      threadCount: warpEnds,
+      customCount: draft.threading_repeats,
+      customRepeatSequence: draft.custom_threading_repeat,
+      nonRepeatedEndsInput: draft.non_repeated_warp_ends,
+      manualBrackets,
+      warpColors: colors,
+      mode: draft.threading_repeat_mode,
+    });
+    const fallbackRepeatNum = parseFloat(String(draft.threading_repeats || '').replace(/[^\d.]/g, ''));
+    const nextBasePlan =
+      autoOrCustomPlan ||
+      (Number.isFinite(fallbackRepeatNum) && fallbackRepeatNum > 0
+        ? threadingRepeatPlan({
+            threadCount: warpEnds,
+            customCount: fallbackRepeatNum,
+            customRepeatSequence: draft.custom_threading_repeat,
+            nonRepeatedEndsInput: draft.non_repeated_warp_ends,
+            manualBrackets,
+            warpColors: colors,
+            mode: 'custom',
+          })
+        : null);
+    const nextBracketPlan = !nextBasePlan
+      ? planFromThreadingBrackets(manualBrackets, warpEnds, colors)
+      : null;
+    const nextPlan = nextBasePlan || nextBracketPlan;
+    const nextBrackets = [
+      ...(nextBasePlan?.fromBrackets ? [] : (nextBasePlan?.brackets || [])),
+      ...manualBrackets,
+    ];
+    return { basePlan: nextBasePlan, plan: nextPlan, threadingBrackets: nextBrackets };
+  }, [draft, warpEnds, manualBrackets, colors]);
+
+  const warpingPlan = useMemo(() => {
+    if (!draft) {
+      return { sets: [], entries: [], totalEnds: 0, totalSets: 0, hasNestedBrackets: false, truncated: false };
+    }
+    return buildWarpingThreadingPlan({
+      threading: draft.threading,
+      warpEnds,
+      colors: colors.slice(0, warpEnds || colors.length),
+      manualBrackets,
+      plan,
+      customRepeatSequence: draft.custom_threading_repeat,
+      nonRepeatedEndsInput: draft.non_repeated_warp_ends,
+      mode: draft.threading_repeat_mode,
+    });
+  }, [draft, warpEnds, colors, manualBrackets, plan]);
+
+  const heddlesPlan = useMemo(
+    () =>
+      draft
+        ? computeShaftHeddlesPlan({
+            threading: draft.threading,
+            shafts: draft.shafts || 4,
+            warpEnds,
+            warpingPlan,
+            plan,
+          })
+        : null,
+    [draft, warpEnds, warpingPlan, plan]
+  );
+
+  const multiProjectSummary = useMemo(() => {
+    if (!draft?.multi_project_enabled) return null;
+    const rawList = Array.isArray(draft.warp_projects) ? draft.warp_projects : [];
+    if (!rawList.length) return null;
+    const totalPieces = rawList.reduce(
+      (sum, item) => sum + Math.max(1, Math.round(parseFloat(item?.quantity) || 1)),
+      0
+    );
+    const breakdownText = rawList
+      .slice(0, 4)
+      .map((item, idx) => {
+        const qty = Math.max(1, Math.round(parseFloat(item?.quantity) || 1));
+        const name = String(item?.name || '').trim() || `Project ${idx + 1}`;
+        return `${qty}× ${name}`;
+      })
+      .join(', ');
+    const extraCount = rawList.length > 4 ? ` (+${rawList.length - 4} more)` : '';
+    return {
+      projectCount: rawList.length,
+      totalPieces,
+      breakdownText: `${breakdownText}${extraCount}`,
+    };
+  }, [draft?.multi_project_enabled, draft?.warp_projects]);
+
   if (isLoading || !session.ready) {
     return (
       <div className="flex flex-1 items-center justify-center bg-background p-6">
@@ -73,55 +197,6 @@ export default function WarpingCompanion() {
 
   if (isError || !draft) return <DraftMissing />;
 
-  const colors = draft.warp_colors || [];
-  const warpEnds = draft.warp_ends || colors.length;
-  const order = threadingOrder(draft.threading, warpEnds);
-  // The threading repeats worked out for the draft, or the ones marked by hand.
-  const manualBrackets = draft.threading_brackets || [];
-  const autoOrCustomPlan = threadingRepeatPlan({
-    epi: draft.epi,
-    plannedWidth: draft.planned_width,
-    units: draft.units,
-    threadCount: warpEnds,
-    customCount: draft.threading_repeats,
-    customRepeatSequence: draft.custom_threading_repeat,
-    nonRepeatedEndsInput: draft.non_repeated_warp_ends,
-    manualBrackets,
-    warpColors: colors,
-    mode: draft.threading_repeat_mode,
-  });
-  const fallbackRepeatNum = parseFloat(String(draft.threading_repeats || '').replace(/[^\d.]/g, ''));
-  const basePlan =
-    autoOrCustomPlan ||
-    (Number.isFinite(fallbackRepeatNum) && fallbackRepeatNum > 0
-      ? threadingRepeatPlan({
-          threadCount: warpEnds,
-          customCount: fallbackRepeatNum,
-          customRepeatSequence: draft.custom_threading_repeat,
-          nonRepeatedEndsInput: draft.non_repeated_warp_ends,
-          manualBrackets,
-          warpColors: colors,
-          mode: 'custom',
-        })
-      : null);
-  const bracketPlan = !basePlan
-    ? planFromThreadingBrackets(manualBrackets, warpEnds, colors)
-    : null;
-  const plan = basePlan || bracketPlan;
-  const threadingBrackets = [
-    ...(basePlan?.fromBrackets ? [] : (basePlan?.brackets || [])),
-    ...manualBrackets,
-  ];
-  const warpingPlan = buildWarpingThreadingPlan({
-    threading: draft.threading,
-    warpEnds,
-    colors: colors.slice(0, warpEnds || colors.length),
-    manualBrackets,
-    plan,
-    customRepeatSequence: draft.custom_threading_repeat,
-    nonRepeatedEndsInput: draft.non_repeated_warp_ends,
-    mode: draft.threading_repeat_mode,
-  });
   const totalPlanEnds = warpingPlan.totalEnds || warpEnds;
   const isCompleted = totalPlanEnds > 0 && session.position >= totalPlanEnds;
   const current = totalPlanEnds ? Math.min(Math.max(0, session.position), totalPlanEnds - 1) : 0;
@@ -134,7 +209,14 @@ export default function WarpingCompanion() {
       ? Math.round((current / totalPlanEnds) * 100)
       : 0;
   const units = draft.units || 'in';
-  const lengthInfo = lengthNeeded({
+  const multiPlan = draft.multi_project_enabled
+    ? computeMultiProjectPlan({
+        projectNotes: draft,
+        weftPicks: draft.weft_picks || 0,
+        units,
+      })
+    : null;
+  const lengthInfo = multiPlan?.lengthInfo || lengthNeeded({
     plannedLength: draft.planned_length,
     fringe: draft.fringe,
     loomWaste: draft.loom_waste,
@@ -235,6 +317,14 @@ export default function WarpingCompanion() {
             </div>
           </section>
         </div>
+
+        <HeddlesPerShaft
+          heddlesPlan={heddlesPlan}
+          draftId={draftId}
+          threadingRepeatsLabel={plan?.label || draft.threading_repeats || ''}
+          hasRepeatContribution={Boolean(plan || manualBrackets.length > 0)}
+          multiProjectSummary={multiProjectSummary}
+        />
 
         <WarpColorRuns
           draftId={draftId}

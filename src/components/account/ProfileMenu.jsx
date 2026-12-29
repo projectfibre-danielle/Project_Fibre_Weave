@@ -17,10 +17,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { User, KeyRound, LogOut, Loader2, Sun, Moon, Sparkles, Terminal, Trash2 } from 'lucide-react';
+import { User, KeyRound, LogOut, Loader2, Sun, Moon, Sparkles, Terminal, Trash2, Bug } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '@/components/ThemeProvider';
 import ChangeEmailSection from '@/components/account/ChangeEmailSection';
+import ReportBugModal from '@/components/ReportBugModal';
 
 // The avatar carries the weaver's initials, so it reads as theirs at a glance.
 function initialsFor(user) {
@@ -44,6 +45,7 @@ export default function ProfileMenu({ className = '' }) {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [reportBugOpen, setReportBugOpen] = useState(false);
   const deleteLockRef = useRef(false);
 
   useEffect(() => {
@@ -275,13 +277,27 @@ export default function ProfileMenu({ className = '' }) {
               >
                 <LogOut className="w-3.5 h-3.5" /> Sign out
               </Button>
-              <Link
-                to="/privacy"
-                onClick={() => setOpen(false)}
-                className="text-xs text-muted-foreground hover:text-primary hover:underline underline-offset-4"
-              >
-                Privacy Policy
-              </Link>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setReportBugOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary hover:underline underline-offset-4 cursor-pointer"
+                >
+                  <Bug className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Report bug</span>
+                </button>
+                <span aria-hidden="true" className="text-border">&middot;</span>
+                <Link
+                  to="/privacy"
+                  onClick={() => setOpen(false)}
+                  className="text-xs text-muted-foreground hover:text-primary hover:underline underline-offset-4"
+                >
+                  Privacy Policy
+                </Link>
+              </div>
             </div>
 
             <div className="space-y-1.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
@@ -353,6 +369,8 @@ export default function ProfileMenu({ className = '' }) {
           </form>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ReportBugModal open={reportBugOpen} onOpenChange={setReportBugOpen} />
     </>
   );
 }

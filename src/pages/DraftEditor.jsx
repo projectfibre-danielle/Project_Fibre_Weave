@@ -43,6 +43,7 @@ import DrawMenu from '@/components/weaving/DrawMenu';
 import DraftFileMenu from '@/components/weaving/DraftFileMenu';
 import DraftHistory from '@/components/weaving/DraftHistory';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
 import DoubleWidthToggle from '@/components/weaving/DoubleWidthToggle';
@@ -203,6 +204,16 @@ export default function DraftEditor({ demoMode = false }) {
   const [zoom, setZoom] = useState(1);
   const cp = useCopyPaste();
   const [draftId, setDraftId] = useState(null);
+
+  usePublishDiagnostics({
+    viewLabel: demoMode ? 'Draft Editor (Try It Out)' : 'Draft Editor',
+    shafts: draft.shafts,
+    treadles: draft.treadles,
+    warpEnds: draft.warpEnds,
+    weftPicks: draft.weftPicks,
+    doubleWidth: Boolean(projectNotes.double_width),
+    demoMode,
+  });
   const [newDraftOpen, setNewDraftOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [turnDraftOpen, setTurnDraftOpen] = useState(false);

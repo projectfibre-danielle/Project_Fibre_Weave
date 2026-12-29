@@ -12,6 +12,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import SiteFooter from '@/components/SiteFooter';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { DiagnosticProvider } from '@/lib/DiagnosticContext';
 
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
@@ -88,17 +89,19 @@ function App() {
       <AuthProvider>
         <QueryClientProvider client={queryClientInstance}>
           <Router basename={import.meta.env.BASE_URL}>
-            <div className="min-h-screen flex flex-col bg-background">
-              <div className="flex-1 flex flex-col">
-                <ErrorBoundary
-                  title="Something went wrong"
-                  description="Try returning to the page or refreshing your browser — your saved drafts remain safe."
-                >
-                  <AuthenticatedApp />
-                </ErrorBoundary>
+            <DiagnosticProvider>
+              <div className="min-h-screen flex flex-col bg-background">
+                <div className="flex-1 flex flex-col">
+                  <ErrorBoundary
+                    title="Something went wrong"
+                    description="Try returning to the page or refreshing your browser — your saved drafts remain safe."
+                  >
+                    <AuthenticatedApp />
+                  </ErrorBoundary>
+                </div>
+                <SiteFooter />
               </div>
-              <SiteFooter />
-            </div>
+            </DiagnosticProvider>
           </Router>
           <Toaster />
           <SonnerToaster />

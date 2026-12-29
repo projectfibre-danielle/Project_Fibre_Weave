@@ -42,14 +42,19 @@ export const CHANGELOG_RELEASES = [
           'Rotate drafts 90° with automatic shed/tie-up inversion, or mirror Warp Colors, Threading, Weft Colors, and Treadling independently with full Undo / Redo.',
       },
       {
+        heading: 'Warping Companion Heddles per Shaft',
+        detail:
+          'See exact heddle counts per shaft across the threading grid and all threading repeats, with optional current-on-shaft inputs showing how many heddles to add or remove.',
+      },
+      {
         heading: 'Multi-Project Warp Planning & Exports',
         detail:
           'Combine multiple projects on one warp in Project Notes, check stash yarn sufficiency, print or export PDF warp plans, and round-trip colors, double-width layers, repeat brackets, and notes in WIF 1.1, JSON, and PNG exports.',
       },
       {
-        heading: 'Try It Out Sandbox & Help Previews',
+        heading: 'Try It Out Sandbox & Report Bug',
         detail:
-          'Experiment freely at /try with a live Point Twill draft, Color Sett builder, Project Notes, and Read-Only Preview Plan with all save and export actions disabled.',
+          'Experiment freely at /try with a live Point Twill draft, Color Sett builder, Project Notes, and Read-Only Preview Plan, or use Report Bug anytime to send or copy non-sensitive diagnostics.',
       },
     ],
   },

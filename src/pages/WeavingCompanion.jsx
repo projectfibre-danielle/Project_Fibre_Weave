@@ -22,6 +22,7 @@ import TreadlingWeftColumn from '@/components/companion/TreadlingWeftColumn';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { buildWeavingTreadlingPlan, formatRepeats } from '@/lib/threadingRepeats';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 
 export default function WeavingCompanion() {
   const { draftId } = useParams();
@@ -63,6 +64,20 @@ export default function WeavingCompanion() {
     [draft]
   );
   const session = useCompanionSession({ draftId, kind: 'weaving', draftTitle: draft?.title });
+
+  usePublishDiagnostics(
+    draft
+      ? {
+          viewLabel: 'Weaving Companion',
+          shafts: draft.shafts || 4,
+          treadles: draft.treadles || 6,
+          warpEnds: draft.warp_ends || 0,
+          weftPicks: draft.weft_picks || 0,
+          doubleWidth: Boolean(draft.double_width),
+          demoMode: false,
+        }
+      : null
+  );
 
   if (isLoading || !session.ready) {
     return (

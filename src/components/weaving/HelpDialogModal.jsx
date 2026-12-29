@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import HelpDraftPreview from '@/components/weaving/help/HelpDraftPreview';
 import HelpAppPreviews from '@/components/weaving/help/HelpAppPreviews';
 import WhatsNewModal from '@/components/WhatsNewModal';
+import ReportBugButton from '@/components/ReportBugButton';
 import { APP_BUILD_LABEL, APP_VERSION, markVersionSeen } from '@/lib/appVersion';
 
 const SECTIONS = [
@@ -172,7 +173,7 @@ const SECTIONS = [
         tips: [
           'Save your draft first, then click Warping in the Editor toolbar or Warping Companion on any card in your Library.',
           'Follow Warp Color Order through every full and partial threading repeat (for example 5 full repeats then a .5 partial repeat), viewing exact threads in order and clicking Next as you finish each color section.',
-          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and inspect Threading Order, Tie-up chart, and your centered Reed Sleying Plan.',
+          'Step through warp ends one by one with Previous / Next end, view the active shaft and yarn color, and inspect Threading Order, Heddles per shaft (grid + repeat totals with optional loom delta), Tie-up chart, and your centered Reed Sleying Plan.',
         ],
       },
       {
@@ -240,7 +241,7 @@ const SECTIONS = [
           'The User Settings menu sits in the upper-right corner on every page (Library, Draft Editor, Yarn Stash, Warping & Weaving Companions, About, Contact, and Privacy Policy) for quick access to Day/Night theme, UI style, and account settings.',
           'Change Email Address inside User Settings: Password accounts must confirm their current password first, and your existing email remains active until the confirmation link(s) from Supabase Auth are completed. Your profile email syncs automatically once verified.',
           'Self-service Account Deletion: Inside User Settings, scroll to Delete account and type DELETE to permanently remove your sign-in account and all saved drafts, revisions, yarn stash, color palettes, loom settings, companion sessions, and completed projects.',
-          'Row Level Security (RLS) isolates each signed-in user’s database records, and you can review data collection, third-party services, and exports anytime on the Privacy Policy page (/privacy) or send bugs and feature ideas through the feedback form on the Contact page (/contact).',
+          'Row Level Security (RLS) isolates each signed-in user’s database records, and you can review data collection, third-party services, and exports anytime on the Privacy Policy page (/privacy), use Report Bug (in the toolbar, User Settings, Help, or footer) to send or copy non-sensitive diagnostics, or share feedback on the Contact page (/contact).',
         ],
       },
     ],
@@ -395,6 +396,12 @@ export default function HelpDialogModal({ open, onOpenChange, defaultTab = 'draf
               >
                 What&rsquo;s New
               </button>
+              <span aria-hidden="true" className="text-border">&middot;</span>
+              <ReportBugButton
+                asTextLink
+                label="Report Bug"
+                className="text-primary decoration-primary/40 hover:decoration-primary"
+              />
             </div>
             <div className="flex flex-wrap items-center gap-4">
               <a

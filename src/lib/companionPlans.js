@@ -21,6 +21,107 @@ export function threadingOrder(threading = [], ends = 0) {
   return Array.from({ length: count }, (_, e) => shaftOf(threading?.[e]));
 }
 
+/**
+ * Count heddles/threads needed per shaft across BOTH:
+ * - the base threading grid (`draft.threading`)
+ * - any threading repeats, partial repeats, brackets, and non-repeated ends (`warpingPlan`).
+ */
+export function computeShaftHeddlesPlan({
+  threading = [],
+  shafts = 4,
+  warpEnds = 0,
+  warpingPlan = null,
+  plan = null,
+} = {}) {
+  const endCount = Math.max(0, Math.round(Number(warpEnds) || threading?.length || 0));
+  const minShafts = Math.max(1, Math.round(Number(shafts) || 4));
+
+  const gridCountsMap = new Map();
+  let maxShaftObserved = minShafts;
+  let unthreadedInGrid = 0;
+
+  for (let e = 0; e < endCount; e++) {
+    const s = shaftOf(threading?.[e]);
+    if (s > 0) {
+      gridCountsMap.set(s, (gridCountsMap.get(s) || 0) + 1);
+      if (s > maxShaftObserved) maxShaftObserved = s;
+    } else {
+      unthreadedInGrid += 1;
+    }
+  }
+
+  const totalCountsMap = new Map();
+  let unassignedInPlan = 0;
+  let totalPlannedEnds = 0;
+
+  if (Array.isArray(warpingPlan?.entries) && warpingPlan.entries.length > 0) {
+    totalPlannedEnds = warpingPlan.entries.length;
+    for (let i = 0; i < warpingPlan.entries.length; i++) {
+      const s = Number(warpingPlan.entries[i]?.shaft) || 0;
+      if (s > 0) {
+        totalCountsMap.set(s, (totalCountsMap.get(s) || 0) + 1);
+        if (s > maxShaftObserved) maxShaftObserved = s;
+      } else {
+        unassignedInPlan += 1;
+      }
+    }
+  } else if (plan && Number(plan.endsNeeded) > 0 && endCount > 0) {
+    const whole = Math.max(0, Number(plan.whole) || 0);
+    const partialEnds = Math.max(0, Math.min(endCount, Number(plan.partialEnds) || 0));
+    totalPlannedEnds = whole * endCount + partialEnds;
+    gridCountsMap.forEach((count, s) => {
+      totalCountsMap.set(s, count * whole);
+    });
+    unassignedInPlan = unthreadedInGrid * whole;
+    for (let e = 0; e < partialEnds; e++) {
+      const s = shaftOf(threading?.[e]);
+      if (s > 0) {
+        totalCountsMap.set(s, (totalCountsMap.get(s) || 0) + 1);
+      } else {
+        unassignedInPlan += 1;
+      }
+    }
+  } else {
+    totalPlannedEnds = endCount;
+    gridCountsMap.forEach((count, s) => {
+      totalCountsMap.set(s, count);
+    });
+    unassignedInPlan = unthreadedInGrid;
+  }
+
+  const rows = [];
+  let totalInGrid = 0;
+  let totalAddedByRepeats = 0;
+  let grandTotal = 0;
+
+  for (let s = 1; s <= maxShaftObserved; s++) {
+    const gridCount = gridCountsMap.get(s) || 0;
+    const totalCount = totalCountsMap.get(s) || 0;
+    const repeatAddedCount = totalCount - gridCount;
+    totalInGrid += gridCount;
+    totalAddedByRepeats += repeatAddedCount;
+    grandTotal += totalCount;
+    rows.push({
+      shaft: s,
+      gridCount,
+      repeatAddedCount,
+      totalCount,
+    });
+  }
+
+  return {
+    rows,
+    shaftCount: maxShaftObserved,
+    totalInGrid,
+    totalAddedByRepeats,
+    grandTotal,
+    totalPlannedEnds,
+    unthreadedInGrid,
+    unassignedInPlan,
+    truncated: Boolean(warpingPlan?.truncated),
+  };
+}
+
 // Treadles pressed on each pick, 1-based.
 export function pickSequence(treadling = [], weftPicks = 0) {
   const picks = Math.max(weftPicks, treadling?.length || 0);

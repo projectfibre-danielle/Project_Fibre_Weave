@@ -7,6 +7,7 @@ import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play, Check, Log
 import { Link } from 'react-router-dom';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ReportBugButton from '@/components/ReportBugButton';
 import { MAX_DRAFT_SIZE, MIN_DRAFT_SIZE } from '@/lib/tartanSett';
 
 function LoomModeButton({ on, disabled = false, onClick, title, children }) {
@@ -188,6 +189,7 @@ export default function DraftToolbar({
               </Link>
             </Button>
             <HelpDialog defaultTab="drafting" iconOnly label="Drafting help" />
+            <ReportBugButton iconOnly label="Report a bug" />
           </>
         ) : (
           <>
@@ -222,6 +224,7 @@ export default function DraftToolbar({
               <Download className="w-3.5 h-3.5" /> Export
             </Button>
             <HelpDialog defaultTab="exports" iconOnly label="Save & export help" />
+            <ReportBugButton iconOnly label="Report a bug" />
           </>
         )}
         <ProfileMenu />

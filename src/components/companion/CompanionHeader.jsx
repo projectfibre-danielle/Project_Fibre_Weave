@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, BookOpen, Layers, Play } from 'lucide-react';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ReportBugButton from '@/components/ReportBugButton';
 import ProfileMenu from '@/components/account/ProfileMenu';
 
 const OTHER = {
@@ -50,6 +51,7 @@ export default function CompanionHeader({ kind, draftId, draftTitle, draft, extr
           </Link>
         </Button>
         <HelpDialog defaultTab="companions" />
+        <ReportBugButton iconOnly label="Report a bug" />
         <ProfileMenu className="max-sm:absolute max-sm:right-4 max-sm:top-4" />
       </div>
     </header>
