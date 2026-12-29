@@ -31,10 +31,12 @@ import {
 import { useDiagnosticContext } from '@/lib/DiagnosticContext';
 import {
   FEEDBACK_EMAIL,
-  FEEDBACK_ENDPOINT_URL,
+  buildMailtoHref,
   collectBugDiagnostics,
   defaultBugAreaForView,
   formatDiagnosticSummary,
+  getSanitizedOriginUrl,
+  submitFeedbackEndpoint,
 } from '@/lib/bugDiagnostics';
 
 const BUG_AREAS = [
@@ -85,8 +87,11 @@ async function copyTextSafe(text) {
 }
 
 function buildBugMailtoHref(summary, bodyText) {
-  const subject = `Project Fibre: Weave Bug Report — ${summary.trim() || 'Issue'}`;
-  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+  return buildMailtoHref({
+    to: FEEDBACK_EMAIL,
+    subject: `Project Fibre: Weave Bug Report — ${summary.trim() || 'Issue'}`,
+    body: bodyText,
+  });
 }
 
 export default function ReportBugModal({ open, onOpenChange }) {
@@ -109,6 +114,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
   const [cooldownLeft, setCooldownLeft] = useState(0);
 
   const submitLockRef = useRef(false);
+  const abortControllerRef = useRef(null);
   const copyTimerRef = useRef(null);
 
   const diagnostics = useMemo(
@@ -154,6 +160,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
   useEffect(
     () => () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      abortControllerRef.current?.abort();
     },
     []
   );
@@ -177,7 +184,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
     } else {
       setCopied(false);
       setCopyError(true);
-      toast.error('Clipboard is blocked here. Please copy from the email draft instead.');
+      toast.error('Could not copy automatically.');
     }
   };
 
@@ -191,15 +198,15 @@ export default function ReportBugModal({ open, onOpenChange }) {
     const cleanEmail = replyEmail.trim();
 
     if (cleanSummary.length < 3) {
-      setErrorMessage('Please enter a short summary of the bug (at least 3 characters).');
+      setErrorMessage('Please add a short summary (at least 3 characters).');
       return;
     }
     if (cleanSteps.length < 5) {
-      setErrorMessage('Please describe what happened or steps to reproduce (at least 5 characters).');
+      setErrorMessage('Please add a few details (at least 5 characters).');
       return;
     }
     if (cleanEmail && !EMAIL_RE.test(cleanEmail)) {
-      setErrorMessage('Please enter a valid reply email address, or leave it blank.');
+      setErrorMessage('Please enter a valid email address, or leave it blank.');
       return;
     }
 
@@ -218,86 +225,64 @@ export default function ReportBugModal({ open, onOpenChange }) {
       return;
     }
 
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setErrorMessage(
-        `You appear to be offline. Use "Copy Diagnostic Summary" or "Email instead" below to send this report to ${FEEDBACK_EMAIL}.`
-      );
-      return;
-    }
-
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     submitLockRef.current = true;
     setSubmitting(true);
+
     try {
-      const formData = new FormData();
-      formData.append('name', 'Bug Reporter');
+      const payload = {
+        name: 'Bug Reporter',
+        feedback_type: `Bug Report · ${area}`,
+        summary: cleanSummary,
+        message: diagnosticSummaryText,
+        _subject: `Project Fibre: Weave Bug — ${cleanSummary}`,
+        _template: 'table',
+        _captcha: 'false',
+        _honey: honeypot,
+      };
       if (cleanEmail) {
-        formData.append('email', cleanEmail);
-        formData.append('_replyto', cleanEmail);
+        payload.email = cleanEmail;
+        payload._replyto = cleanEmail;
       }
-      formData.append('feedback_type', `Bug Report · ${area}`);
-      formData.append('summary', cleanSummary);
-      formData.append('message', diagnosticSummaryText);
-      formData.append('_subject', `Project Fibre: Weave Bug — ${cleanSummary}`);
-      formData.append('_template', 'table');
-      formData.append('_captcha', 'false');
-      formData.append('_honey', honeypot);
       if (includeDiagnostics && diagnostics?.route) {
-        formData.append('app_version', `${diagnostics.appVersion} (${diagnostics.buildDate})`);
-        formData.append('view_route', `${diagnostics.view} (${diagnostics.route})`);
+        payload.app_version = `${diagnostics.appVersion} (${diagnostics.buildDate})`;
+        payload.view_route = `${diagnostics.view} (${diagnostics.route})`;
+        const originUrl = getSanitizedOriginUrl(location.pathname);
+        if (originUrl) payload._url = originUrl;
       }
 
-      const response = await fetch(FEEDBACK_ENDPOINT_URL, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: formData,
+      const result = await submitFeedbackEndpoint({
+        payload,
+        signal: controller.signal,
+        logContext: 'BugReport',
       });
 
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
+      if (result.aborted) return;
 
-      const succeeded =
-        response.ok && (data?.success === true || data?.success === 'true');
-
-      if (!succeeded) {
-        const serverMsg = String(data?.message || '');
-        if (/activat/i.test(serverMsg)) {
-          throw new Error(
-            `Feedback form is waiting for one-time email activation at ${FEEDBACK_EMAIL}. Copy the diagnostic summary or use "Email instead" below.`
-          );
-        }
-        throw new Error(
-          serverMsg ||
-            `Could not send the bug report right now. You can copy the diagnostic summary or email ${FEEDBACK_EMAIL} directly.`
-        );
+      if (!result.ok) {
+        setErrorMessage(result.userMessage || 'Could not send right now.');
+        return;
       }
 
       lastBugReportSentAt = Date.now();
       setCooldownLeft(Math.ceil(COOLDOWN_MS / 1000));
       setSubmitted(true);
       toast.success('Bug report sent — thank you!');
-    } catch (err) {
-      const msg = String(err?.message || '');
-      const isNetworkOrCors =
-        err?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(msg);
-      setErrorMessage(
-        isNetworkOrCors
-          ? `Your browser or network blocked sending directly. Use "Copy Diagnostic Summary" or click "Email instead" below to send to ${FEEDBACK_EMAIL}.`
-          : msg ||
-              `Could not send right now. Use "Copy Diagnostic Summary" or email ${FEEDBACK_EMAIL} directly.`
-      );
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setSubmitting(false);
       submitLockRef.current = false;
     }
   };
 
   const handleClose = (nextOpen) => {
-    if (!nextOpen && submitting) return;
     if (!nextOpen) {
+      abortControllerRef.current?.abort();
+      setSubmitting(false);
+      submitLockRef.current = false;
       setSubmitted(false);
       setErrorMessage('');
     }
@@ -312,7 +297,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
             Report a Bug
           </DialogTitle>
           <DialogDescription className="font-body text-xs text-muted-foreground">
-            Send what went wrong straight to {FEEDBACK_EMAIL}, or copy a diagnostic summary for your own email.
+            Let us know what went wrong so we can fix it.
           </DialogDescription>
         </DialogHeader>
 
@@ -325,10 +310,10 @@ export default function ReportBugModal({ open, onOpenChange }) {
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div className="space-y-1 font-body text-xs leading-relaxed">
                 <p className="font-semibold text-foreground">
-                  Thank you — your bug report has been sent.
+                  Thanks — your bug report was sent.
                 </p>
                 <p className="text-muted-foreground">
-                  You can still copy the diagnostic summary below for your records or submit another report if needed.
+                  You can copy the summary below or close this window.
                 </p>
               </div>
             </div>
@@ -373,20 +358,10 @@ export default function ReportBugModal({ open, onOpenChange }) {
             {errorMessage && (
               <div
                 role="alert"
-                className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive font-body"
+                className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive font-body"
               >
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{errorMessage}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 pl-6">
-                  <a
-                    href={buildBugMailtoHref(summary, diagnosticSummaryText)}
-                    className="font-semibold underline underline-offset-4 hover:opacity-80"
-                  >
-                    Email instead (keeps your report)
-                  </a>
-                </div>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{errorMessage}</p>
               </div>
             )}
 
@@ -406,7 +381,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="bug-summary" className="text-xs font-medium">
-                Short summary <span className="text-primary">*</span>
+                Summary <span className="text-primary">*</span>
               </Label>
               <Input
                 id="bug-summary"
@@ -416,7 +391,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
                   setSummary(e.target.value);
                 }}
                 maxLength={140}
-                placeholder="e.g., Heddle count didn't update after changing repeats"
+                placeholder="Briefly describe what went wrong"
                 className="h-9 rounded-xl text-sm"
                 required
               />
@@ -461,7 +436,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="bug-steps" className="text-xs font-medium">
-                Steps to reproduce &amp; details <span className="text-primary">*</span>
+                Details <span className="text-primary">*</span>
               </Label>
               <Textarea
                 id="bug-steps"
@@ -470,7 +445,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
                   if (errorMessage) setErrorMessage('');
                   setSteps(e.target.value);
                 }}
-                placeholder="What did you click or enter, what did you expect, and what happened instead?"
+                placeholder="What happened and what did you expect?"
                 className="min-h-[96px] rounded-xl text-sm"
                 required
               />
@@ -480,17 +455,17 @@ export default function ReportBugModal({ open, onOpenChange }) {
               <div className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
                   <Label htmlFor="bug-include-diagnostics" className="text-xs font-semibold cursor-pointer">
-                    Include non-sensitive diagnostics
+                    Include diagnostics
                   </Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Version, route, draft size, and viewport only — never passwords, tokens, or account emails.
+                    App version, current view, draft size, and screen size (no personal data).
                   </p>
                 </div>
                 <Switch
                   id="bug-include-diagnostics"
                   checked={includeDiagnostics}
                   onCheckedChange={setIncludeDiagnostics}
-                  aria-label="Include non-sensitive diagnostics"
+                  aria-label="Include diagnostics"
                 />
               </div>
 
@@ -515,14 +490,25 @@ export default function ReportBugModal({ open, onOpenChange }) {
                 </dl>
               ) : (
                 <p className="border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
-                  Diagnostics excluded — only your written summary and steps will be attached.
+                  Diagnostics won&rsquo;t be included.
                 </p>
               )}
             </div>
 
+            <p className="text-[11px] font-body text-muted-foreground">
+              Need to send manually? Use &ldquo;Copy Diagnostic Summary&rdquo; or email{' '}
+              <a
+                href={buildBugMailtoHref(summary, diagnosticSummaryText)}
+                className="font-medium text-primary underline underline-offset-4 hover:opacity-80"
+              >
+                {FEEDBACK_EMAIL}
+              </a>
+              .
+            </p>
+
             {copyError && (
               <p role="alert" className="text-[11px] text-destructive font-body">
-                Clipboard access was blocked. Use &ldquo;Email instead&rdquo; or copy manually.
+                Couldn&rsquo;t access clipboard — please use the email link instead.
               </p>
             )}
 
@@ -543,7 +529,6 @@ export default function ReportBugModal({ open, onOpenChange }) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={submitting}
                   onClick={() => handleClose(false)}
                   className="rounded-full"
                 >
@@ -564,7 +549,7 @@ export default function ReportBugModal({ open, onOpenChange }) {
                     ? 'Sending...'
                     : cooldownLeft > 0
                       ? `Wait ${cooldownLeft}s`
-                      : 'Send Bug Report'}
+                      : 'Report Bug'}
                 </Button>
               </div>
             </div>

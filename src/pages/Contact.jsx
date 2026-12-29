@@ -25,7 +25,14 @@ import {
 import { useAuth } from '@/lib/AuthContext';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import { toast } from 'sonner';
-import { FEEDBACK_EMAIL, FEEDBACK_ENDPOINT_URL } from '@/lib/bugDiagnostics';
+import {
+  FEEDBACK_EMAIL,
+  FEEDBACK_ENDPOINT_URL,
+  IS_DIRECT_FEEDBACK_ENABLED,
+  buildMailtoHref,
+  getSanitizedOriginUrl,
+  submitFeedbackEndpoint,
+} from '@/lib/bugDiagnostics';
 
 const CONTACT_EMAIL = FEEDBACK_EMAIL;
 export { FEEDBACK_ENDPOINT_URL };
@@ -46,7 +53,7 @@ const INITIAL_FORM = {
   honeypot: '',
 };
 
-function buildMailtoHref(form) {
+function buildContactMailtoHref(form) {
   const subject = `Project Fibre: Weave Feedback — ${form.feedbackType || 'General Feedback'}`;
   const lines = [];
   if (form.name.trim()) lines.push(`Name: ${form.name.trim()}`);
@@ -56,7 +63,11 @@ function buildMailtoHref(form) {
     lines.push('');
     lines.push(form.message.trim());
   }
-  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+  return buildMailtoHref({
+    to: CONTACT_EMAIL,
+    subject,
+    body: lines.join('\n'),
+  });
 }
 
 export default function Contact() {
@@ -66,7 +77,11 @@ export default function Contact() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [failureDetail, setFailureDetail] = useState('');
   const submitLockRef = useRef(false);
+  const abortControllerRef = useRef(null);
+
+  React.useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   const handleCopyEmail = async () => {
     try {
@@ -80,15 +95,23 @@ export default function Contact() {
   };
 
   const setField = (key, value) => {
-    if (errorMessage) setErrorMessage('');
+    if (errorMessage) {
+      setErrorMessage('');
+      setFailureDetail('');
+    }
     if (submitted) setSubmitted(false);
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!IS_DIRECT_FEEDBACK_ENABLED) {
+      toast.info(`Use "Open Email App" below to send your message to ${CONTACT_EMAIL}.`);
+      return;
+    }
     if (submitLockRef.current || submitting) return;
     setErrorMessage('');
+    setFailureDetail('');
 
     const trimmedMessage = form.message.trim();
     const trimmedEmail = form.email.trim();
@@ -111,72 +134,52 @@ export default function Contact() {
       return;
     }
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     submitLockRef.current = true;
     setSubmitting(true);
-    try {
-      // Use FormData (no manual Content-Type header) so browsers send a simple
-      // CORS request without triggering a preflight OPTIONS failure on FormSubmit.
-      const formData = new FormData();
-      formData.append('name', trimmedName || 'Anonymous Weaver');
-      if (trimmedEmail) {
-        formData.append('email', trimmedEmail);
-        formData.append('_replyto', trimmedEmail);
-      }
-      formData.append('feedback_type', form.feedbackType);
-      formData.append('message', trimmedMessage);
-      formData.append('_subject', `Project Fibre: Weave Feedback (${form.feedbackType})`);
-      formData.append('_template', 'table');
-      formData.append('_captcha', 'false');
-      formData.append('_honey', form.honeypot);
-      if (typeof window !== 'undefined' && window.location?.href) {
-        formData.append('_url', window.location.href);
-      }
 
-      const response = await fetch(FEEDBACK_ENDPOINT_URL, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-        },
-        body: formData,
+    try {
+      const payload = {
+        name: trimmedName || 'Anonymous Weaver',
+        feedback_type: form.feedbackType,
+        message: trimmedMessage,
+        _subject: `Project Fibre: Weave Feedback (${form.feedbackType})`,
+        _template: 'table',
+        _captcha: 'false',
+        _honey: form.honeypot,
+      };
+      if (trimmedEmail) {
+        payload.email = trimmedEmail;
+        payload._replyto = trimmedEmail;
+      }
+      const originUrl = getSanitizedOriginUrl('/contact');
+      if (originUrl) payload._url = originUrl;
+
+      const result = await submitFeedbackEndpoint({
+        payload,
+        signal: controller.signal,
+        logContext: 'ContactForm',
       });
 
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
+      if (result.aborted) return;
 
-      const succeeded =
-        response.ok && (data?.success === true || data?.success === 'true');
-
-      if (!succeeded) {
-        const serverMsg = String(data?.message || '');
-        if (/activat/i.test(serverMsg)) {
-          throw new Error(
-            `This contact form is waiting for its one-time email activation at ${CONTACT_EMAIL}. Please use the direct email link below in the meantime.`
-          );
-        }
-        throw new Error(
-          serverMsg ||
+      if (!result.ok) {
+        setErrorMessage(
+          result.userMessage ||
             `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
         );
+        setFailureDetail(result.detail || '');
+        return;
       }
 
       setForm(INITIAL_FORM);
       setSubmitted(true);
       toast.success('Feedback sent — thank you!');
-    } catch (err) {
-      const msg = String(err?.message || '');
-      const isNetworkOrCors =
-        err?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(msg);
-      setErrorMessage(
-        isNetworkOrCors
-          ? `Your browser or network blocked sending this form directly. Please click "Email instead" below to send your message straight to ${CONTACT_EMAIL}.`
-          : msg ||
-              `Could not send your message right now. Please try emailing ${CONTACT_EMAIL} directly.`
-      );
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setSubmitting(false);
       submitLockRef.current = false;
     }
@@ -225,9 +228,39 @@ export default function Contact() {
             <div className="space-y-1">
               <h2 className="font-heading text-lg text-foreground">Send feedback</h2>
               <p className="font-body text-xs text-muted-foreground">
-                Messages go straight to Danielle at {CONTACT_EMAIL}.
+                {IS_DIRECT_FEEDBACK_ENABLED
+                  ? `Messages go straight to Danielle at ${CONTACT_EMAIL}.`
+                  : `Draft your note below to open in your email app or write to Danielle at ${CONTACT_EMAIL}.`}
               </p>
             </div>
+
+            {!IS_DIRECT_FEEDBACK_ENABLED && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs text-foreground font-body"
+              >
+                <span className="text-muted-foreground">
+                  Send directly via your email app or copy <strong className="font-semibold text-foreground">{CONTACT_EMAIL}</strong>.
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4 hover:opacity-80"
+                  >
+                    {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copied ? 'Copied email' : 'Copy email'}
+                  </button>
+                  <a
+                    href={buildContactMailtoHref(form)}
+                    className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4 hover:opacity-80"
+                  >
+                    <Mail className="h-3 w-3" />
+                    Email {CONTACT_EMAIL}
+                  </a>
+                </div>
+              </div>
+            )}
 
             {submitted && (
               <div
@@ -253,11 +286,18 @@ export default function Contact() {
               >
                 <div className="flex items-start gap-2.5">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{errorMessage}</span>
+                  <div className="space-y-1">
+                    <p>{errorMessage}</p>
+                    {failureDetail && (
+                      <p className="font-mono text-[11px] opacity-85">
+                        Status: {failureDetail}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="pl-6">
                   <a
-                    href={buildMailtoHref(form)}
+                    href={buildContactMailtoHref(form)}
                     className="font-semibold underline underline-offset-4 hover:opacity-80"
                   >
                     Email instead (keeps your message)
@@ -349,23 +389,32 @@ export default function Contact() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button
-                type="submit"
-                size="sm"
-                disabled={submitting}
-                className="rounded-full gap-1.5 px-5"
-              >
-                {submitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                {submitting ? 'Sending...' : 'Send Feedback'}
-              </Button>
+              {IS_DIRECT_FEEDBACK_ENABLED ? (
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submitting}
+                  className="rounded-full gap-1.5 px-5"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  {submitting ? 'Sending...' : 'Send Feedback'}
+                </Button>
+              ) : (
+                <Button asChild size="sm" className="rounded-full gap-1.5 px-5">
+                  <a href={buildContactMailtoHref(form)}>
+                    <Mail className="h-3.5 w-3.5" />
+                    Open Email App
+                  </a>
+                </Button>
+              )}
               <p className="font-body text-xs text-muted-foreground">
                 Prefer your own email app?{' '}
                 <a
-                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Project Fibre: Weave Feedback')}`}
+                  href={buildContactMailtoHref(form)}
                   className="font-semibold text-primary hover:underline underline-offset-4"
                 >
                   {CONTACT_EMAIL}

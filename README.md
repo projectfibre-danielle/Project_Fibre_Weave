@@ -30,6 +30,8 @@ A weaving draft application made by a weaver, for weavers — live at **[weave.p
    VITE_BASE_PATH=/
    VITE_SUPABASE_URL=
    VITE_SUPABASE_ANON_KEY=
+   # Optional public feedback/bug-report URL (leave empty or "disabled" for mailto/copy fallback)
+   VITE_FEEDBACK_ENDPOINT=
    ```
    > Never commit `.env.local` or any private/service-role keys. Only public client configuration belongs in `VITE_*` variables.
 
