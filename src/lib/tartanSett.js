@@ -2,6 +2,7 @@
 // Modifies warp/weft colors only and keeps threading, tie-up, and treadling intact by default.
 
 import { resizeDraftState, resizeWarpCount } from './resizeDraft.js';
+import { solidHex } from './yarnEffects.js';
 
 export const MIN_DRAFT_SIZE = 4;
 export const MAX_DRAFT_SIZE = 600;
@@ -931,6 +932,116 @@ export function saveSettPresets(presets) {
   } catch {
     // Ignore storage quota/access errors
   }
+}
+
+function isAxisUncoloredOrDefault(colors, axisDefaults = []) {
+  if (!Array.isArray(colors) || colors.length === 0) return true;
+  const normalized = colors.map(
+    (c) => normalizeHexColor(c) || normalizeHexColor(solidHex(c, '')) || ''
+  );
+  if (normalized.every((c) => !c)) return true;
+  const first = normalized[0];
+  if (!first) return false;
+  if (!normalized.every((c) => c === first)) return false;
+  return axisDefaults.includes(first);
+}
+
+export function isBlankDraftColors({
+  warpColors = [],
+  weftColors = [],
+  fallbackWarpColor = '#2d1f3d',
+  fallbackWeftColor = '#e8b4c8',
+} = {}) {
+  const warpDefaults = Array.from(
+    new Set(['#2d1f3d', '#ffffff', normalizeHexColor(fallbackWarpColor)].filter(Boolean))
+  );
+  const weftDefaults = Array.from(
+    new Set(['#e8b4c8', '#ffffff', normalizeHexColor(fallbackWeftColor)].filter(Boolean))
+  );
+  return (
+    isAxisUncoloredOrDefault(warpColors, warpDefaults) &&
+    isAxisUncoloredOrDefault(weftColors, weftDefaults)
+  );
+}
+
+export function runLengthEncodeColors(colors = [], fallbackColor = '#2d1f3d') {
+  if (!Array.isArray(colors) || colors.length === 0) return [];
+  const safeFallback = normalizeHexColor(fallbackColor) || '#2d1f3d';
+  const runs = [];
+  for (const raw of colors) {
+    const hex =
+      normalizeHexColor(raw) ||
+      normalizeHexColor(solidHex(raw, '')) ||
+      safeFallback;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.color === hex) {
+      prev.count += 1;
+    } else {
+      runs.push({ color: hex, count: 1 });
+    }
+  }
+  return runs.map((run) =>
+    createSettEntry({
+      color: run.color,
+      count: Math.min(MAX_DRAFT_SIZE, run.count),
+    })
+  );
+}
+
+export function buildDraftInitialSett({
+  warpColors = [],
+  weftColors = [],
+  warpEnds = 24,
+  weftPicks = 24,
+  fallbackWarpColor = '#2d1f3d',
+  fallbackWeftColor = '#e8b4c8',
+} = {}) {
+  if (isBlankDraftColors({ warpColors, weftColors, fallbackWarpColor, fallbackWeftColor })) {
+    const fallbackPreset = DEFAULT_DEMO_SETT_PRESETS[0];
+    const warpSett = (fallbackPreset?.warpSett || []).map((entry, idx) =>
+      createSettEntry({
+        color: entry.color,
+        count: entry.count,
+        name: entry.name || '',
+        id: entry.id ? `${entry.id}_init_${idx}` : undefined,
+      })
+    );
+    const weftSource = fallbackPreset?.weftSett?.length ? fallbackPreset.weftSett : warpSett;
+    const weftSett = weftSource.map((entry, idx) =>
+      createSettEntry({
+        color: entry.color,
+        count: entry.count,
+        name: entry.name || '',
+        id: entry.id ? `${entry.id}_winit_${idx}` : undefined,
+      })
+    );
+    return {
+      isBlankFallback: true,
+      warpSett,
+      weftSett,
+      warpMode: normalizeRepeatMode(fallbackPreset?.warpMode || 'pivot'),
+      weftMode: normalizeRepeatMode(fallbackPreset?.weftMode || fallbackPreset?.warpMode || 'pivot'),
+    };
+  }
+
+  const safeEnds = Math.max(1, Math.min(MAX_DRAFT_SIZE, Math.round(Number(warpEnds) || 24)));
+  const safePicks = Math.max(1, Math.min(MAX_DRAFT_SIZE, Math.round(Number(weftPicks) || 24)));
+  const safeWarp =
+    Array.isArray(warpColors) && warpColors.length > 0
+      ? warpColors
+      : Array(safeEnds).fill(fallbackWarpColor);
+  const safeWeft =
+    Array.isArray(weftColors) && weftColors.length > 0
+      ? weftColors
+      : Array(safePicks).fill(fallbackWeftColor);
+
+  return {
+    isBlankFallback: false,
+    warpSett: runLengthEncodeColors(safeWarp, fallbackWarpColor),
+    weftSett: runLengthEncodeColors(safeWeft, fallbackWeftColor),
+    warpMode: 'exact',
+    weftMode: 'exact',
+  };
 }
 
 // Resolve a project's colorway note source without mutating the draft.

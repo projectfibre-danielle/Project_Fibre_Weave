@@ -91,7 +91,7 @@ const SECTIONS = [
       {
         title: 'Warp & Weft Color Sett',
         tips: [
-          'Open Warp & Weft Color Sett from the Editor toolbar or click Open Color Sett Builder inside Project Notes. It edits warp and weft yarn colors (and draft size when chosen) — it does not create threading, tie-up, or treadling patterns, and applied colors are counted automatically in Yarns Used.',
+          'Open Warp & Weft Color Sett from the Editor toolbar or click Open Color Sett Builder inside Project Notes. It opens pre-loaded with your current draft’s warp or weft colors (or the sample Tartan preset on a new blank draft), edits warp and weft yarn colors (and draft size when chosen) without altering threading, tie-up, or treadling structure unless cleared, and counts applied colors automatically in Yarns Used.',
           'Choose a target axis: Both (Warp & Weft) automatically mirrors warp and weft so both axes always match, while Warp only and Weft only update just the selected axis and keep the untouched axis and its colors intact.',
           'Paste / Import starts empty every time you open it. Paste hex color pairs (#hex count) or Tartan Sett text (Threadcount: A4 B8 C4 / Colours: A=101010; B=FFFFFF; C=808080;). Pivot slashes (such as A/8) show a non-blocking note with a one-click switch to Pivot (tartan); unrecognized tokens or missing color codes show warnings while valid stripes still load.',
           'Choose a repeat mode: Exact sequence repeats stripes in order, Pivot (tartan) turns cleanly on the first and last color blocks without doubling seams, and Mirror (double end) repeats the full sequence in reverse including the ends.',

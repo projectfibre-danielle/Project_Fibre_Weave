@@ -29,12 +29,12 @@ import {
   SETT_TARGET_AXIS_LABELS,
   applyWarpSequence,
   applyWeftSequence,
+  buildDraftInitialSett,
   countSettEntries,
   createSettEntry,
   expandSettSequence,
   formatSettText,
   normalizeHexColor,
-  normalizeSettConfig,
   parseSettText,
   scaleSettEntries,
 } from '@/lib/tartanSett';
@@ -566,7 +566,6 @@ function summarizeAxisFit(label, axisType, targeted, meta, currentCount, applyMo
 export default function TartanSettModal({
   open,
   onOpenChange,
-  initialConfig,
   initialPresetId = '',
   warpEnds = 24,
   weftPicks = 24,
@@ -609,26 +608,19 @@ export default function TartanSettModal({
       setWeftMode(presetMatch.weftMode || presetMatch.warpMode || 'exact');
       setActivePresetId(presetMatch.id);
     } else {
-      const cfg = normalizeSettConfig(initialConfig);
-      if (cfg.warpSett.length > 0 || cfg.weftSett.length > 0) {
-        setWarpSett(cfg.warpSett.map((e) => ({ ...e })));
-        setWeftSett(
-          (cfg.weftSett?.length ? cfg.weftSett : cfg.warpSett).map((e) => ({ ...e }))
-        );
-        setWarpMode(cfg.warpMode);
-        setWeftMode(cfg.weftMode);
-        setActivePresetId(cfg.activePresetId || '');
-      } else {
-        const starter = [
-          createSettEntry({ color: fallbackWarpColor, count: 6, name: 'Main' }),
-          createSettEntry({ color: fallbackWeftColor, count: 2, name: 'Accent' }),
-        ];
-        setWarpSett(starter);
-        setWeftSett(starter.map((e) => ({ ...e })));
-        setWarpMode('exact');
-        setWeftMode('exact');
-        setActivePresetId('');
-      }
+      const seeded = buildDraftInitialSett({
+        warpColors,
+        weftColors,
+        warpEnds,
+        weftPicks,
+        fallbackWarpColor,
+        fallbackWeftColor,
+      });
+      setWarpSett(seeded.warpSett);
+      setWeftSett(seeded.weftSett);
+      setWarpMode(seeded.warpMode);
+      setWeftMode(seeded.weftMode);
+      setActivePresetId('');
     }
     setTargetAxis('both');
     setApplyMode('resize');
@@ -1062,6 +1054,7 @@ export default function TartanSettModal({
           {/* Single Unified List Editor (synced in Both mode, or axis-specific in Warp/Weft only) */}
           {targetAxis === 'weft' ? (
             <SettListEditor
+              key="weft-sett-editor"
               title="Weft Sett (Top-to-Bottom from Pick 1)"
               entries={weftSett}
               repeatMode={weftMode}
@@ -1070,6 +1063,7 @@ export default function TartanSettModal({
             />
           ) : (
             <SettListEditor
+              key="warp-sett-editor"
               title={
                 isSyncedBoth
                   ? 'Color Sett (Synced to Warp & Weft)'
