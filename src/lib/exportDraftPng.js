@@ -15,6 +15,7 @@ import {
 import { assignBracketLanes, getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { computeDrawdownData, normalizeFoldSide, normalizeTreadleLayers } from '@/lib/drawdown';
+import { APP_VERSION } from '@/lib/appVersion';
 
 const CELL = 18;
 const PAD = 28;
@@ -1194,7 +1195,7 @@ export async function exportDraftPng({
   ctx.font = `500 11px ${fontStack}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(`Project Fibre: Weave · © ${new Date().getFullYear()} Project Fibre. All rights reserved.`, totalW / 2, footerY);
+  ctx.fillText(`Project Fibre: Weave v${APP_VERSION} · © ${new Date().getFullYear()} Project Fibre. All rights reserved.`, totalW / 2, footerY);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

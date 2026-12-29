@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import HelpDraftPreview from '@/components/weaving/help/HelpDraftPreview';
 import HelpAppPreviews from '@/components/weaving/help/HelpAppPreviews';
+import WhatsNewModal from '@/components/WhatsNewModal';
+import { APP_BUILD_LABEL, APP_VERSION, markVersionSeen } from '@/lib/appVersion';
 
 const SECTIONS = [
   {
@@ -280,6 +283,9 @@ const SECTIONS = [
 
 export default function HelpDialogModal({ open, onOpenChange, defaultTab = 'drafting' }) {
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const location = useLocation();
+  const isTryMode = location.pathname === '/try';
 
   useEffect(() => {
     if (open) {
@@ -377,7 +383,19 @@ export default function HelpDialogModal({ open, onOpenChange, defaultTab = 'draf
           ))}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs font-body text-muted-foreground">
-            <span>Part of the Project Fibre weaving ecosystem:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="tabular-nums">
+                Version {APP_VERSION} ({APP_BUILD_LABEL})
+              </span>
+              <span aria-hidden="true" className="text-border">&middot;</span>
+              <button
+                type="button"
+                onClick={() => setWhatsNewOpen(true)}
+                className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary cursor-pointer"
+              >
+                What&rsquo;s New
+              </button>
+            </div>
             <div className="flex flex-wrap items-center gap-4">
               <a
                 href="https://projectfibre.com"
@@ -399,6 +417,15 @@ export default function HelpDialogModal({ open, onOpenChange, defaultTab = 'draf
           </div>
         </div>
       </DialogContent>
+      <WhatsNewModal
+        open={whatsNewOpen}
+        onOpenChange={setWhatsNewOpen}
+        isTryMode={isTryMode}
+        onDismiss={() => {
+          markVersionSeen(APP_VERSION, { isTryMode });
+          setWhatsNewOpen(false);
+        }}
+      />
     </Dialog>
   );
 }

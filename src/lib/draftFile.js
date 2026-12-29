@@ -5,6 +5,7 @@
  */
 
 import { wifToDraft } from '@/lib/wif';
+import { APP_BUILD_DATE, APP_VERSION } from '@/lib/appVersion';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
 const DEFAULT_WEFT_COLOR = '#e8b4c8';
@@ -37,6 +38,8 @@ export function draftToFile(draft, title, notes, { doubleWidth = false, foldSide
   return {
     format: 'crossweave-draft',
     version: 1,
+    app_version: APP_VERSION,
+    build_date: APP_BUILD_DATE,
     title,
     notes,
     shafts: draft.shafts,

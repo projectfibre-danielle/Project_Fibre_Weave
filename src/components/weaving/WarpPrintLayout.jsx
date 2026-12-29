@@ -22,6 +22,7 @@ import {
   normalizeSettConfig,
   resolveProjectColorway,
 } from '@/lib/tartanSett';
+import { APP_VERSION } from '@/lib/appVersion';
 
 function formatSpacingFormula(multiPlan, unitShort) {
   const parts = [
@@ -107,7 +108,7 @@ function PageHeader({ title, eyebrow, pageLabel, subtitle, printDate, isMetric }
 function PageFooter({ pageNumber, totalPages }) {
   return (
     <footer className="mt-6 pt-2 border-t border-[#e2d1dc] flex items-center justify-between text-[10px] text-[#755b6d]">
-      <span>Project Fibre: Weave</span>
+      <span>Project Fibre: Weave v{APP_VERSION}</span>
       <span>
         Page {pageNumber} of {totalPages}
       </span>

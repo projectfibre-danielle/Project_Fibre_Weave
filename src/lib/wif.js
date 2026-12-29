@@ -6,6 +6,7 @@
  */
 
 import { solidHex, marledColor } from '@/lib/yarnEffects';
+import { APP_VERSION } from '@/lib/appVersion';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
 const DEFAULT_WEFT_COLOR = '#e8b4c8';
@@ -313,7 +314,7 @@ export function draftToWif(draft, title, notes, options = {}) {
   L.push(`Date=${new Date().toISOString().slice(0, 10)}`);
   L.push('Developers=Project Fibre: Weave');
   L.push('Source Program=Project Fibre: Weave');
-  L.push('Source Version=1.0');
+  L.push(`Source Version=${APP_VERSION}`);
   L.push(`Title=${cleanTitle}`);
 
   L.push('');

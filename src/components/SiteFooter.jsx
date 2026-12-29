@@ -1,25 +1,73 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { BookOpen, Globe, Heart, Info, Mail, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { BookOpen, Globe, Heart, History, Info, Mail, ShieldCheck } from 'lucide-react';
+import { useAuth } from '@/lib/AuthContext';
+import {
+  APP_BUILD_LABEL,
+  APP_VERSION,
+  getLastSeenVersion,
+  markVersionSeen,
+} from '@/lib/appVersion';
+import WhatsNewModal from '@/components/WhatsNewModal';
+
+const WORKSPACE_ROUTE_PREFIXES = ['/editor', '/library', '/stash', '/companion', '/completed'];
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
+  const isTryMode = location.pathname === '/try';
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+
+  useEffect(() => {
+    const isWorkspaceRoute = WORKSPACE_ROUTE_PREFIXES.some((prefix) =>
+      location.pathname.startsWith(prefix),
+    );
+    if (!isAuthenticated || !isWorkspaceRoute || isTryMode) return;
+    if (getLastSeenVersion({ isTryMode: false }) !== APP_VERSION) {
+      setWhatsNewOpen(true);
+    }
+  }, [isAuthenticated, isTryMode, location.pathname]);
+
+  const handleDismissWhatsNew = () => {
+    markVersionSeen(APP_VERSION, { isTryMode });
+    setWhatsNewOpen(false);
+  };
 
   return (
-    <footer className="relative z-10 border-t border-border bg-card/70 px-4 py-4 font-body text-xs text-muted-foreground">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-        <p className="text-center sm:text-left">
-          &copy; {year}{' '}
-          <a
-            href="https://projectfibre.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground transition-colors"
-          >
-            Project Fibre
-          </a>
-          . All rights reserved.
-        </p>
+    <>
+      <footer className="relative z-10 border-t border-border bg-card/70 px-4 py-4 font-body text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
+            <p className="text-center sm:text-left">
+              &copy; {year}{' '}
+              <a
+                href="https://projectfibre.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground transition-colors"
+              >
+                Project Fibre
+              </a>
+              . All rights reserved.
+            </p>
+            <span aria-hidden="true" className="text-border">&middot;</span>
+            <span
+              className="tabular-nums text-muted-foreground whitespace-nowrap"
+              title={`Build date: ${APP_BUILD_LABEL}`}
+            >
+              v{APP_VERSION}
+            </span>
+            <span aria-hidden="true" className="text-border">&middot;</span>
+            <button
+              type="button"
+              onClick={() => setWhatsNewOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-sm py-0.5 font-medium text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors whitespace-nowrap"
+            >
+              <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>What&rsquo;s New</span>
+            </button>
+          </div>
 
         <nav
           aria-label="Footer links"
@@ -76,5 +124,18 @@ export default function SiteFooter() {
         </nav>
       </div>
     </footer>
+    <WhatsNewModal
+      open={whatsNewOpen}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          handleDismissWhatsNew();
+        } else {
+          setWhatsNewOpen(true);
+        }
+      }}
+      onDismiss={handleDismissWhatsNew}
+      isTryMode={isTryMode}
+    />
+  </>
   );
 }

@@ -6,6 +6,7 @@ import { FileDown, Loader2, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import WarpPrintLayout from '@/components/weaving/WarpPrintLayout';
 import { computeMultiProjectPlan } from '@/lib/projectMath';
+import { APP_VERSION } from '@/lib/appVersion';
 
 function toSafePdfFilename(rawTitle) {
   const slug = String(rawTitle || 'draft')
@@ -95,6 +96,10 @@ export default function WarpPrintPreviewModal({
         unit: 'pt',
         format: 'letter',
         compress: true,
+      });
+      pdf.setProperties({
+        title: title || 'Project Fibre: Weave Plan',
+        creator: `Project Fibre: Weave v${APP_VERSION}`,
       });
 
       const pageW = pdf.internal.pageSize.getWidth();

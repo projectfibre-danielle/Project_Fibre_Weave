@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import { marledColor, ombreColor } from '@/lib/yarnEffects';
+import { APP_VERSION } from '@/lib/appVersion';
 import HelpDraftPreview from './HelpDraftPreview';
 
 function ProjectNotesPreview() {
@@ -334,7 +335,7 @@ function ExportsPreview() {
         </div>
 
         <div className="border-t border-[#e8d5e0] pt-1.5 text-center font-body text-[9px] tracking-wide text-[#8a7080]">
-          Project Fibre: Weave · &copy; {new Date().getFullYear()} Project Fibre. All rights reserved.
+          Project Fibre: Weave v{APP_VERSION} &middot; &copy; {new Date().getFullYear()} Project Fibre. All rights reserved.
         </div>
       </div>
     </div>
