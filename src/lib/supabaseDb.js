@@ -51,6 +51,7 @@ const MULTI_PROJECT_KEYS = [
   'divider_length',
   'divider_multiplier',
   'warp_projects',
+  'sett_config',
 ];
 
 function readCachedDoubleWidth(draftId) {
@@ -171,6 +172,7 @@ function writeCachedMultiProject(draftId, extras) {
         divider_length: extras.divider_length ?? '',
         divider_multiplier: extras.divider_multiplier ?? '2',
         warp_projects: Array.isArray(extras.warp_projects) ? extras.warp_projects : [],
+        sett_config: extras.sett_config && typeof extras.sett_config === 'object' ? extras.sett_config : null,
       })
     );
   } catch {
@@ -255,6 +257,7 @@ function hydrateDraftExtras(
       divider_length: next.divider_length ?? '',
       divider_multiplier: next.divider_multiplier ?? '2',
       warp_projects: Array.isArray(next.warp_projects) ? next.warp_projects : [],
+      sett_config: next.sett_config && typeof next.sett_config === 'object' ? next.sett_config : null,
     };
     writeCachedMultiProject(next.id, mergedMulti);
     next = { ...next, ...mergedMulti };
@@ -318,6 +321,9 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('warp_projects' in next) {
     next.warp_projects = Array.isArray(next.warp_projects) ? next.warp_projects : [];
+  }
+  if ('sett_config' in next) {
+    next.sett_config = next.sett_config && typeof next.sett_config === 'object' ? next.sett_config : null;
   }
   return next;
 }

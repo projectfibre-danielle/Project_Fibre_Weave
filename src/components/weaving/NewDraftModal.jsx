@@ -10,6 +10,7 @@ import SinkingShaftToggle from '@/components/weaving/SinkingShaftToggle';
 import CountermarchToggle from '@/components/weaving/CountermarchToggle';
 import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
 import { FileUp } from 'lucide-react';
+import { MAX_DRAFT_SIZE } from '@/lib/tartanSett';
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, parseInt(v, 10) || min));
 
@@ -68,8 +69,8 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
     onCreate({
       shafts: clamp(fields.shafts, 1, 16),
       treadles: clamp(fields.treadles, 1, 18),
-      warpEnds: clamp(fields.warpEnds, 1, 200),
-      weftPicks: clamp(fields.weftPicks, 1, 200),
+      warpEnds: clamp(fields.warpEnds, 1, MAX_DRAFT_SIZE),
+      weftPicks: clamp(fields.weftPicks, 1, MAX_DRAFT_SIZE),
       sinkingShaft: fields.sinkingShaft,
       countermarch: fields.countermarch,
       multipleTreadles: fields.multipleTreadles && !fields.countermarch,
@@ -188,12 +189,12 @@ export default function NewDraftModal({ open, onOpenChange, onCreate, onOpenFile
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="new-warp" className="font-body text-xs font-medium">Warp ends</Label>
-                <Input id="new-warp" type="number" min={1} max={200} value={fields.warpEnds}
+                <Input id="new-warp" type="number" min={1} max={MAX_DRAFT_SIZE} value={fields.warpEnds}
                   onChange={set('warpEnds')} className="rounded-xl tabular-nums" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="new-weft" className="font-body text-xs font-medium">Weft picks</Label>
-                <Input id="new-weft" type="number" min={1} max={200} value={fields.weftPicks}
+                <Input id="new-weft" type="number" min={1} max={MAX_DRAFT_SIZE} value={fields.weftPicks}
                   onChange={set('weftPicks')} className="rounded-xl tabular-nums" />
               </div>
             </div>

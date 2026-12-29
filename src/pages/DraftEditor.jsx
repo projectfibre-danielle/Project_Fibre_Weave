@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { draftRevisionsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi, yarnStashApi } from '@/lib/supabaseDb';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,11 +19,20 @@ import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, RotateCcw, FlipHorizontal2 } from 'lucide-react';
+import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, RotateCcw, FlipHorizontal2, Grid2X2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { buildDemoDraft } from '@/lib/demoDraft';
 import RepeatDialog from '@/components/weaving/RepeatDialog';
 import MirrorDraftDialog from '@/components/weaving/MirrorDraftDialog';
+import TartanSettModal from '@/components/weaving/TartanSettModal';
+import {
+  DEFAULT_DEMO_SETT_PRESETS,
+  applySettToDraft,
+  loadSavedSettPresets,
+  normalizeSettConfig,
+  normalizeSettPreset,
+  saveSettPresets,
+} from '@/lib/tartanSett';
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
 import { mirrorDraftParts } from '@/lib/mirrorDraft';
 import { resizeDraftState, resizeWarpCount } from '@/lib/resizeDraft';
@@ -69,6 +78,7 @@ const EMPTY_PROJECT_NOTES = {
   divider_length: '',
   divider_multiplier: '2',
   warp_projects: [],
+  sett_config: null,
   yarn_details: [],
 };
 
@@ -102,6 +112,7 @@ function projectNotesFromDraft(d) {
     divider_length: d.divider_length != null ? String(d.divider_length) : '',
     divider_multiplier: d.divider_multiplier != null ? String(d.divider_multiplier) : '2',
     warp_projects: normalizeWarpProjects(d.warp_projects),
+    sett_config: d.sett_config && typeof d.sett_config === 'object' ? normalizeSettConfig(d.sett_config) : null,
     yarn_details: d.yarn_details || [],
   };
 }
@@ -158,9 +169,17 @@ function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 
 
 export default function DraftEditor({ demoMode = false }) {
   const [initialDemo] = useState(() => (demoMode ? buildDemoDraft() : null));
-  const { state: draft, pushState, undo, redo, canUndo, canRedo, setState: setDraft } = useUndoRedo(
-    initialDemo ? initialDemo.state : buildInitialState()
-  );
+  const {
+    state: draft,
+    pushState,
+    replaceState,
+    commitHistory,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    setState: setDraft,
+  } = useUndoRedo(initialDemo ? initialDemo.state : buildInitialState());
   const [title, setTitle] = useState(initialDemo ? initialDemo.title : 'Untitled Draft');
   const [notes, setNotes] = useState(initialDemo ? initialDemo.notes : '');
   const [projectNotes, setProjectNotes] = useState(
@@ -169,6 +188,7 @@ export default function DraftEditor({ demoMode = false }) {
   const [sinkingShaft, setSinkingShaft] = useState(false);
   const [countermarch, setCountermarch] = useState(false);
   const [multipleTreadles, setMultipleTreadles] = useState(false);
+  const [demoResetKey, setDemoResetKey] = useState(0);
   const [activeWarpColor, setActiveWarpColor] = useState(
     initialDemo?.state?.warpColors?.[0] || DEFAULT_WARP_COLOR
   );
@@ -187,8 +207,18 @@ export default function DraftEditor({ demoMode = false }) {
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [turnDraftOpen, setTurnDraftOpen] = useState(false);
   const [mirrorDraftOpen, setMirrorDraftOpen] = useState(false);
+  const [settModalOpen, setSettModalOpen] = useState(false);
+  const [settInitialPresetId, setSettInitialPresetId] = useState('');
+  const [settPresets, setSettPresets] = useState(() =>
+    demoMode
+      ? DEFAULT_DEMO_SETT_PRESETS.map((p) => normalizeSettPreset(p)).filter(Boolean)
+      : loadSavedSettPresets()
+  );
   const [limitMessage, setLimitMessage] = useState('');
+  const [draftNatSize, setDraftNatSize] = useState({ w: 0, h: 0 });
   const draftRef = useRef(null);
+  const prevZoomRef = useRef(1);
+  const strokeDirtyRef = useRef(false);
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -212,6 +242,65 @@ export default function DraftEditor({ demoMode = false }) {
   const lastPinchDist = useRef(null);
   const scrollRef = useRef(null);
 
+  const stepZoom = useCallback((prev, direction) => {
+    const safePrev = Number.isFinite(prev) ? prev : 1;
+    let idx = ZOOM_LEVELS.indexOf(safePrev);
+    if (idx < 0) {
+      idx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < ZOOM_LEVELS.length; i += 1) {
+        const d = Math.abs(ZOOM_LEVELS[i] - safePrev);
+        if (d < bestDist) {
+          bestDist = d;
+          idx = i;
+        }
+      }
+    }
+    const nextIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx + direction));
+    return ZOOM_LEVELS[nextIdx];
+  }, []);
+
+  // Measure the unscaled natural draft size so the scroll wrapper matches zoomed visual bounds.
+  useEffect(() => {
+    const el = draftRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    let rafId = 0;
+    const updateSize = () => {
+      rafId = 0;
+      const node = draftRef.current;
+      if (!node) return;
+      const w = Math.ceil(node.offsetWidth || 0);
+      const h = Math.ceil(node.offsetHeight || 0);
+      if (w <= 0 || h <= 0) return;
+      setDraftNatSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateSize);
+    };
+    updateSize();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [loadingDraft, draft.warpEnds, draft.weftPicks, draft.shafts, draft.treadles]);
+
+  // Keep scroll offset proportionally anchored when zooming so zooming out never strands the draft off-screen.
+  useEffect(() => {
+    const safeZoom = Number.isFinite(zoom) ? Math.min(2, Math.max(0.25, zoom)) : 1;
+    const prevZoom = prevZoomRef.current;
+    prevZoomRef.current = safeZoom;
+    if (prevZoom <= 0 || safeZoom === prevZoom) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const ratio = safeZoom / prevZoom;
+    const maxScrollX = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+    const maxScrollY = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollLeft = Math.min(maxScrollX, Math.max(0, scroller.scrollLeft * ratio));
+    scroller.scrollTop = Math.min(maxScrollY, Math.max(0, scroller.scrollTop * ratio));
+  }, [zoom]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -223,12 +312,7 @@ export default function DraftEditor({ demoMode = false }) {
       if (lastPinchDist.current !== null) {
         const delta = dist - lastPinchDist.current;
         if (Math.abs(delta) > 2) {
-          setZoom(prev => {
-            const idx = ZOOM_LEVELS.indexOf(prev);
-            if (delta > 0 && idx < ZOOM_LEVELS.length - 1) return ZOOM_LEVELS[idx + 1];
-            if (delta < 0 && idx > 0) return ZOOM_LEVELS[idx - 1];
-            return prev;
-          });
+          setZoom((prev) => stepZoom(prev, delta > 0 ? 1 : -1));
         }
       }
       lastPinchDist.current = dist;
@@ -241,16 +325,11 @@ export default function DraftEditor({ demoMode = false }) {
       el.removeEventListener('touchend', onTouchEnd);
     };
     // The grid container only exists once the loading screen is gone
-  }, [loadingDraft]);
+  }, [loadingDraft, stepZoom]);
 
-  const zoomIn = () => setZoom(prev => {
-    const idx = ZOOM_LEVELS.indexOf(prev);
-    return idx < ZOOM_LEVELS.length - 1 ? ZOOM_LEVELS[idx + 1] : prev;
-  });
-  const zoomOut = () => setZoom(prev => {
-    const idx = ZOOM_LEVELS.indexOf(prev);
-    return idx > 0 ? ZOOM_LEVELS[idx - 1] : prev;
-  });
+  const safeZoom = Number.isFinite(zoom) ? Math.min(2, Math.max(0.25, zoom)) : 1;
+  const zoomIn = () => setZoom((prev) => stepZoom(prev, 1));
+  const zoomOut = () => setZoom((prev) => stepZoom(prev, -1));
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
@@ -348,9 +427,142 @@ export default function DraftEditor({ demoMode = false }) {
     setMultipleTreadles(false);
     setActiveWarpColor(fresh.state.warpColors[0] || DEFAULT_WARP_COLOR);
     setActiveWeftColor(fresh.state.weftColors[0] || DEFAULT_WEFT_COLOR);
+    setSettPresets(DEFAULT_DEMO_SETT_PRESETS.map((p) => normalizeSettPreset(p)).filter(Boolean));
+    setSettInitialPresetId('');
+    setSettModalOpen(false);
+    setDemoResetKey((k) => k + 1);
     setDraft(fresh.state);
     toast.success('Demo sample reset');
   }, [cp, setDraft]);
+
+  const persistSettPresets = useCallback(
+    (nextList) => {
+      if (demoMode) return;
+      setSettPresets(nextList);
+      saveSettPresets(nextList);
+    },
+    [demoMode]
+  );
+
+  const handleSaveSettPreset = useCallback(
+    (payload) => {
+      if (demoMode) {
+        toast.info('Saving sett presets is disabled in Try It Out mode — sign in to save presets.');
+        return '';
+      }
+      const normalized = normalizeSettPreset({
+        ...payload,
+        id: payload.id || `sp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        updatedAt: new Date().toISOString(),
+      });
+      if (!normalized) return '';
+      const exists = settPresets.some((p) => p.id === normalized.id);
+      const nextList = exists
+        ? settPresets.map((p) => (p.id === normalized.id ? normalized : p))
+        : [normalized, ...settPresets];
+      persistSettPresets(nextList);
+      toast.success(exists ? `Updated preset "${normalized.name}"` : `Saved preset "${normalized.name}"`);
+      return normalized.id;
+    },
+    [demoMode, settPresets, persistSettPresets]
+  );
+
+  const handleRenameSettPreset = useCallback(
+    (id, newName) => {
+      if (demoMode) return;
+      const trimmed = String(newName || '').trim();
+      if (!id || !trimmed) return;
+      const nextList = settPresets.map((p) =>
+        p.id === id ? { ...p, name: trimmed, updatedAt: new Date().toISOString() } : p
+      );
+      persistSettPresets(nextList);
+      toast.success(`Renamed preset to "${trimmed}"`);
+    },
+    [demoMode, settPresets, persistSettPresets]
+  );
+
+  const handleDeleteSettPreset = useCallback(
+    (id) => {
+      if (demoMode || !id) return;
+      const target = settPresets.find((p) => p.id === id);
+      const nextList = settPresets.filter((p) => p.id !== id);
+      persistSettPresets(nextList);
+      setProjectNotes((prev) => ({
+        ...prev,
+        sett_config:
+          prev.sett_config?.activePresetId === id
+            ? { ...prev.sett_config, activePresetId: '' }
+            : prev.sett_config,
+        warp_projects: (prev.warp_projects || []).map((proj) =>
+          proj.sett_preset_id === id
+            ? { ...proj, sett_preset_id: '', sett_source: proj.sett_source === 'preset' ? 'none' : proj.sett_source }
+            : proj
+        ),
+      }));
+      toast.success(target ? `Deleted preset "${target.name}"` : 'Preset deleted');
+    },
+    [demoMode, settPresets, persistSettPresets]
+  );
+
+  const handleApplySett = useCallback(
+    ({
+      warpSett,
+      weftSett,
+      warpMode,
+      weftMode,
+      mirrorWeft,
+      targetAxis = 'both',
+      activePresetId,
+      applyMode,
+      keepPattern = true,
+    }) => {
+      const { nextState, warpMeta, weftMeta, warpEndsChanged, weftPicksChanged, clearedPattern } = applySettToDraft(
+        draft,
+        {
+          warpSett,
+          weftSett,
+          warpMode,
+          weftMode,
+          targetAxis,
+          applyMode,
+          keepPattern,
+          fallbackWarpColor: activeWarpColor || DEFAULT_WARP_COLOR,
+          fallbackWeftColor: activeWeftColor || DEFAULT_WEFT_COLOR,
+        }
+      );
+      if (cp.mode !== null) cp.cancel();
+      pushState(nextState);
+      setProjectNotes((prev) => ({
+        ...prev,
+        sett_config: normalizeSettConfig({
+          warpSett,
+          weftSett,
+          warpMode,
+          weftMode,
+          mirrorWeft,
+          activePresetId,
+        }),
+      }));
+      const notesList = [];
+      if (targetAxis === 'warp') notesList.push('warp only');
+      if (targetAxis === 'weft') notesList.push('weft only');
+      if (warpEndsChanged) notesList.push(`warp ${draft.warpEnds}→${nextState.warpEnds} ends`);
+      if (weftPicksChanged) notesList.push(`weft ${draft.weftPicks}→${nextState.weftPicks} picks`);
+      if (warpMeta.truncatedCount > 0 && applyMode !== 'tile') {
+        notesList.push(`${warpMeta.truncatedCount} warp trimmed`);
+      }
+      if (weftMeta.truncatedCount > 0 && applyMode !== 'tile') {
+        notesList.push(`${weftMeta.truncatedCount} weft trimmed`);
+      }
+      if (clearedPattern) notesList.push('threading, tie-up & treadling cleared');
+      toast.success(
+        notesList.length > 0
+          ? `Color sett applied (${notesList.join(', ')})`
+          : 'Color sett applied to draft'
+      );
+    },
+    [draft, activeWarpColor, activeWeftColor, cp, pushState]
+  );
 
   // Fast native Canvas 2D export so Firefox on Linux Mint & iOS tablets stay responsive
   const handleDownload = async () => {
@@ -419,53 +631,120 @@ export default function DraftEditor({ demoMode = false }) {
     pushState(newState);
   };
 
-  const handleThreadingToggle = useCallback((end, shaft, value) => {
-    const next = { ...draft, threading: draft.threading.map((row, e) => {
-      if (e !== end) return row;
-      const newRow = Array(draft.shafts).fill(false);
-      if (!eraserMode && value) newRow[shaft] = true;
-      return newRow;
-    })};
-    pushState(next);
-  }, [draft, pushState, eraserMode]);
+  const handleStrokeStart = useCallback(() => {
+    strokeDirtyRef.current = false;
+  }, []);
+
+  const handleStrokeEnd = useCallback(() => {
+    if (!strokeDirtyRef.current) return;
+    strokeDirtyRef.current = false;
+    commitHistory();
+  }, [commitHistory]);
+
+  const handleThreadingToggle = useCallback(
+    (end, shaft, value, opts) => {
+      const updater = (prev) => {
+        const existingRow = prev.threading[end];
+        if (!existingRow) return prev;
+        const shouldSet = !eraserMode && Boolean(value);
+        if (
+          shouldSet &&
+          existingRow[shaft] === true &&
+          existingRow.every((v, idx) => (idx === shaft ? v : !v))
+        ) {
+          return prev;
+        }
+        if (!shouldSet && existingRow.every((v) => !v)) {
+          return prev;
+        }
+        const nextThreading = prev.threading.slice();
+        const newRow = Array(prev.shafts).fill(false);
+        if (shouldSet) newRow[shaft] = true;
+        nextThreading[end] = newRow;
+        return { ...prev, threading: nextThreading };
+      };
+      if (opts?.batch) {
+        strokeDirtyRef.current = true;
+        replaceState(updater);
+      } else {
+        pushState(updater);
+      }
+    },
+    [pushState, replaceState, eraserMode]
+  );
 
   // In countermarch mode the value is 0/1/2; otherwise it stays a boolean.
-  const handleTieUpToggle = useCallback((treadle, shaft, value) => {
-    const lifted = value === true || value === 1;
-    const state = typeof value === 'number' ? value : lifted ? 1 : 0;
-    const next = {
-      ...draft,
-      tieUp: draft.tieUp.map((row, t) => {
-        if (t !== treadle) return row;
-        const newRow = [...row];
+  const handleTieUpToggle = useCallback(
+    (treadle, shaft, value, opts) => {
+      const lifted = value === true || value === 1;
+      const state = typeof value === 'number' ? value : lifted ? 1 : 0;
+      const updater = (prev) => {
+        const nextTieUp = prev.tieUp.slice();
+        const prevRow = prev.tieUp[treadle] || Array(prev.shafts).fill(false);
+        const newRow = prevRow.slice();
         newRow[shaft] = lifted;
-        return newRow;
-      }),
-      tieUpStates: (draft.tieUpStates || createEmptyNumberGrid(draft.treadles, draft.shafts)).map((row, t) => {
-        if (t !== treadle) return row;
-        const newRow = [...row];
-        newRow[shaft] = state;
-        return newRow;
-      }),
-    };
-    pushState(next);
-  }, [draft, pushState]);
+        nextTieUp[treadle] = newRow;
 
-  const handleTreadlingToggle = useCallback((pick, treadle, value) => {
-    const next = { ...draft, treadling: draft.treadling.map((row, p) => {
-      if (p !== pick) return row;
-      // Several peddles may lift the same pick only when the loom is set up for it.
-      if (multipleTreadles) {
-        const multiRow = [...row];
-        multiRow[treadle] = eraserMode ? false : value;
-        return multiRow;
+        const baseStates =
+          prev.tieUpStates || createEmptyNumberGrid(prev.treadles, prev.shafts);
+        const nextStates = baseStates.slice();
+        const prevStateRow = baseStates[treadle] || Array(prev.shafts).fill(0);
+        const newStateRow = prevStateRow.slice();
+        newStateRow[shaft] = state;
+        nextStates[treadle] = newStateRow;
+
+        return { ...prev, tieUp: nextTieUp, tieUpStates: nextStates };
+      };
+      if (opts?.batch) {
+        strokeDirtyRef.current = true;
+        replaceState(updater);
+      } else {
+        pushState(updater);
       }
-      const newRow = Array(draft.treadles).fill(false);
-      if (!eraserMode && value) newRow[treadle] = true;
-      return newRow;
-    })};
-    pushState(next);
-  }, [draft, pushState, eraserMode, multipleTreadles]);
+    },
+    [pushState, replaceState]
+  );
+
+  const handleTreadlingToggle = useCallback(
+    (pick, treadle, value, opts) => {
+      const updater = (prev) => {
+        const existingRow = prev.treadling[pick];
+        if (!existingRow) return prev;
+        if (multipleTreadles) {
+          const nextVal = eraserMode ? false : Boolean(value);
+          if (existingRow[treadle] === nextVal) return prev;
+          const nextTreadling = prev.treadling.slice();
+          const multiRow = existingRow.slice();
+          multiRow[treadle] = nextVal;
+          nextTreadling[pick] = multiRow;
+          return { ...prev, treadling: nextTreadling };
+        }
+        const shouldSet = !eraserMode && Boolean(value);
+        if (
+          shouldSet &&
+          existingRow[treadle] === true &&
+          existingRow.every((v, idx) => (idx === treadle ? v : !v))
+        ) {
+          return prev;
+        }
+        if (!shouldSet && existingRow.every((v) => !v)) {
+          return prev;
+        }
+        const nextTreadling = prev.treadling.slice();
+        const newRow = Array(prev.treadles).fill(false);
+        if (shouldSet) newRow[treadle] = true;
+        nextTreadling[pick] = newRow;
+        return { ...prev, treadling: nextTreadling };
+      };
+      if (opts?.batch) {
+        strokeDirtyRef.current = true;
+        replaceState(updater);
+      } else {
+        pushState(updater);
+      }
+    },
+    [pushState, replaceState, eraserMode, multipleTreadles]
+  );
 
   const handleToggleTreadleLayer = useCallback((treadle) => {
     const nextLayers = normalizeTreadleLayers(draft.treadleLayers, draft.treadles);
@@ -831,44 +1110,66 @@ export default function DraftEditor({ demoMode = false }) {
     navigate('/editor', { replace: true });
   }, [demoMode, location.state]);
 
+  // Defer Quick Draw one frame so the dropdown menu closes immediately with zero lag on large drafts.
+  const runQuickDraw = useCallback(
+    (builder) => {
+      window.requestAnimationFrame(() => {
+        pushState((prev) => builder(prev));
+      });
+    },
+    [pushState]
+  );
+
   const applyThreadingStraight = () => {
-    const threading = draft.threading.map((_, e) => {
-      const row = Array(draft.shafts).fill(false);
-      // Shaft 1 is the bottom row of the grid, so the draw climbs from there
-      row[e % draft.shafts] = true;
-      return row;
+    runQuickDraw((prev) => {
+      const threading = new Array(prev.warpEnds);
+      for (let e = 0; e < prev.warpEnds; e += 1) {
+        const row = Array(prev.shafts).fill(false);
+        row[e % prev.shafts] = true;
+        threading[e] = row;
+      }
+      return { ...prev, threading };
     });
-    pushState({ ...draft, threading });
   };
 
   const applyThreadingPoint = () => {
-    const seq = pointSequence(draft.shafts);
-    const threading = draft.threading.map((_, e) => {
-      const row = Array(draft.shafts).fill(false);
-      // Read left to right, starting at shaft 1 on the bottom row.
-      row[seq[e % seq.length]] = true;
-      return row;
+    runQuickDraw((prev) => {
+      const seq = pointSequence(prev.shafts);
+      const len = seq.length;
+      const threading = new Array(prev.warpEnds);
+      for (let e = 0; e < prev.warpEnds; e += 1) {
+        const row = Array(prev.shafts).fill(false);
+        row[seq[e % len]] = true;
+        threading[e] = row;
+      }
+      return { ...prev, threading };
     });
-    pushState({ ...draft, threading });
   };
 
   const applyTreadlingStraight = () => {
-    const treadling = draft.treadling.map((_, p) => {
-      const row = Array(draft.treadles).fill(false);
-      row[p % draft.treadles] = true;
-      return row;
+    runQuickDraw((prev) => {
+      const treadling = new Array(prev.weftPicks);
+      for (let p = 0; p < prev.weftPicks; p += 1) {
+        const row = Array(prev.treadles).fill(false);
+        row[p % prev.treadles] = true;
+        treadling[p] = row;
+      }
+      return { ...prev, treadling };
     });
-    pushState({ ...draft, treadling });
   };
 
   const applyTreadlingPoint = () => {
-    const seq = pointSequence(draft.treadles);
-    const treadling = draft.treadling.map((_, p) => {
-      const row = Array(draft.treadles).fill(false);
-      row[seq[p % seq.length]] = true;
-      return row;
+    runQuickDraw((prev) => {
+      const seq = pointSequence(prev.treadles);
+      const len = seq.length;
+      const treadling = new Array(prev.weftPicks);
+      for (let p = 0; p < prev.weftPicks; p += 1) {
+        const row = Array(prev.treadles).fill(false);
+        row[seq[p % len]] = true;
+        treadling[p] = row;
+      }
+      return { ...prev, treadling };
     });
-    pushState({ ...draft, treadling });
   };
 
   // A selected run of ends or picks can be marked as a repeat, shown as [#x] on the draft.
@@ -1042,14 +1343,17 @@ export default function DraftEditor({ demoMode = false }) {
   }, [undo, redo, handleSave]);
 
   // Threading display: transposed (rows=shafts, cols=warpEnds), flipped vertically
-  const threadingDisplay = createEmptyGrid(draft.shafts, draft.warpEnds);
-  for (let e = 0; e < draft.warpEnds; e++) {
-    for (let s = 0; s < draft.shafts; s++) {
-      threadingDisplay[draft.shafts - 1 - s][e] = draft.threading[e]?.[s] || false;
+  const threadingDisplay = useMemo(() => {
+    const display = createEmptyGrid(draft.shafts, draft.warpEnds);
+    for (let e = 0; e < draft.warpEnds; e++) {
+      for (let s = 0; s < draft.shafts; s++) {
+        display[draft.shafts - 1 - s][e] = draft.threading[e]?.[s] || false;
+      }
     }
-  }
+    return display;
+  }, [draft.shafts, draft.warpEnds, draft.threading]);
 
-  const tieUpDisplay = (() => {
+  const tieUpDisplay = useMemo(() => {
     const display = createEmptyGrid(draft.shafts, draft.treadles);
     for (let t = 0; t < draft.treadles; t++) {
       for (let s = 0; s < draft.shafts; s++) {
@@ -1057,9 +1361,9 @@ export default function DraftEditor({ demoMode = false }) {
       }
     }
     return display;
-  })();
+  }, [draft.shafts, draft.treadles, draft.tieUp]);
 
-  const countermarchDisplay = (() => {
+  const countermarchDisplay = useMemo(() => {
     const display = createEmptyNumberGrid(draft.shafts, draft.treadles);
     for (let t = 0; t < draft.treadles; t++) {
       for (let s = 0; s < draft.shafts; s++) {
@@ -1067,7 +1371,7 @@ export default function DraftEditor({ demoMode = false }) {
       }
     }
     return display;
-  })();
+  }, [draft.shafts, draft.treadles, draft.tieUpStates]);
 
   // Turning countermarch on keeps whatever tie-up already exists as lifted shafts.
   const handleToggleCountermarch = () => {
@@ -1088,45 +1392,101 @@ export default function DraftEditor({ demoMode = false }) {
   // Keep the layout component stable so selection updates do not unmount the
   // grids and discard their captured pointer halfway through a drag.
   // The length the warp has to be, then how many treadling repeats fill it.
-  const singleLengthInfo = lengthNeeded({
-    plannedLength: projectNotes.planned_length,
-    fringe: projectNotes.fringe,
-    loomWaste: projectNotes.loom_waste,
-    takeUp: projectNotes.take_up,
-    takeUpMode: projectNotes.take_up_mode,
-    units: projectNotes.units,
-  });
-  const lengthInfo = projectNotes.multi_project_enabled
-    ? computeMultiProjectPlan({ projectNotes, weftPicks: draft.weftPicks, units: projectNotes.units }).lengthInfo
-    : singleLengthInfo;
-  const treadlingParts = treadlingRepeatPlan({
-    ppi: projectNotes.ppi,
-    lengthValue: lengthInfo?.wovenWithTakeUp,
-    lengthInches: lengthInfo?.wovenWithTakeUpInches,
-    weftPicks: draft.weftPicks,
-    customCount: projectNotes.treadling_repeats,
-    mode: projectNotes.treadling_repeat_mode,
-  });
+  const singleLengthInfo = useMemo(
+    () =>
+      lengthNeeded({
+        plannedLength: projectNotes.planned_length,
+        fringe: projectNotes.fringe,
+        loomWaste: projectNotes.loom_waste,
+        takeUp: projectNotes.take_up,
+        takeUpMode: projectNotes.take_up_mode,
+        units: projectNotes.units,
+      }),
+    [
+      projectNotes.planned_length,
+      projectNotes.fringe,
+      projectNotes.loom_waste,
+      projectNotes.take_up,
+      projectNotes.take_up_mode,
+      projectNotes.units,
+    ]
+  );
+  const lengthInfo = useMemo(
+    () =>
+      projectNotes.multi_project_enabled
+        ? computeMultiProjectPlan({ projectNotes, weftPicks: draft.weftPicks, units: projectNotes.units }).lengthInfo
+        : singleLengthInfo,
+    [projectNotes, draft.weftPicks, singleLengthInfo]
+  );
+  const treadlingParts = useMemo(
+    () =>
+      treadlingRepeatPlan({
+        ppi: projectNotes.ppi,
+        lengthValue: lengthInfo?.wovenWithTakeUp,
+        lengthInches: lengthInfo?.wovenWithTakeUpInches,
+        weftPicks: draft.weftPicks,
+        customCount: projectNotes.treadling_repeats,
+        mode: projectNotes.treadling_repeat_mode,
+      }),
+    [
+      projectNotes.ppi,
+      lengthInfo?.wovenWithTakeUp,
+      lengthInfo?.wovenWithTakeUpInches,
+      draft.weftPicks,
+      projectNotes.treadling_repeats,
+      projectNotes.treadling_repeat_mode,
+    ]
+  );
 
   // The threading repeats come from EPI and planned width, custom sequence/count, or manual brackets.
-  const threadingPlan = threadingRepeatPlan({
-    epi: projectNotes.epi,
-    plannedWidth: projectNotes.planned_width,
-    units: projectNotes.units,
-    threadCount: draft.warpEnds,
-    customCount: projectNotes.threading_repeats,
-    customRepeatSequence: projectNotes.custom_threading_repeat,
-    nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
-    manualBrackets: draft.threadingBrackets,
-    warpColors: draft.warpColors,
-    mode: projectNotes.threading_repeat_mode,
-  });
-  const autoThreadingBrackets = threadingPlan?.fromBrackets ? [] : (threadingPlan?.brackets || []);
+  const threadingPlan = useMemo(
+    () =>
+      threadingRepeatPlan({
+        epi: projectNotes.epi,
+        plannedWidth: projectNotes.planned_width,
+        units: projectNotes.units,
+        threadCount: draft.warpEnds,
+        customCount: projectNotes.threading_repeats,
+        customRepeatSequence: projectNotes.custom_threading_repeat,
+        nonRepeatedEndsInput: projectNotes.non_repeated_warp_ends,
+        manualBrackets: draft.threadingBrackets,
+        warpColors: draft.warpColors,
+        mode: projectNotes.threading_repeat_mode,
+      }),
+    [
+      projectNotes.epi,
+      projectNotes.planned_width,
+      projectNotes.units,
+      draft.warpEnds,
+      projectNotes.threading_repeats,
+      projectNotes.custom_threading_repeat,
+      projectNotes.non_repeated_warp_ends,
+      draft.threadingBrackets,
+      draft.warpColors,
+      projectNotes.threading_repeat_mode,
+    ]
+  );
+  const autoThreadingBrackets = useMemo(
+    () => (threadingPlan?.fromBrackets ? [] : threadingPlan?.brackets || []),
+    [threadingPlan]
+  );
   const manualThreadingBrackets = draft.threadingBrackets || [];
-  const threadingBrackets = [...autoThreadingBrackets, ...manualThreadingBrackets];
+  const threadingBrackets = useMemo(
+    () => [...autoThreadingBrackets, ...manualThreadingBrackets],
+    [autoThreadingBrackets, manualThreadingBrackets]
+  );
+  const normalizedTreadleLayers = useMemo(
+    () => normalizeTreadleLayers(draft.treadleLayers, draft.treadles),
+    [draft.treadleLayers, draft.treadles]
+  );
+
+  const currentPalette = useMemo(
+    () => [...new Set([...draft.warpColors, ...draft.weftColors])],
+    [draft.warpColors, draft.weftColors]
+  );
 
   const layoutProps = {
-    draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom, barMode,
+    draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom: safeZoom, barMode,
     threadingBrackets,
     treadlingBrackets: draft.treadlingBrackets || [],
     treadlingRepeatParts: treadlingParts,
@@ -1151,11 +1511,13 @@ export default function DraftEditor({ demoMode = false }) {
     onToggleCountermarch: handleToggleCountermarch,
     doubleWidth: Boolean(projectNotes.double_width),
     foldSide: projectNotes.fold_side === 'right' ? 'right' : 'left',
-    treadleLayers: normalizeTreadleLayers(draft.treadleLayers, draft.treadles),
+    treadleLayers: normalizedTreadleLayers,
     onToggleTreadleLayer: handleToggleTreadleLayer,
     onThreadingToggle: handleThreadingToggle,
     onTieUpToggle: handleTieUpToggle,
     onTreadlingToggle: handleTreadlingToggle,
+    onStrokeStart: handleStrokeStart,
+    onStrokeEnd: handleStrokeEnd,
     onThreadingPaste: handleThreadingPaste,
     onTieUpPaste: handleTieUpPaste,
     onTreadlingPaste: handleTreadlingPaste,
@@ -1257,6 +1619,28 @@ export default function DraftEditor({ demoMode = false }) {
         onApply={handleApplyMirror}
       />
 
+      <TartanSettModal
+        open={settModalOpen}
+        onOpenChange={(open) => {
+          setSettModalOpen(open);
+          if (!open) setSettInitialPresetId('');
+        }}
+        initialConfig={projectNotes.sett_config}
+        initialPresetId={settInitialPresetId}
+        warpEnds={draft.warpEnds}
+        weftPicks={draft.weftPicks}
+        warpColors={draft.warpColors}
+        weftColors={draft.weftColors}
+        fallbackWarpColor={activeWarpColor || DEFAULT_WARP_COLOR}
+        fallbackWeftColor={activeWeftColor || DEFAULT_WEFT_COLOR}
+        presets={settPresets}
+        demoMode={demoMode}
+        onApplySett={handleApplySett}
+        onSavePreset={demoMode ? undefined : handleSaveSettPreset}
+        onRenamePreset={demoMode ? undefined : handleRenameSettPreset}
+        onDeletePreset={demoMode ? undefined : handleDeleteSettPreset}
+      />
+
       <div className="max-w-7xl mx-auto space-y-4">
         <h1 className="sr-only">Project Fibre: Weave — Multi-Shaft Weaving Draft Editor</h1>
         {/* Toolbar */}
@@ -1292,7 +1676,7 @@ export default function DraftEditor({ demoMode = false }) {
                 Local Demo Mode — Nothing is saved or sent to our servers
               </p>
               <p className="font-body text-xs text-muted-foreground">
-                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan, Yardage Calculator, the &ldquo;Multiple projects on one warp&rdquo; toggle (pre-loaded with Hand Towels + Tea Towels), and Print Plan preview. Saving, .wif / PNG exports, Yarn Stash, and loom companions unlock when you sign in.
+                Edit the sample draft and scroll down to Project Notes to try the live Reed Sley Plan, Yardage Calculator, Warp &amp; Weft Color Sett, &ldquo;Multiple projects on one warp&rdquo; toggle (pre-loaded with Hand Towels + Tea Towels), and read-only Plan Preview. Saving, PDF/PNG/.wif exports, printing, sett preset saving, Yarn Stash, and loom companions are disabled in Try It Out mode — sign in to unlock them.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1361,6 +1745,18 @@ export default function DraftEditor({ demoMode = false }) {
             swatchName={activePalette?.name}
             onClearSwatches={() => setActivePalette(null)}
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSettInitialPresetId('');
+              setSettModalOpen(true);
+            }}
+            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
+          >
+            <Grid2X2 className="w-3.5 h-3.5" /> Warp &amp; Weft Color Sett
+          </Button>
           {yarnBrush && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
               <Sparkles className="w-3.5 h-3.5 text-primary" />
@@ -1486,13 +1882,13 @@ export default function DraftEditor({ demoMode = false }) {
 
           {/* Zoom controls */}
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out" onClick={zoomOut} disabled={zoom === ZOOM_LEVELS[0]} className="h-7 w-7">
+            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out" onClick={zoomOut} disabled={safeZoom <= ZOOM_LEVELS[0]} className="h-7 w-7">
               <ZoomOut className="w-3.5 h-3.5" />
             </Button>
             <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground w-11 text-center">
-              {Math.round(zoom * 100)}%
+              {Math.round(safeZoom * 100)}%
             </span>
-            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in" onClick={zoomIn} disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
+            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in" onClick={zoomIn} disabled={safeZoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
               <ZoomIn className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -1526,7 +1922,7 @@ export default function DraftEditor({ demoMode = false }) {
             <>
               <div className="h-5 w-px bg-border" />
               <PaletteManager
-                currentPalette={[...new Set([...draft.warpColors, ...draft.weftColors])]}
+                currentPalette={currentPalette}
                 activePaletteKey={activePalette?.id || activePalette?.name || '__default__'}
                 onSelectPalette={handleSelectPalette}
               />
@@ -1557,7 +1953,7 @@ export default function DraftEditor({ demoMode = false }) {
           <HelpDialog defaultTab="drafting" />
         </div>
 
-        {/* Draft area — scrollable + zoomable inside manila-folder wrapper so top tab is never clipped */}
+        {/* Draft area — scrollable + layout-accurate zoom wrapper so zooming out never clips or hides the draft */}
         <div className="manila-folder bg-card rounded-2xl border border-border shadow-sm">
           <div
             ref={scrollRef}
@@ -1565,19 +1961,26 @@ export default function DraftEditor({ demoMode = false }) {
             style={{ touchAction: 'pan-x pan-y' }}
           >
             <div
-              ref={draftRef}
               style={{
-                transform: `scale(${zoom})`,
-                transformOrigin: 'top left',
-                padding: '24px',
-                width: 'max-content',
+                width: draftNatSize.w > 0 ? Math.max(1, Math.ceil(draftNatSize.w * safeZoom)) : undefined,
+                height: draftNatSize.h > 0 ? Math.max(1, Math.ceil(draftNatSize.h * safeZoom)) : undefined,
                 minHeight: '100px',
+                position: 'relative',
               }}
             >
-              <DraftLayout {...layoutProps} />
+              <div
+                ref={draftRef}
+                style={{
+                  transform: `scale(${safeZoom})`,
+                  transformOrigin: 'top left',
+                  padding: '24px',
+                  width: 'max-content',
+                  position: 'relative',
+                }}
+              >
+                <DraftLayout {...layoutProps} />
+              </div>
             </div>
-            {/* Spacer so scroll container recognises the scaled size */}
-            <div style={{ height: 0, width: 0 }} aria-hidden />
           </div>
         </div>
 
@@ -1608,6 +2011,12 @@ export default function DraftEditor({ demoMode = false }) {
             notes={notes}
             onNotesChange={setNotes}
             demoMode={demoMode}
+            demoResetKey={demoResetKey}
+            settPresets={settPresets}
+            onOpenSettGenerator={(presetId) => {
+              setSettInitialPresetId(presetId || '');
+              setSettModalOpen(true);
+            }}
           />
         </ErrorBoundary>
 

@@ -149,6 +149,9 @@ export function createWarpProject(overrides = {}) {
     treadling_repeat_mode: 'auto',
     treadling_repeats: '',
     notes: '',
+    sett_source: 'none',
+    sett_preset_id: '',
+    colorway_notes: '',
     ...overrides,
   };
 }
@@ -170,6 +173,11 @@ export function normalizeWarpProjects(rawProjects) {
         treadling_repeat_mode: item.treadling_repeat_mode === 'custom' ? 'custom' : 'auto',
         treadling_repeats: item.treadling_repeats != null ? String(item.treadling_repeats) : '',
         notes: String(item.notes ?? ''),
+        sett_source: ['draft', 'preset', 'none'].includes(item.sett_source)
+          ? item.sett_source
+          : (item.sett_preset_id ? 'preset' : 'none'),
+        sett_preset_id: item.sett_preset_id != null ? String(item.sett_preset_id) : '',
+        colorway_notes: String(item.colorway_notes ?? ''),
       })
     );
 }

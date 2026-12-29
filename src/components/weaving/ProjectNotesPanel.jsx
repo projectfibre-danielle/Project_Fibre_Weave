@@ -11,15 +11,18 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, Printer, StickyNote } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Eye, Grid2X2, Plus, Printer, StickyNote } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
 import MultiProjectWarpSection from '@/components/weaving/MultiProjectWarpSection';
 import WarpPrintPreviewModal from '@/components/weaving/WarpPrintPreviewModal';
+import SettSwatchStrip from '@/components/weaving/SettSwatchStrip';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
+import { formatSettCompact, normalizeSettConfig } from '@/lib/tartanSett';
 import {
   DIVIDER_MODE_LABELS,
   computeMultiProjectPlan,
@@ -164,6 +167,9 @@ export default function ProjectNotesPanel({
   notes,
   onNotesChange,
   demoMode = false,
+  demoResetKey = 0,
+  settPresets = [],
+  onOpenSettGenerator,
 }) {
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
@@ -187,11 +193,24 @@ export default function ProjectNotesPanel({
   const [stashFormOpen, setStashFormOpen] = useState(false);
   const [editingStash, setEditingStash] = useState(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [quickPresetId, setQuickPresetId] = useState('');
+
+  useEffect(() => {
+    if (!demoMode) return;
+    setPrintOpen(false);
+    setStashModalOpen(false);
+    setQuickPresetId('');
+  }, [demoMode, demoResetKey]);
 
   const saveStashMutation = useMutation({
-    mutationFn: (data) => (editingStash
-      ? yarnStashApi.update(editingStash.id, data)
-      : yarnStashApi.create(data)),
+    mutationFn: (data) => {
+      if (demoMode) {
+        return Promise.reject(new Error('Saving yarn stash items is disabled in Try It Out mode.'));
+      }
+      return editingStash
+        ? yarnStashApi.update(editingStash.id, data)
+        : yarnStashApi.create(data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
@@ -203,7 +222,12 @@ export default function ProjectNotesPanel({
   });
 
   const deleteStashMutation = useMutation({
-    mutationFn: (id) => yarnStashApi.delete(id),
+    mutationFn: (id) => {
+      if (demoMode) {
+        return Promise.reject(new Error('Editing yarn stash items is disabled in Try It Out mode.'));
+      }
+      return yarnStashApi.delete(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['yarn-stash', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['palettes', user?.id] });
@@ -396,9 +420,22 @@ export default function ProjectNotesPanel({
             variant="outline"
             size="sm"
             onClick={() => setPrintOpen(true)}
+            title={
+              demoMode
+                ? 'Preview plan (saving as PDF and printing are disabled in Try It Out mode)'
+                : 'Preview, save as PDF, or print plan'
+            }
             className="h-8 rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
           >
-            <Printer className="h-3.5 w-3.5" /> Print Plan
+            {demoMode ? (
+              <>
+                <Eye className="h-3.5 w-3.5" /> Preview Plan
+              </>
+            ) : (
+              <>
+                <Printer className="h-3.5 w-3.5" /> Print Plan
+              </>
+            )}
           </Button>
           <HelpDialog defaultTab="notes" label="Notes help" />
           <UnitToggle
@@ -424,7 +461,11 @@ export default function ProjectNotesPanel({
         </label>
         <p className="text-[11px] text-muted-foreground">
           {multiEnabled
-            ? `Shared warp specs above · ${multiPlan.projectCount} project${multiPlan.projectCount === 1 ? '' : 's'} · ${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · Prints Master Sheet + 1 page per project.`
+            ? `Shared warp specs above · ${multiPlan.projectCount} project${multiPlan.projectCount === 1 ? '' : 's'} · ${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${
+                demoMode
+                  ? 'Preview shows Master Sheet + 1 page per project.'
+                  : 'Prints Master Sheet + 1 page per project.'
+              }`
             : 'Plan a single project (default), or toggle ON to weave towels, scarves, or sets on one continuous warp.'}
         </p>
       </div>
@@ -668,6 +709,7 @@ export default function ProjectNotesPanel({
           projectNotes={projectNotes}
           multiPlan={multiPlan}
           units={units}
+          settPresets={settPresets}
           onChange={onChange}
           onProjectsChange={(nextProjects) => onChange('warp_projects', nextProjects)}
         />
@@ -854,6 +896,91 @@ export default function ProjectNotesPanel({
             </button>
           )}
         </div>
+        {/* Compact Sett Preset Picker */}
+        {(settPresets.length > 0 || onOpenSettGenerator || normalizeSettConfig(projectNotes.sett_config).warpSett.length > 0) && (() => {
+          const draftSett = normalizeSettConfig(projectNotes.sett_config);
+          const selectedQuick = quickPresetId
+            ? settPresets.find((p) => p.id === quickPresetId) || null
+            : null;
+          const previewSett = selectedQuick || (draftSett.warpSett.length > 0 ? {
+            name: 'Current Draft Sett',
+            warpSett: draftSett.warpSett,
+            weftSett: draftSett.weftSett,
+            warpMode: draftSett.warpMode,
+            weftMode: draftSett.weftMode,
+          } : null);
+          return (
+            <div className="rounded-xl border border-border bg-muted/20 p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <Grid2X2 className="h-3.5 w-3.5 text-primary" />
+                  <span>Sett Presets</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {settPresets.length > 0 && (
+                    <Select
+                      value={quickPresetId || '__draft__'}
+                      onValueChange={(value) => setQuickPresetId(value === '__draft__' ? '' : value)}
+                    >
+                      <SelectTrigger className="h-7 w-[190px] rounded-lg text-xs bg-card">
+                        <SelectValue placeholder="Choose a sett preset..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__draft__" className="text-xs">
+                          Current Draft Sett
+                        </SelectItem>
+                        {settPresets.map((preset) => (
+                          <SelectItem key={preset.id} value={preset.id} className="text-xs">
+                            {preset.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {onOpenSettGenerator && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onOpenSettGenerator(quickPresetId || '')}
+                      className="h-7 rounded-full text-[11px] border-primary/40 text-primary hover:bg-primary/10"
+                    >
+                      {selectedQuick ? 'Open / Apply Preset' : 'Open Color Sett Builder'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {previewSett ? (
+                <div className="space-y-1">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <SettSwatchStrip
+                      entries={previewSett.warpSett}
+                      repeatMode={previewSett.warpMode}
+                      label="Warp"
+                      heightClass="h-4"
+                    />
+                    <SettSwatchStrip
+                      entries={previewSett.weftSett}
+                      repeatMode={previewSett.weftMode}
+                      label="Weft"
+                      heightClass="h-4"
+                    />
+                  </div>
+                  <p className="text-[10px] font-mono text-muted-foreground truncate">
+                    {previewSett.name}: {formatSettCompact(previewSett.warpSett, previewSett.warpMode)}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  {demoMode
+                    ? 'No draft sett applied yet — pick a sample preset above or open Warp & Weft Color Sett.'
+                    : 'No draft sett saved yet — pick a preset above or open Warp & Weft Color Sett.'}
+                </p>
+              )}
+            </div>
+          );
+        })()}
+
         <YarnTable
           rows={yarnRows}
           details={projectNotes.yarn_details || []}
@@ -965,6 +1092,7 @@ export default function ProjectNotesPanel({
         threadingBrackets={threadingBrackets}
         stash={stash}
         demoMode={demoMode}
+        settPresets={settPresets}
       />
 
       <Dialog open={stashModalOpen} onOpenChange={setStashModalOpen}>

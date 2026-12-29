@@ -1,13 +1,16 @@
 import React from 'react';
 import {
   ArrowUpRight,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   FileCode2,
+  FileText,
   FlipHorizontal2,
+  Grid2X2,
   History,
   House,
   Layers,
@@ -306,7 +309,7 @@ function ExportsPreview() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-2.5 py-1.5 font-body text-[10px]">
-        <span className="font-semibold text-foreground">Multi-project printing:</span>
+        <span className="font-semibold text-foreground">Multi-project sheets (Print / PDF):</span>
         <span className="text-muted-foreground">Page 1: Master Sheet · Page 2+: 1 separate sheet per project</span>
       </div>
 
@@ -385,7 +388,93 @@ function ProjectCompletePreview() {
   );
 }
 
+function ColorSettPreview() {
+  const sampleStripes = [
+    { color: '#2d1f3d', flex: 2 },
+    { color: '#8a4a68', flex: 1 },
+    { color: '#f3ede6', flex: 1 },
+    { color: '#5c6b73', flex: 2 },
+    { color: '#f3ede6', flex: 1 },
+    { color: '#8a4a68', flex: 1 },
+    { color: '#2d1f3d', flex: 2 },
+  ];
+
+  return (
+    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+        <div className="flex items-center gap-1.5">
+          <Grid2X2 className="h-3.5 w-3.5 text-primary" />
+          <span className="font-heading text-sm text-foreground">Warp &amp; Weft Color Sett</span>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 font-body text-[10px] text-muted-foreground">
+          <FileText className="h-2.5 w-2.5" /> Paste / Import (empty box)
+        </span>
+      </div>
+
+      {/* 3-way target axis selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2 font-body text-[10px]">
+        <span className="font-semibold text-foreground">Apply to</span>
+        <div className="inline-flex flex-wrap rounded-full border border-border bg-muted/40 p-0.5 font-medium">
+          <span className="rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground">
+            Both (Warp &amp; Weft)
+          </span>
+          <span className="px-2 py-0.5 text-muted-foreground">Warp only</span>
+          <span className="px-2 py-0.5 text-muted-foreground">Weft only</span>
+        </div>
+      </div>
+
+      {/* Custom-only Scale sett bar */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-1.5 font-body text-[10px]">
+        <span className="font-semibold text-foreground">Scale sett</span>
+        <span className="rounded-md border border-border bg-card px-2 py-0.5 tabular-nums text-foreground">
+          1.5
+        </span>
+        <span className="rounded-full border border-primary/35 bg-card px-2 py-0.5 font-medium text-primary">
+          Apply
+        </span>
+        <span className="text-muted-foreground tabular-nums">1.5× preview: 30 threads/picks</span>
+      </div>
+
+      {/* Synced swatch preview */}
+      <div className="space-y-1 font-body text-[10px]">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Warp &amp; Weft synced preview</span>
+          <span className="tabular-nums">Pivot (tartan)</span>
+        </div>
+        <div className="flex h-4 w-full overflow-hidden rounded-md border border-border">
+          {sampleStripes.map((s, idx) => (
+            <span key={idx} style={{ backgroundColor: s.color, flex: s.flex }} />
+          ))}
+        </div>
+      </div>
+
+      {/* Apply mode & Keep existing pattern */}
+      <div className="grid gap-2 sm:grid-cols-2 font-body text-[10px]">
+        <div className="rounded-lg border border-border bg-muted/25 px-2.5 py-1.5 space-y-0.5">
+          <span className="block text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+            How to apply warp/weft color changes
+          </span>
+          <p className="text-foreground font-medium">Resize draft to match sett</p>
+        </div>
+        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-primary text-primary-foreground">
+            <Check className="h-2.5 w-2.5" />
+          </span>
+          <span className="font-medium text-foreground leading-tight">
+            Keep existing threading, tie-up, and treadling
+          </span>
+        </div>
+      </div>
+
+      <p className="font-body text-[10px] text-muted-foreground">
+        Generic Tartan Sett hint: <code className="rounded bg-muted px-1 py-0.5 text-[9px]">Threadcount: A4 B8 C4</code> / <code className="rounded bg-muted px-1 py-0.5 text-[9px]">Colours: A=101010; B=FFFFFF; C=808080;</code>
+      </p>
+    </div>
+  );
+}
+
 export default function HelpAppPreviews({ kind }) {
+  if (kind === 'sett') return <ColorSettPreview />;
   if (kind === 'notes') return <ProjectNotesPreview />;
   if (kind === 'companions') return <CompanionsPreview />;
   if (kind === 'completed') return <ProjectCompletePreview />;

@@ -16,6 +16,12 @@ import {
 import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
+import SettSwatchStrip from '@/components/weaving/SettSwatchStrip';
+import {
+  formatSettCompact,
+  normalizeSettConfig,
+  resolveProjectColorway,
+} from '@/lib/tartanSett';
 
 function formatSpacingFormula(multiPlan, unitShort) {
   const parts = [
@@ -224,6 +230,7 @@ export default function WarpPrintLayout({
   threadingBrackets = [],
   stash = [],
   previewMode = false,
+  settPresets = [],
 }) {
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
@@ -239,6 +246,8 @@ export default function WarpPrintLayout({
     month: 'short',
     day: 'numeric',
   });
+  const draftSett = normalizeSettConfig(projectNotes.sett_config);
+  const hasDraftSett = draftSett.warpSett.length > 0 || draftSett.weftSett.length > 0;
 
   const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
@@ -431,6 +440,38 @@ export default function WarpPrintLayout({
               {sley.centering?.reedTooShort && (
                 <p className="text-xs font-semibold text-[#9b1c1c] mt-0.5">
                   Warning: needs {sley.centering.usedDents} dents, exceeding this {sley.centering.totalReedDents}-dent reed.
+                </p>
+              )}
+            </section>
+          )}
+
+          {hasDraftSett && (
+            <section className="mt-4 rounded-lg border border-[#d8c4d0] bg-[#faf5f8] p-3 space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#5f4759]">
+                Warp &amp; Weft Color Sett
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <SettSwatchStrip
+                  entries={draftSett.warpSett}
+                  repeatMode={draftSett.warpMode}
+                  label="Warp Sett"
+                  heightClass="h-5"
+                  printSafe
+                />
+                <SettSwatchStrip
+                  entries={draftSett.weftSett}
+                  repeatMode={draftSett.weftMode}
+                  label={draftSett.mirrorWeft ? 'Weft Sett (Mirrored)' : 'Weft Sett'}
+                  heightClass="h-5"
+                  printSafe
+                />
+              </div>
+              <p className="text-[10px] font-mono text-[#5f4759] break-words">
+                Warp: {formatSettCompact(draftSett.warpSett, draftSett.warpMode)}
+              </p>
+              {!draftSett.mirrorWeft && (
+                <p className="text-[10px] font-mono text-[#5f4759] break-words">
+                  Weft: {formatSettCompact(draftSett.weftSett, draftSett.weftMode)}
                 </p>
               )}
             </section>
@@ -640,6 +681,38 @@ export default function WarpPrintLayout({
           )}
         </section>
 
+        {hasDraftSett && (
+          <section className="mt-4 rounded-lg border border-[#d8c4d0] bg-[#faf5f8] p-3 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#5f4759]">
+              Master Warp &amp; Weft Color Sett
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <SettSwatchStrip
+                entries={draftSett.warpSett}
+                repeatMode={draftSett.warpMode}
+                label="Warp Sett"
+                heightClass="h-5"
+                printSafe
+              />
+              <SettSwatchStrip
+                entries={draftSett.weftSett}
+                repeatMode={draftSett.weftMode}
+                label={draftSett.mirrorWeft ? 'Weft Sett (Mirrored)' : 'Weft Sett'}
+                heightClass="h-5"
+                printSafe
+              />
+            </div>
+            <p className="text-[10px] font-mono text-[#5f4759] break-words">
+              Warp: {formatSettCompact(draftSett.warpSett, draftSett.warpMode)}
+            </p>
+            {!draftSett.mirrorWeft && (
+              <p className="text-[10px] font-mono text-[#5f4759] break-words">
+                Weft: {formatSettCompact(draftSett.weftSett, draftSett.weftMode)}
+              </p>
+            )}
+          </section>
+        )}
+
         <YarnsSection yarns={yarns} projectNotes={projectNotes} stash={stash} isMetric={isMetric} />
 
         {String(notes || '').trim() && (
@@ -808,6 +881,55 @@ export default function WarpPrintLayout({
                 </div>
               </div>
             </section>
+
+            {/* Per-project Colorway / Sett Preset Note */}
+            {(() => {
+              const colorway = resolveProjectColorway(p.raw, settPresets, draftSett);
+              const colorwayNotes = String(p.raw?.colorway_notes || '').trim();
+              if (!colorway && !colorwayNotes) return null;
+              return (
+                <section className="mt-4 rounded-lg border border-[#d8c4d0] bg-[#faf5f8] p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#5f4759]">
+                      Colorway &amp; Border Sett Notes
+                    </h2>
+                    {colorway && (
+                      <span className="rounded border border-[#c9aec0] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#2d1f3d]">
+                        {colorway.label}
+                      </span>
+                    )}
+                  </div>
+                  {colorway && !colorway.empty && (
+                    <div className="space-y-1.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <SettSwatchStrip
+                          entries={colorway.warpSett}
+                          repeatMode={colorway.warpMode}
+                          label="Warp"
+                          heightClass="h-4"
+                          printSafe
+                        />
+                        <SettSwatchStrip
+                          entries={colorway.weftSett}
+                          repeatMode={colorway.weftMode}
+                          label="Weft"
+                          heightClass="h-4"
+                          printSafe
+                        />
+                      </div>
+                      <p className="text-[10px] font-mono text-[#5f4759] break-words">
+                        {formatSettCompact(colorway.warpSett, colorway.warpMode)}
+                      </p>
+                    </div>
+                  )}
+                  {colorwayNotes && (
+                    <p className="text-xs leading-relaxed text-[#2d1f3d] whitespace-pre-wrap">
+                      {colorwayNotes}
+                    </p>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* Finishing & Project Notes */}
             <section className="mt-4 rounded-lg border border-[#d8c4d0] p-3">

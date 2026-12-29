@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Download, FileCode2, FlipHorizontal2, History, House, Palette, Plus, RotateCw, Save } from 'lucide-react';
+import { Check, Download, FileCode2, FlipHorizontal2, Grid2X2, History, House, Palette, Plus, RotateCw, Save } from 'lucide-react';
 import MiniGrid from './MiniGrid';
 import MiniColorBar from './MiniColorBar';
 import MiniDrawdown from './MiniDrawdown';
@@ -83,7 +83,7 @@ const DW_DRAWDOWN = computeDrawdownData({
 const WARP_COLORS = Array(ENDS).fill(WARP_COLOR);
 const WEFT_COLORS = Array(PICKS).fill(WEFT_COLOR);
 
-// Yarn figure uses the editor's generators (reversed visually for right-to-left warp).
+// Yarn figure uses the editor's yarn helpers (reversed visually for right-to-left warp).
 const OMBRE_WARP = ombreColors(WARP_COLOR, WEFT_COLOR, ENDS);
 const MARLED_WEFT = marledColors(WARP_COLOR, WEFT_COLOR, PICKS);
 
@@ -268,6 +268,9 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
             </span>
             <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
               <Palette className="h-2 w-2" /> Palettes
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 bg-primary/10 text-primary'}`}>
+              <Grid2X2 className="h-2 w-2" /> Warp &amp; Weft Color Sett
             </span>
             <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
               <FileCode2 className="h-2 w-2" /> File

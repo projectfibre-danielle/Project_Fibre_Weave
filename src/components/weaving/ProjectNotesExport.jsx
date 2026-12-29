@@ -13,6 +13,7 @@ import {
 } from '@/lib/projectMath';
 import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import { sleyingPlan } from '@/lib/companionPlans';
+import { formatSettCompact, getExpandedSettEntries, normalizeSettConfig } from '@/lib/tartanSett';
 
 const ROWS = [
   { key: 'epi', label: (u) => (u === 'cm' ? 'EPC' : 'EPI') },
@@ -185,8 +186,10 @@ export default function ProjectNotesExport({
     rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
   }
 
+  const draftSett = normalizeSettConfig(projectNotes.sett_config);
+  const hasDraftSett = draftSett.warpSett.length > 0 || draftSett.weftSett.length > 0;
   const hasMultiProjects = multiEnabled && multiPlan.projects.length > 0;
-  if (!rows.length && !notes.trim() && !yarns.length && !hasMultiProjects) return null;
+  if (!rows.length && !notes.trim() && !yarns.length && !hasMultiProjects && !hasDraftSett) return null;
 
   // Two columns of labels keep the printed notes wide and short.
   const half = Math.ceil(rows.length / 2);
@@ -251,6 +254,34 @@ export default function ProjectNotesExport({
           </div>
         </div>
       )}
+
+      {hasDraftSett && (() => {
+        const warpBlocks = getExpandedSettEntries(draftSett.warpSett, draftSett.warpMode);
+        const warpTotal = warpBlocks.reduce((sum, b) => sum + b.count, 0);
+        return (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#8a7080' }}>
+              Sett Sequence
+            </div>
+            {warpTotal > 0 && (
+              <div style={{ marginTop: 4, display: 'flex', height: 14, width: '100%', borderRadius: 4, overflow: 'hidden', border: '1px solid #d8c4d0' }}>
+                {warpBlocks.map((b, i) => (
+                  <span
+                    key={`${b.color}-${i}`}
+                    style={{ width: `${(b.count / warpTotal) * 100}%`, background: b.color, display: 'block', height: '100%' }}
+                  />
+                ))}
+              </div>
+            )}
+            <div style={{ marginTop: 3, fontSize: 11, color: '#5f4759', fontFamily: 'monospace' }}>
+              Warp: {formatSettCompact(draftSett.warpSett, draftSett.warpMode)}
+              {!draftSett.mirrorWeft && draftSett.weftSett.length > 0
+                ? ` · Weft: ${formatSettCompact(draftSett.weftSett, draftSett.weftMode)}`
+                : ''}
+            </div>
+          </div>
+        );
+      })()}
 
       {yarns.length > 0 && (
         <div style={{ marginTop: 12 }}>

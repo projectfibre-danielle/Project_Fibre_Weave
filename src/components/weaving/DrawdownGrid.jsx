@@ -1,60 +1,188 @@
-import React, { useMemo } from 'react';
+import React, { memo, useEffect, useMemo, useRef } from 'react';
 import { computeDrawdownData } from '@/lib/drawdown';
+import useViewportWindow from '@/hooks/useViewportWindow';
 
 const CELL = 18;
+// Keep the single viewport canvas safely inside desktop & iPad Safari pixel limits.
+const MAX_CANVAS_DIM_PX = 4096;
 
-function LayerCells({
+const LayerCells = memo(function LayerCells({
   rowsData,
   endIndices,
   pickIndices,
   warpColors,
   weftColors,
   label,
+  zoom = 1,
 }) {
+  const containerRef = useRef(null);
+  const canvasRef = useRef(null);
   const rowCount = pickIndices.length;
   const colCount = endIndices.length;
+
+  const totalW = colCount * CELL;
+  const totalH = rowCount * CELL;
+
+  const view = useViewportWindow(containerRef, rowCount, colCount, {
+    overscan: 10,
+    step: 6,
+    enabled: rowCount > 0 && colCount > 0,
+    zoom,
+  });
+
+  const rowLen = Math.max(0, view.endRow - view.startRow);
+  const colLen = Math.max(0, view.endCol - view.startCol);
+  const cssW = colLen * CELL;
+  const cssH = rowLen * CELL;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (cssW <= 0 || cssH <= 0) {
+      if (canvas.width !== 0 || canvas.height !== 0) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      return;
+    }
+
+    const safeZoom = Number.isFinite(zoom) ? Math.min(2, Math.max(0.25, zoom)) : 1;
+    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const screenDpr = Math.min(2.5, Math.max(1, rawDpr));
+    // Match backing pixels to actual on-screen zoomed size so fills and lines stay razor-sharp
+    // without allocating oversized buffers when zoomed far out (e.g. 25%).
+    const idealScale = screenDpr * safeZoom;
+    const maxDimScale = MAX_CANVAS_DIM_PX / Math.max(1, cssW, cssH);
+    const maxAreaScale = Math.sqrt(16_000_000 / Math.max(1, cssW * cssH));
+    const scale = Math.max(0.25, Math.min(idealScale, maxDimScale, maxAreaScale));
+
+    const targetW = Math.max(1, Math.round(cssW * scale));
+    const targetH = Math.max(1, Math.round(cssH * scale));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Draw directly in device pixels so every fill edge and hairline lands on whole pixels
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, targetW, targetH);
+
+    const cellPx = CELL * scale;
+
+    // Fill yarn color runs snapped to integer device pixels (zero sub-pixel seams or blur)
+    for (let lr = 0; lr < rowLen; lr++) {
+      const gr = view.startRow + lr;
+      const row = rowsData[gr];
+      if (!row) continue;
+      const pick = pickIndices[gr];
+      const weftFallback = weftColors[pick] || '#e8b4c8';
+      const y0 = Math.round(lr * cellPx);
+      const y1 = Math.round((lr + 1) * cellPx);
+      const h = y1 - y0;
+      if (h <= 0) continue;
+
+      let runColor = null;
+      let runStart = 0;
+      for (let lc = 0; lc < colLen; lc++) {
+        const gc = view.startCol + lc;
+        const warpUp = row[gc];
+        const end = endIndices[gc];
+        const color = warpUp ? (warpColors[end] || '#2d1f3d') : weftFallback;
+        if (color === runColor) continue;
+        if (runColor !== null) {
+          const x0 = Math.round(runStart * cellPx);
+          const x1 = Math.round(lc * cellPx);
+          ctx.fillStyle = runColor;
+          ctx.fillRect(x0, y0, x1 - x0, h);
+        }
+        runColor = color;
+        runStart = lc;
+      }
+      if (runColor !== null) {
+        const x0 = Math.round(runStart * cellPx);
+        const x1 = Math.round(colLen * cellPx);
+        ctx.fillStyle = runColor;
+        ctx.fillRect(x0, y0, x1 - x0, h);
+      }
+    }
+
+    // Sleek, low-contrast woven-float edges only when cells are large enough on screen (>= 7 CSS px)
+    // Drawing only the top/left shared transition avoids stacking double black outlines.
+    const onScreenCell = CELL * zoom;
+    if (onScreenCell >= 7) {
+      const alpha = onScreenCell >= 14 ? 0.14 : 0.08;
+      ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+      for (let lr = 0; lr < rowLen; lr++) {
+        const gr = view.startRow + lr;
+        const row = rowsData[gr];
+        if (!row) continue;
+        const prevRow = gr > 0 ? rowsData[gr - 1] : null;
+        const y0 = Math.round(lr * cellPx);
+        const y1 = Math.round((lr + 1) * cellPx);
+        const h = y1 - y0;
+
+        for (let lc = 0; lc < colLen; lc++) {
+          const gc = view.startCol + lc;
+          const warpUp = row[gc];
+          const x0 = Math.round(lc * cellPx);
+          const x1 = Math.round((lc + 1) * cellPx);
+          const w = x1 - x0;
+
+          if (prevRow && prevRow[gc] !== warpUp) {
+            ctx.fillRect(x0, y0, w, 1);
+          }
+          if (gc > 0 && row[gc - 1] !== warpUp) {
+            ctx.fillRect(x0, y0, 1, h);
+          }
+        }
+      }
+    }
+  }, [
+    rowsData,
+    endIndices,
+    pickIndices,
+    warpColors,
+    weftColors,
+    view.startRow,
+    view.startCol,
+    rowLen,
+    colLen,
+    rowCount,
+    colCount,
+    cssW,
+    cssH,
+    zoom,
+  ]);
+
   if (rowCount === 0 || colCount === 0) return null;
 
   return (
     <div
-      className="border border-border rounded-md overflow-hidden shrink-0"
+      ref={containerRef}
+      className="relative border border-border rounded-md overflow-hidden shrink-0"
       title={label}
-      style={{ display: 'grid', gridTemplateColumns: `repeat(${colCount}, ${CELL}px)` }}
+      role="img"
+      aria-label={`${label} (${colCount} ends by ${rowCount} picks)`}
+      style={{ width: totalW, height: totalH }}
     >
-      {rowsData.map((row, rowIdx) => {
-        const pick = pickIndices[rowIdx];
-        return row.map((warpUp, colIdx) => {
-          const end = endIndices[colIdx];
-          const color = warpUp
-            ? (warpColors[end] || '#2d1f3d')
-            : (weftColors[pick] || '#e8b4c8');
-          const sameAbove = rowIdx > 0 && rowsData[rowIdx - 1][colIdx] === warpUp;
-          const sameBelow = rowIdx < rowCount - 1 && rowsData[rowIdx + 1][colIdx] === warpUp;
-          const sameLeft = colIdx > 0 && row[colIdx - 1] === warpUp;
-          const sameRight = colIdx < colCount - 1 && row[colIdx + 1] === warpUp;
-          const borderTop = sameAbove ? 'none' : '0.5px solid rgba(0,0,0,0.25)';
-          const borderBottom = sameBelow ? 'none' : '0.5px solid rgba(0,0,0,0.25)';
-          const borderLeft = sameLeft ? 'none' : '0.5px solid rgba(0,0,0,0.25)';
-          const borderRight = sameRight ? 'none' : '0.5px solid rgba(0,0,0,0.25)';
-          return (
-            <div
-              key={`${pick}-${end}`}
-              style={{
-                width: CELL,
-                height: CELL,
-                background: color,
-                borderTop,
-                borderBottom,
-                borderLeft,
-                borderRight,
-              }}
-            />
-          );
-        });
-      })}
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'absolute',
+          left: view.startCol * CELL,
+          top: view.startRow * CELL,
+          width: cssW,
+          height: cssH,
+          display: 'block',
+        }}
+      />
     </div>
   );
-}
+});
 
 function ShuttlePathSpacer({
   shuttlePaths = [],
@@ -100,7 +228,7 @@ function ShuttlePathSpacer({
   );
 }
 
-export default function DrawdownGrid({
+const DrawdownGrid = memo(function DrawdownGrid({
   threading,
   tieUp,
   treadling,
@@ -117,6 +245,7 @@ export default function DrawdownGrid({
   foldSide = 'left',
   tieUpStates = [],
   mirror = false,
+  zoom = 1,
 }) {
   const {
     rows: fullRows,
@@ -231,6 +360,7 @@ export default function DrawdownGrid({
           warpColors={warpColors}
           weftColors={weftColors}
           label="Drawdown"
+          zoom={zoom}
         />
       ) : !hasTopBlock && !hasBottomBlock ? (
         <div
@@ -266,6 +396,7 @@ export default function DrawdownGrid({
                     warpColors={warpColors}
                     weftColors={weftColors}
                     label="Top layer (T)"
+                    zoom={zoom}
                   />
                 </div>
               ) : (
@@ -291,6 +422,7 @@ export default function DrawdownGrid({
                     warpColors={warpColors}
                     weftColors={weftColors}
                     label="Bottom layer (B)"
+                    zoom={zoom}
                   />
                 </div>
               ) : (
@@ -316,4 +448,6 @@ export default function DrawdownGrid({
       )}
     </div>
   );
-}
+});
+
+export default DrawdownGrid;

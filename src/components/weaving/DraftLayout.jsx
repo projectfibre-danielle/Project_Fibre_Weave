@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import DraftGrid from '@/components/weaving/DraftGrid';
 import ColorBar from '@/components/weaving/ColorBar';
 import DrawdownGrid from '@/components/weaving/DrawdownGrid';
@@ -8,17 +8,26 @@ import RepeatBrackets from '@/components/weaving/RepeatBrackets';
 import TreadlingRepeatBrackets from '@/components/weaving/TreadlingRepeatBrackets';
 import { normalizeTreadleLayers } from '@/lib/drawdown';
 
-export default function DraftLayout({
+const GET_THREAD_COLOR = () => 'hsl(var(--thread-fill))';
+const GET_TIEUP_COLOR = () => 'hsl(var(--tieup-fill))';
+const GET_TREADLING_COLOR = () => 'hsl(var(--treadling-fill))';
+
+const DraftLayout = memo(function DraftLayout({
   draft, threadingDisplay, tieUpDisplay, countermarchDisplay = [], cp, eraserMode, zoom, barMode,
   sinkingShaft = false, onToggleSinkingShaft,
   countermarch = false, onToggleCountermarch,
   doubleWidth = false, foldSide = 'left', treadleLayers = [], onToggleTreadleLayer,
-  onThreadingToggle, onTieUpToggle, onTreadlingToggle, onThreadingPaste,
+  onThreadingToggle, onTieUpToggle, onTreadlingToggle, onStrokeStart, onStrokeEnd, onThreadingPaste,
   onTieUpPaste, onTreadlingPaste, onWarpColorChange, onWeftColorChange, onPaintRange,
   threadingBrackets = [], treadlingBrackets = [], treadlingRepeatParts = null, onRemoveBracket,
   forExport = false,
 }) {
-  const gridProps = { eraserMode: !forExport && eraserMode, zoom: forExport ? 1 : zoom };
+  const gridProps = {
+    eraserMode: !forExport && eraserMode,
+    zoom: forExport ? 1 : zoom,
+    onStrokeStart: forExport ? undefined : onStrokeStart,
+    onStrokeEnd: forExport ? undefined : onStrokeEnd,
+  };
   const patternProps = (source, onPasteClick) => {
     // Pasted pattern only lands back on the grid it was copied from.
     const pastingHere = !forExport && cp.mode === 'pasting' && cp.clipboard?.source === source;
@@ -44,8 +53,18 @@ export default function DraftLayout({
   // Threading reads right to left: warp end 1 is the rightmost column, so the
   // whole threading block is shown mirrored and every tap maps back to its end.
   const warpEnds = draft.warpEnds;
-  const mirroredThreading = threadingDisplay.map((row) => [...row].reverse());
-  const mirroredWarpColors = [...draft.warpColors].reverse();
+  const mirroredThreading = useMemo(
+    () => threadingDisplay.map((row) => [...row].reverse()),
+    [threadingDisplay]
+  );
+  const mirroredWarpColors = useMemo(
+    () => [...draft.warpColors].reverse(),
+    [draft.warpColors]
+  );
+  const resolvedTreadleLayers = useMemo(
+    () => normalizeTreadleLayers(treadleLayers, draft.treadles),
+    [treadleLayers, draft.treadles]
+  );
 
   return (
     <div className="inline-flex flex-col gap-1">
@@ -57,11 +76,12 @@ export default function DraftLayout({
             onRemove={forExport || !onRemoveBracket ? undefined : (index, bracket) => onRemoveBracket('threading', index, bracket)} />
           <ColorBar colors={mirroredWarpColors} direction="horizontal" label="Warp colors"
             mode={forExport ? 'paint' : barMode}
+            zoom={forExport ? 1 : zoom}
             onColorChange={(index, color) => onWarpColorChange(warpEnds - 1 - index, color)}
             onPaintRange={forExport ? undefined : (from, to) => onPaintRange('warp', warpEnds - 1 - to, warpEnds - 1 - from)} />
           <DraftGrid rows={draft.shafts} cols={warpEnds} data={mirroredThreading} label="Threading"
-            onToggle={(r, c, value) => onThreadingToggle(warpEnds - 1 - c, draft.shafts - 1 - r, value)}
-            getColor={() => 'hsl(var(--thread-fill))'} {...patternProps('threading', onThreadingPaste)} />
+            onToggle={(r, c, value, opts) => onThreadingToggle(warpEnds - 1 - c, draft.shafts - 1 - r, value, opts)}
+            getColor={GET_THREAD_COLOR} {...patternProps('threading', onThreadingPaste)} />
         </div>
         <div className="flex flex-col items-start gap-0.5">
           <SinkingShaftToggle
@@ -81,7 +101,7 @@ export default function DraftLayout({
               className="mt-0.5 border border-border rounded-md overflow-hidden select-none"
               style={{ display: 'grid', gridTemplateColumns: `repeat(${draft.treadles}, 18px)` }}
             >
-              {normalizeTreadleLayers(treadleLayers, draft.treadles).map((layer, treadleIdx) => {
+              {resolvedTreadleLayers.map((layer, treadleIdx) => {
                 const isTop = layer !== 'B';
                 return (
                   <button
@@ -107,8 +127,8 @@ export default function DraftLayout({
             <DraftGrid rows={draft.shafts} cols={draft.treadles}
               data={countermarch ? countermarchDisplay : tieUpDisplay} label="Tie-up"
               triState={countermarch}
-              onToggle={(r, c, value) => onTieUpToggle(c, draft.shafts - 1 - r, value)}
-              getColor={() => 'hsl(var(--tieup-fill))'} {...gridProps}
+              onToggle={(r, c, value, opts) => onTieUpToggle(c, draft.shafts - 1 - r, value, opts)}
+              getColor={GET_TIEUP_COLOR} {...gridProps}
               {...tieUpGridPattern} />
             {countermarch && !forExport && (
               <div className="max-w-[150px] text-[10px] leading-snug text-muted-foreground">
@@ -125,6 +145,7 @@ export default function DraftLayout({
         <DrawdownGrid
           {...draft}
           mirror
+          zoom={forExport ? 1 : zoom}
           sinkingShaft={sinkingShaft}
           countermarch={countermarch}
           tieUpStates={draft.tieUpStates}
@@ -138,12 +159,13 @@ export default function DraftLayout({
           data={draft.treadling}
           label="Treadling"
           onToggle={onTreadlingToggle}
-          getColor={() => 'hsl(var(--treadling-fill))'}
+          getColor={GET_TREADLING_COLOR}
           {...patternProps('treadling', onTreadlingPaste)}
         />
         {/* The weft colors share the treadling's top line, so pick one matches row one */}
         <div>
           <ColorBar colors={draft.weftColors} direction="vertical" label="Weft"
+            zoom={forExport ? 1 : zoom}
             mode={forExport ? 'paint' : barMode} onColorChange={onWeftColorChange}
             onPaintRange={forExport ? undefined : (from, to) => onPaintRange('weft', from, to)} />
         </div>
@@ -159,4 +181,6 @@ export default function DraftLayout({
       </div>
     </div>
   );
-}
+});
+
+export default DraftLayout;

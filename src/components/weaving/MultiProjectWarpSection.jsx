@@ -14,6 +14,8 @@ import {
   unitLabel,
 } from '@/lib/projectMath';
 import { getRepeatDisplayValue } from '@/lib/threadingRepeats';
+import SettSwatchStrip from '@/components/weaving/SettSwatchStrip';
+import { formatSettCompact, resolveProjectColorway } from '@/lib/tartanSett';
 
 const TAKE_UP_OPTIONS = [
   { value: 'percent', label: '%' },
@@ -30,6 +32,7 @@ export default function MultiProjectWarpSection({
   projectNotes = {},
   multiPlan,
   units = 'in',
+  settPresets = [],
   onChange,
   onProjectsChange,
 }) {
@@ -433,6 +436,99 @@ export default function MultiProjectWarpSection({
                         : ''}
                     </span>
                   </div>
+
+                  {(() => {
+                    const currentValue =
+                      raw.sett_source === 'draft'
+                        ? '__draft__'
+                        : raw.sett_source === 'preset' && raw.sett_preset_id
+                          ? raw.sett_preset_id
+                          : '__none__';
+                    const resolved = resolveProjectColorway(
+                      raw,
+                      settPresets,
+                      projectNotes.sett_config
+                    );
+                    return (
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <Label htmlFor={`mp-sett-${calc.id}`} className="text-xs font-medium">
+                              Colorway / Sett Note (does not change draft)
+                            </Label>
+                            <p className="text-[10px] text-muted-foreground">
+                              For border/colorway planning and this project&rsquo;s printed sheet.
+                            </p>
+                          </div>
+                          <Select
+                            value={currentValue}
+                            onValueChange={(value) => {
+                              if (value === '__none__') {
+                                updateProject(index, { sett_source: 'none', sett_preset_id: '' });
+                              } else if (value === '__draft__') {
+                                updateProject(index, { sett_source: 'draft', sett_preset_id: '' });
+                              } else {
+                                updateProject(index, { sett_source: 'preset', sett_preset_id: value });
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              id={`mp-sett-${calc.id}`}
+                              className="h-8 w-[210px] rounded-lg text-xs bg-card"
+                            >
+                              <SelectValue placeholder="Choose colorway..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__" className="text-xs">
+                                None
+                              </SelectItem>
+                              <SelectItem value="__draft__" className="text-xs">
+                                Use Draft Sett
+                              </SelectItem>
+                              {settPresets.map((preset) => (
+                                <SelectItem key={preset.id} value={preset.id} className="text-xs">
+                                  {preset.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {resolved && !resolved.empty && (
+                          <div className="space-y-1">
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <SettSwatchStrip
+                                entries={resolved.warpSett}
+                                repeatMode={resolved.warpMode}
+                                label="Warp"
+                                heightClass="h-4"
+                              />
+                              <SettSwatchStrip
+                                entries={resolved.weftSett}
+                                repeatMode={resolved.weftMode}
+                                label="Weft"
+                                heightClass="h-4"
+                              />
+                            </div>
+                            <p className="text-[10px] font-mono text-muted-foreground truncate">
+                              {resolved.label}: {formatSettCompact(resolved.warpSett, resolved.warpMode)}
+                            </p>
+                          </div>
+                        )}
+                        {resolved && resolved.empty && (
+                          <p className="text-[11px] text-muted-foreground italic">
+                            No draft sett saved yet — open Warp &amp; Weft Color Sett in the toolbar to define one.
+                          </p>
+                        )}
+                        <Input
+                          aria-label={`Colorway notes for ${calc.name}`}
+                          value={raw.colorway_notes ?? ''}
+                          onChange={(e) => updateProject(index, { colorway_notes: e.target.value })}
+                          placeholder="Border/colorway notes (e.g., hem stripe colors, accent weft swaps)..."
+                          className="h-8 rounded-lg text-xs bg-card"
+                        />
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-1">
                     <Label htmlFor={`mp-notes-${calc.id}`} className="text-xs font-medium">

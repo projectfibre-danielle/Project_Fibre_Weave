@@ -113,6 +113,9 @@ export function buildDemoDraft() {
           treadling_repeat_mode: 'auto',
           treadling_repeats: '',
           notes: 'Hemstitch both ends before cutting. Leave 2" fringe per side; machine wash warm and press while damp.',
+          sett_source: 'draft',
+          sett_preset_id: '',
+          colorway_notes: 'Use the main plum/mauve/rose draft stripe with natural cream weft for clean contrast.',
         },
         {
           id: 'demo_tea_towels',
@@ -125,8 +128,25 @@ export function buildDemoDraft() {
           treadling_repeat_mode: 'auto',
           treadling_repeats: '',
           notes: 'Weave tighter at 14 PPI for a crisp tea towel hand. Turn under double 1/2" hems and add a twill-tape hanging loop.',
+          sett_source: 'preset',
+          sett_preset_id: 'demo_coastal_linen',
+          colorway_notes: 'Optional plaid border idea: pair coastal slate accents at the hem bands without changing the threading.',
         },
       ],
+      sett_config: {
+        warpSett: [
+          { id: 'demo_s1', color: WARP_PLUM, count: 4, name: 'Plum' },
+          { id: 'demo_s2', color: WARP_MAUVE, count: 4, name: 'Mauve' },
+          { id: 'demo_s3', color: WARP_ROSE, count: 4, name: 'Rose' },
+        ],
+        weftSett: [
+          { id: 'demo_w1', color: WEFT_CREAM, count: 12, name: 'Natural Cream' },
+        ],
+        warpMode: 'exact',
+        weftMode: 'exact',
+        mirrorWeft: false,
+        activePresetId: '',
+      },
       yarn_details: [
         { color: WARP_PLUM, name: 'Plum Cotton (Sample)', fiber: 'Cotton', construction: '2-ply' },
         { color: WARP_MAUVE, name: 'Mauve Cotton (Sample)', fiber: 'Cotton', construction: '2-ply' },

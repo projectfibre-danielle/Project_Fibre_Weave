@@ -7,6 +7,7 @@ import { Undo2, Redo2, Save, Download, Settings, House, Layers, Play, Check, Log
 import { Link } from 'react-router-dom';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import { MAX_DRAFT_SIZE, MIN_DRAFT_SIZE } from '@/lib/tartanSett';
 
 function LoomModeButton({ on, disabled = false, onClick, title, children }) {
   return (
@@ -58,8 +59,8 @@ export default function DraftToolbar({
     onSettingsChange({
       shafts: Math.min(16, Math.max(2, parseInt(tempSettings.shafts) || 4)),
       treadles: Math.min(18, Math.max(2, parseInt(tempSettings.treadles) || 6)),
-      warpEnds: Math.min(200, Math.max(4, parseInt(tempSettings.warpEnds) || 24)),
-      weftPicks: Math.min(200, Math.max(4, parseInt(tempSettings.weftPicks) || 24)),
+      warpEnds: Math.min(MAX_DRAFT_SIZE, Math.max(MIN_DRAFT_SIZE, parseInt(tempSettings.warpEnds) || 24)),
+      weftPicks: Math.min(MAX_DRAFT_SIZE, Math.max(MIN_DRAFT_SIZE, parseInt(tempSettings.weftPicks) || 24)),
     });
     setSettingsOpen(false);
   };
@@ -163,14 +164,14 @@ export default function DraftToolbar({
                   className="rounded-xl tabular-nums" />
               </div>
               <div>
-                <Label className="text-xs">Warp Ends <span className="text-muted-foreground">(4–200)</span></Label>
-                <Input type="number" min={4} max={200} value={tempSettings.warpEnds}
+                <Label className="text-xs">Warp Ends <span className="text-muted-foreground">({MIN_DRAFT_SIZE}–{MAX_DRAFT_SIZE})</span></Label>
+                <Input type="number" min={MIN_DRAFT_SIZE} max={MAX_DRAFT_SIZE} value={tempSettings.warpEnds}
                   onChange={(e) => setTempSettings(s => ({ ...s, warpEnds: e.target.value }))}
                   className="rounded-xl tabular-nums" />
               </div>
               <div>
-                <Label className="text-xs">Weft Picks <span className="text-muted-foreground">(4–200)</span></Label>
-                <Input type="number" min={4} max={200} value={tempSettings.weftPicks}
+                <Label className="text-xs">Weft Picks <span className="text-muted-foreground">({MIN_DRAFT_SIZE}–{MAX_DRAFT_SIZE})</span></Label>
+                <Input type="number" min={MIN_DRAFT_SIZE} max={MAX_DRAFT_SIZE} value={tempSettings.weftPicks}
                   onChange={(e) => setTempSettings(s => ({ ...s, weftPicks: e.target.value }))}
                   className="rounded-xl tabular-nums" />
               </div>
