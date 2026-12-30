@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ArrowUpRight, Layers } from 'lucide-react';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 
 const LoomSettingForm = lazy(() => import('@/components/library/LoomSettingForm'));
 
@@ -44,13 +45,11 @@ export default function LoomSettingsSection({ onUse }) {
   });
 
   return (
-    <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+    <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+      <ManilaFolderTab>Loom settings</ManilaFolderTab>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-heading text-lg text-foreground">Loom settings</h2>
-          <p className="text-xs text-muted-foreground">Save a loom once, then use it on any draft.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-muted-foreground">Save a loom once, then use it on any draft.</p>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           <HelpDialog defaultTab="drafting" label="Loom help" />
           <Button size="sm" className="rounded-full gap-1.5 whitespace-nowrap" onClick={() => setFormOpen(true)}>
             <Plus className="h-3.5 w-3.5" /> New loom setting

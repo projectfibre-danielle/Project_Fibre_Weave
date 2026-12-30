@@ -8,7 +8,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { ArrowDown, ArrowUp, Info, Plus, Trash2 } from 'lucide-react';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import {
-  DIVIDER_MODE_LABELS,
   createWarpProject,
   formatLength,
   unitLabel,
@@ -40,7 +39,6 @@ export default function MultiProjectWarpSection({
   const unitShort = unitLabel(units);
   const settWeftLabel = isMetric ? 'PPC' : 'PPI';
   const rawProjects = Array.isArray(projectNotes.warp_projects) ? projectNotes.warp_projects : [];
-  const dividerMode = multiPlan?.dividerMode || 'cut_fringe';
 
   const updateProject = (index, patch) => {
     const next = rawProjects.map((proj, i) => (i === index ? { ...proj, ...patch } : proj));
@@ -77,30 +75,20 @@ export default function MultiProjectWarpSection({
     onProjectsChange(next);
   };
 
-  const spacingFormula = (() => {
-    const parts = [];
-    parts.push(`Outer start ${multiPlan.outerStart.toFixed(1)} ${unitShort}`);
-    parts.push(`Outer end ${multiPlan.outerEnd.toFixed(1)} ${unitShort}`);
-    if (dividerMode === 'none') {
-      parts.push('No between-project divider');
-    } else if (dividerMode === 'fixed') {
-      parts.push(`${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × ${multiPlan.dividerBase.toFixed(1)} ${unitShort} gap`);
-    } else if (dividerMode === 'cut_fringe') {
-      parts.push(`${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × (${multiPlan.dividerBase.toFixed(1)} ${unitShort} × 2)`);
-    } else {
-      parts.push(`${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × (${multiPlan.dividerBase.toFixed(1)} ${unitShort} × ${multiPlan.dividerMultiplier})`);
-    }
-    return parts.join(' + ');
-  })();
+  const spacingFormula = [
+    `Start fringe ${multiPlan.outerStart.toFixed(1)} ${unitShort}`,
+    `End fringe ${multiPlan.outerEnd.toFixed(1)} ${unitShort}`,
+    `${multiPlan.seamCount} between-project gap${multiPlan.seamCount === 1 ? '' : 's'} × ${multiPlan.fixedGapLength.toFixed(1)} ${unitShort}`,
+  ].join(' + ');
 
   const warpEquation = multiPlan.hasAnyLength
-    ? `Woven ${multiPlan.totalWoven.toFixed(1)} + Take-up ${multiPlan.totalTakeUp.toFixed(1)} + Outer fringe ${multiPlan.outerFringeTotal.toFixed(1)} + Dividers ${multiPlan.dividerTotal.toFixed(1)} + Waste ${multiPlan.waste.toFixed(1)} = ${multiPlan.totalWarpLength.toFixed(1)} ${unitShort}`
+    ? `Woven ${multiPlan.totalWoven.toFixed(1)} + Take-up ${multiPlan.totalTakeUp.toFixed(1)} + Fringe ${multiPlan.outerFringeTotal.toFixed(1)} + Gaps ${multiPlan.dividerTotal.toFixed(1)} + Waste ${multiPlan.waste.toFixed(1)} = ${multiPlan.totalWarpLength.toFixed(1)} ${unitShort}`
     : 'Add at least one project finished length to calculate total warp length.';
 
   return (
     <TooltipProvider delayDuration={150}>
       <div className="space-y-4">
-        {/* Outer fringe & between-project spacing */}
+        {/* Start/End fringe & fixed gap length between projects */}
         <div className="rounded-xl border border-border bg-muted/25 p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -118,23 +106,23 @@ export default function MultiProjectWarpSection({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="max-w-xs text-[11px] leading-snug">
-                  <p className="font-semibold mb-1">Flexible seam math</p>
+                  <p className="font-semibold mb-1">Between-project gap math</p>
                   <p>
-                    Seams = total pieces across all projects minus 1 ({multiPlan.totalPieces} piece{multiPlan.totalPieces === 1 ? '' : 's'} → {multiPlan.seamCount} seam{multiPlan.seamCount === 1 ? '' : 's'}).
+                    Gaps apply strictly between items in sequence: ({multiPlan.totalPieces} item{multiPlan.totalPieces === 1 ? '' : 's'} &minus; 1) = {multiPlan.seamCount} gap{multiPlan.seamCount === 1 ? '' : 's'} &times; fixed gap. No fixed gap is added at the start or end of the warp.
                   </p>
                   <p className="mt-1">{spacingFormula}</p>
                 </TooltipContent>
               </Tooltip>
             </div>
             <span className="text-[11px] font-medium tabular-nums text-primary">
-              Outer: {formatLength(multiPlan.outerFringeTotal, units)} · Dividers: {formatLength(multiPlan.dividerTotal, units)} ({multiPlan.seamCount} seam{multiPlan.seamCount === 1 ? '' : 's'})
+              Fringe: {formatLength(multiPlan.outerFringeTotal, units)} · Gaps: {formatLength(multiPlan.dividerTotal, units)} ({multiPlan.seamCount} gap{multiPlan.seamCount === 1 ? '' : 's'})
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label htmlFor="pn-outer_fringe_start" className="text-xs font-medium">
-                Start Fringe (outer)
+                Start fringe
               </Label>
               <Input
                 id="pn-outer_fringe_start"
@@ -148,7 +136,7 @@ export default function MultiProjectWarpSection({
 
             <div className="space-y-1">
               <Label htmlFor="pn-outer_fringe_end" className="text-xs font-medium">
-                End Fringe (outer)
+                End fringe
               </Label>
               <Input
                 id="pn-outer_fringe_end"
@@ -161,79 +149,34 @@ export default function MultiProjectWarpSection({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="pn-divider_mode" className="text-xs font-medium">
-                Between-Project Mode
-              </Label>
-              <Select
-                value={dividerMode}
-                onValueChange={(value) => onChange('divider_mode', value)}
-              >
-                <SelectTrigger id="pn-divider_mode" className="h-9 rounded-xl text-sm">
-                  <SelectValue placeholder="Choose spacing mode" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{DIVIDER_MODE_LABELS.none}</SelectItem>
-                  <SelectItem value="fixed">{DIVIDER_MODE_LABELS.fixed}</SelectItem>
-                  <SelectItem value="cut_fringe">{DIVIDER_MODE_LABELS.cut_fringe}</SelectItem>
-                  <SelectItem value="custom">{DIVIDER_MODE_LABELS.custom}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
               <Label htmlFor="pn-divider_length" className="text-xs font-medium">
-                {dividerMode === 'fixed'
-                  ? 'Gap Length per Seam'
-                  : dividerMode === 'cut_fringe'
-                    ? 'Fringe per Side (×2)'
-                    : dividerMode === 'custom'
-                      ? 'Base Length per Seam'
-                      : 'Divider Length'}
+                Fixed gap length between projects
               </Label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  id="pn-divider_length"
-                  value={projectNotes.divider_length ?? ''}
-                  onChange={(e) => onChange('divider_length', e.target.value)}
-                  inputMode="decimal"
-                  disabled={dividerMode === 'none'}
-                  placeholder={dividerMode === 'none' ? '0' : (isMetric ? '5 cm' : '2 in')}
-                  className="h-9 rounded-xl text-sm tabular-nums"
-                />
-                {dividerMode === 'custom' && (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-xs font-semibold text-muted-foreground">×</span>
-                    <Input
-                      aria-label="Custom divider multiplier"
-                      value={projectNotes.divider_multiplier ?? '2'}
-                      onChange={(e) => onChange('divider_multiplier', e.target.value)}
-                      inputMode="decimal"
-                      placeholder="2"
-                      className="h-9 w-16 rounded-xl text-sm tabular-nums"
-                    />
-                  </div>
-                )}
-              </div>
+              <Input
+                id="pn-divider_length"
+                value={projectNotes.divider_length ?? ''}
+                onChange={(e) => onChange('divider_length', e.target.value)}
+                inputMode="decimal"
+                placeholder={isMetric ? '5 cm' : '2 in'}
+                className="h-9 rounded-xl text-sm tabular-nums"
+              />
             </div>
           </div>
 
           <p className="text-[11px] leading-tight text-muted-foreground tabular-nums">
-            {spacingFormula}
-            {dividerMode !== 'none' && multiPlan.dividerPerSeam > 0
-              ? ` · ${formatLength(multiPlan.dividerPerSeam, units)} per seam`
-              : ''}
+            {spacingFormula} = {formatLength(multiPlan.outerFringeTotal + multiPlan.dividerTotal, units)} (strictly between items; no fixed gap at warp start or end)
           </p>
         </div>
 
-        {/* Add / Remove / Reorderable Projects List */}
+        {/* Add / Remove / Reorderable Project Types List */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-heading text-base text-foreground">
-                Projects on This Warp ({rawProjects.length})
+                Project types on this warp ({rawProjects.length})
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Shared warp width, {units === 'cm' ? 'EPC' : 'EPI'}, reed sleying, and loom waste apply to every project below. Reorder projects to match the sequence you weave on the loom.
+                Shared warp width, {units === 'cm' ? 'EPC' : 'EPI'}, reed sleying, and loom waste apply to every project type below. Reorder project types to match the sequence you weave on the loom.
               </p>
             </div>
             <Button
@@ -243,7 +186,7 @@ export default function MultiProjectWarpSection({
               onClick={handleAddProject}
               className="rounded-full gap-1.5 border-primary/40 text-primary hover:bg-primary/10 shrink-0"
             >
-              <Plus className="h-3.5 w-3.5" /> Add project
+              <Plus className="h-3.5 w-3.5" /> Add project type
             </Button>
           </div>
 
@@ -575,7 +518,7 @@ export default function MultiProjectWarpSection({
               </Tooltip>
             </div>
             <span className="rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
-              {multiPlan.projectCount} project{multiPlan.projectCount === 1 ? '' : 's'} · {multiPlan.totalPieces} piece{multiPlan.totalPieces === 1 ? '' : 's'} · {multiPlan.seamCount} seam{multiPlan.seamCount === 1 ? '' : 's'}
+              {multiPlan.projectCount} project type{multiPlan.projectCount === 1 ? '' : 's'} · {multiPlan.totalPieces} item{multiPlan.totalPieces === 1 ? '' : 's'} · {multiPlan.seamCount} gap{multiPlan.seamCount === 1 ? '' : 's'}
             </span>
           </div>
 
@@ -585,7 +528,7 @@ export default function MultiProjectWarpSection({
               <p className="font-body text-base font-bold text-primary">
                 {multiPlan.hasAnyLength ? formatLength(multiPlan.totalWarpLength, units) : '—'}
               </p>
-              <p className="text-[10px] text-muted-foreground">Includes waste, fringe &amp; dividers</p>
+              <p className="text-[10px] text-muted-foreground">Includes waste, fringe &amp; gaps</p>
             </div>
 
             <div className="rounded-lg border border-border bg-card/80 px-3 py-2">
@@ -599,12 +542,12 @@ export default function MultiProjectWarpSection({
             </div>
 
             <div className="rounded-lg border border-border bg-card/80 px-3 py-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Fringe &amp; Dividers</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Fringe &amp; Gaps</p>
               <p className="font-body text-base font-semibold text-foreground">
                 {formatLength(multiPlan.outerFringeTotal + multiPlan.dividerTotal, units)}
               </p>
               <p className="text-[10px] text-muted-foreground">
-                {multiPlan.outerFringeTotal.toFixed(1)} outer + {multiPlan.dividerTotal.toFixed(1)} seams
+                {multiPlan.outerFringeTotal.toFixed(1)} fringe + {multiPlan.dividerTotal.toFixed(1)} gaps ({multiPlan.seamCount} &times; {multiPlan.fixedGapLength.toFixed(1)})
               </p>
             </div>
 
@@ -613,7 +556,7 @@ export default function MultiProjectWarpSection({
               <p className="font-body text-base font-semibold text-foreground">
                 {multiPlan.grandTotalPicks ? `${multiPlan.grandTotalPicks.toLocaleString()} picks` : '—'}
               </p>
-              <p className="text-[10px] text-muted-foreground">Across all {multiPlan.totalPieces} piece{multiPlan.totalPieces === 1 ? '' : 's'}</p>
+              <p className="text-[10px] text-muted-foreground">Across all {multiPlan.totalPieces} item{multiPlan.totalPieces === 1 ? '' : 's'}</p>
             </div>
           </div>
 
@@ -624,27 +567,30 @@ export default function MultiProjectWarpSection({
           {multiPlan.projects.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] font-body text-foreground tabular-nums">
               <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
-                Start {multiPlan.outerStart.toFixed(1)}{unitShort}
+                Start fringe {multiPlan.outerStart.toFixed(1)}{unitShort}
               </span>
               {multiPlan.projects.map((p, idx) => (
                 <React.Fragment key={`seq-${p.id}`}>
-                  <span className="text-muted-foreground">→</span>
+                  <span className="text-muted-foreground">&rarr;</span>
                   <span className="rounded-md border border-border bg-card px-2 py-0.5 font-medium">
-                    {p.quantity}× {p.name}
+                    {p.quantity}&times; {p.name}
+                    {p.internalSeams > 0 && multiPlan.fixedGapLength > 0
+                      ? ` (+${p.internalSeams} internal gap${p.internalSeams === 1 ? '' : 's'})`
+                      : ''}
                   </span>
                   {idx < multiPlan.projects.length - 1 && (
                     <>
-                      <span className="text-muted-foreground">→</span>
+                      <span className="text-muted-foreground">&rarr;</span>
                       <span className="rounded-md bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                        {multiPlan.dividerPerSeam > 0 ? `${multiPlan.dividerPerSeam.toFixed(1)}${unitShort} seam` : 'cut'}
+                        {multiPlan.fixedGapLength > 0 ? `${multiPlan.fixedGapLength.toFixed(1)}${unitShort} gap` : '0 gap'}
                       </span>
                     </>
                   )}
                 </React.Fragment>
               ))}
-              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground">&rarr;</span>
               <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
-                End {multiPlan.outerEnd.toFixed(1)}{unitShort}
+                End fringe {multiPlan.outerEnd.toFixed(1)}{unitShort}
               </span>
             </div>
           )}

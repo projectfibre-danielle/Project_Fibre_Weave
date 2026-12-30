@@ -1,15 +1,15 @@
 import { normalizeYarnColor, parseYarnEffect } from '@/lib/yarnEffects';
 import {
-  DIVIDER_MODE_LABELS,
   computeMultiProjectPlan,
   formatLength,
   formatMeters,
   lengthNeeded,
+  normalizeCellDisplayMode,
+  resolveStartEndFringe,
   stashGramsNeeded,
   totalPicksNeeded,
   treadlingRepeatPlan,
   unitLabel,
-  yarnSpec,
   yarnUsage,
 } from '@/lib/projectMath';
 import { assignBracketLanes, getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
@@ -225,6 +225,73 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
+export const DEFAULT_PNG_NOTE_SECTIONS = {
+  specs: true,
+  reedSley: true,
+  repeatsTotals: true,
+  projects: true,
+  yarnsUsed: true,
+  freeNotes: true,
+};
+
+function normalizeNoteSections(input) {
+  if (!input || typeof input !== 'object') return { ...DEFAULT_PNG_NOTE_SECTIONS };
+  return {
+    specs: input.specs !== false,
+    reedSley: input.reedSley !== false,
+    repeatsTotals: input.repeatsTotals !== false,
+    projects: input.projects !== false,
+    yarnsUsed: input.yarnsUsed !== false,
+    freeNotes: input.freeNotes !== false,
+  };
+}
+
+function drawHighlightedSegments(ctx, segments, startX, y, maxWidth, defaultFont, boldFont, theme) {
+  const tokens = [];
+  segments.forEach((seg) => {
+    const parts = String(seg.text || '').split(/(\s+)/).filter((p) => p.length > 0);
+    parts.forEach((part) => {
+      tokens.push({ text: part, highlight: Boolean(seg.highlight) });
+    });
+  });
+
+  const lineHeight = 16;
+  const placed = [];
+  let lineTokens = [];
+  let lineW = 0;
+
+  tokens.forEach((tok) => {
+    ctx.font = tok.highlight ? boldFont : defaultFont;
+    const tw = ctx.measureText(tok.text).width;
+    const isSpace = /^\s+$/.test(tok.text);
+    if (isSpace && lineTokens.length === 0) return;
+    if (!isSpace && lineTokens.length > 0 && lineW + tw > maxWidth) {
+      placed.push(lineTokens);
+      lineTokens = [];
+      lineW = 0;
+    }
+    lineTokens.push({ ...tok, w: tw });
+    lineW += tw;
+  });
+  if (lineTokens.length > 0) placed.push(lineTokens);
+
+  if (ctx.__measureOnly) return Math.max(1, placed.length);
+
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  placed.forEach((line, lineIdx) => {
+    let lx = startX;
+    const ly = y + lineIdx * lineHeight;
+    line.forEach((tok) => {
+      ctx.font = tok.highlight ? boldFont : defaultFont;
+      ctx.fillStyle = tok.highlight ? theme.labelInk : theme.ink;
+      ctx.fillText(tok.text, lx, ly);
+      lx += tok.w;
+    });
+  });
+  return Math.max(1, placed.length);
+}
+
 // Fallback compute kept clean via shared computeDrawdownData imported above.
 
 function buildNotesData({
@@ -236,15 +303,20 @@ function buildNotesData({
   weftColors,
   threadingBrackets = [],
   stash = [],
+  noteSections = DEFAULT_PNG_NOTE_SECTIONS,
 }) {
+  const sections = normalizeNoteSections(noteSections);
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
   const unitShort = unitLabel(units);
   const takeUpMode = projectNotes.take_up_mode || 'percent';
   const multiEnabled = Boolean(projectNotes.multi_project_enabled);
 
+  const resolvedFringe = resolveStartEndFringe(projectNotes);
   const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    startFringe: projectNotes.outer_fringe_start,
+    endFringe: projectNotes.outer_fringe_end,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
@@ -328,7 +400,6 @@ function buildNotesData({
         { key: 'reed_length', label: 'Reed length', length: true },
         { key: 'planned_width', label: 'Planned weaving width', length: true },
         { key: 'planned_length', label: 'Needed finished length', length: true },
-        { key: 'fringe', label: 'Fringe (each end)', length: true },
         { key: 'loom_waste', label: 'Estimated loom waste', length: true },
         { key: 'take_up', label: 'Estimated take up' },
       ];
@@ -344,8 +415,21 @@ function buildNotesData({
           : row.key === 'take_up'
             ? `${raw}%`
             : raw;
-      return { label: row.label, value };
+      return { label: row.label, value, section: 'specs' };
     });
+
+  if (!multiEnabled && (resolvedFringe.hasExplicit || resolvedFringe.fringeTotal > 0)) {
+    rows.push({
+      label: 'Start fringe',
+      value: `${resolvedFringe.startFringe} ${unitShort}`,
+      section: 'specs',
+    });
+    rows.push({
+      label: 'End fringe',
+      value: `${resolvedFringe.endFringe} ${unitShort}`,
+      section: 'specs',
+    });
+  }
 
   const sley = sleyingPlan(projectNotes.epi, projectNotes.reed_dpi, {
     reedLength: projectNotes.reed_length,
@@ -369,6 +453,7 @@ function buildNotesData({
     const sleyRow = {
       label: 'Reed sley plan',
       value: `${baseText}${doubleText}${centerText}`,
+      section: 'reedSley',
     };
     const reedIndex = rows.findIndex((r) => r.label === 'Reed length' || r.label === 'Reed DPI' || r.label === 'Reed DPC');
     if (reedIndex >= 0) rows.splice(reedIndex + 1, 0, sleyRow);
@@ -377,43 +462,59 @@ function buildNotesData({
 
   if (multiEnabled) {
     rows.push({
-      label: 'Outer fringe',
-      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort} start + ${multiPlan.outerEnd.toFixed(1)} ${unitShort} end`,
+      label: 'Start fringe',
+      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort}`,
+      section: 'specs',
     });
     rows.push({
-      label: 'Between-project',
-      value: multiPlan.dividerMode === 'none'
-        ? 'None'
-        : `${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${formatLength(multiPlan.dividerTotal, units)} (${multiPlan.seamCount} seams)`,
+      label: 'End fringe',
+      value: `${multiPlan.outerEnd.toFixed(1)} ${unitShort}`,
+      section: 'specs',
     });
-    if (length) rows.push({ label: 'Total warp length', value: formatLength(length.value, units) });
+    rows.push({
+      label: 'Fixed gap between projects',
+      value: `${formatLength(multiPlan.fixedGapLength, units)} (${multiPlan.seamCount} gap${multiPlan.seamCount === 1 ? '' : 's'} = ${formatLength(multiPlan.dividerTotal, units)})`,
+      section: 'projects',
+    });
+    if (length) rows.push({ label: 'Total warp length', value: formatLength(length.value, units), section: 'specs' });
   } else if (length) {
-    rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+    rows.push({ label: 'Length needed', value: formatLength(length.value, units), section: 'specs' });
   }
-  if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
+  if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay, section: 'repeatsTotals' });
   if (threading?.repeatLength && (threading.isCustom || threading.nonRepeatedEnds > 0)) {
-    rows.push({ label: 'Repeat length', value: `${threading.repeatLength} ends` });
+    rows.push({ label: 'Repeat length', value: `${threading.repeatLength} ends`, section: 'repeatsTotals' });
   }
   if (threading?.nonRepeatedEnds > 0) {
-    rows.push({ label: 'Non-repeated ends', value: `${threading.nonRepeatedEnds} ends` });
+    rows.push({ label: 'Non-repeated ends', value: `${threading.nonRepeatedEnds} ends`, section: 'repeatsTotals' });
   }
-  if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends` });
+  if (threading?.endsNeeded) rows.push({ label: 'Total Ends', value: `${threading.endsNeeded} ends`, section: 'repeatsTotals' });
   if (multiEnabled) {
     if (multiPlan.grandTotalPicks) {
-      rows.push({ label: 'Grand Total Picks', value: `${multiPlan.grandTotalPicks.toLocaleString()} picks` });
+      rows.push({ label: 'Grand Total Picks', value: `${multiPlan.grandTotalPicks.toLocaleString()} picks`, section: 'repeatsTotals' });
     }
     if (multiPlan.projects.length > 0) {
       const listSummary = multiPlan.projects
         .map((p) => `${p.quantity}× ${p.name}${p.hasLength ? ` (${p.wovenPerPiece}${unitShort}` : ''}${p.effectivePpi ? `${p.hasLength ? ', ' : ' ('}${p.effectivePpi} ${isMetric ? 'PPC' : 'PPI'})` : (p.hasLength ? ')' : '')}`)
         .join(' · ');
-      rows.push({ label: `Projects (${multiPlan.totalPieces} pcs)`, value: listSummary });
+      rows.push({ label: `Project types (${multiPlan.totalPieces} items)`, value: listSummary, section: 'projects' });
     }
   } else {
-    if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay });
-    if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks` });
+    if (treadlingDisplay) rows.push({ label: 'Treadling repeats', value: treadlingDisplay, section: 'repeatsTotals' });
+    if (totalPicks) rows.push({ label: 'Total Picks', value: `${totalPicks.toLocaleString()} picks`, section: 'repeatsTotals' });
   }
 
-  return { units, rows, yarns, stash, notes: String(notes || '').trim(), details: projectNotes.yarn_details || [] };
+  const filteredRows = rows.filter((r) => sections[r.section] !== false);
+  const filteredYarns = sections.yarnsUsed ? yarns : [];
+  const filteredNotes = sections.freeNotes ? String(notes || '').trim() : '';
+
+  return {
+    units,
+    rows: filteredRows,
+    yarns: filteredYarns,
+    stash,
+    notes: filteredNotes,
+    details: projectNotes.yarn_details || [],
+  };
 }
 
 /**
@@ -435,11 +536,22 @@ export async function exportDraftPng({
   threadingBrackets = [],
   treadlingBrackets = [],
   treadlingRepeatParts = null,
+  exportMode = 'draft_and_notes',
+  noteSections = DEFAULT_PNG_NOTE_SECTIONS,
 }) {
+  const normalizedExportMode =
+    exportMode === 'draft_only' || exportMode === 'notes_only'
+      ? exportMode
+      : 'draft_and_notes';
+  const includeDraft = normalizedExportMode !== 'notes_only';
+  const includeNotes = normalizedExportMode !== 'draft_only';
+  const resolvedNoteSections = normalizeNoteSections(noteSections);
+
   const { shafts, treadles, warpEnds, weftPicks } = draft;
   const doubleWidth = doubleWidthProp !== undefined ? Boolean(doubleWidthProp) : Boolean(projectNotes?.double_width);
   const foldSide = normalizeFoldSide(foldSideProp !== undefined ? foldSideProp : projectNotes?.fold_side);
   const treadleLayers = normalizeTreadleLayers(draft.treadleLayers, treadles);
+  const cellDisplayMode = normalizeCellDisplayMode(projectNotes?.cell_display_mode);
   await ensureExportFontsReady();
   const theme = readExportTheme();
   const fontStack = theme.bodyFont;
@@ -452,7 +564,7 @@ export async function exportDraftPng({
   const badges = [
     countermarch && 'Countermarch Loom',
     sinkingShaft && 'Sinking Shaft Loom',
-    !countermarch && multipleTreadles && 'Tabletop/multiple treadle peddles',
+    !countermarch && multipleTreadles && 'Tabletop / multiple treadles',
     doubleWidth && `Double Width · Fold: ${foldSide === 'right' ? 'Right' : 'Left'}`,
   ].filter(Boolean);
 
@@ -508,12 +620,13 @@ export async function exportDraftPng({
   const topLeftH = hBracketsH + warpBarBlockH + threadingBlockH;
 
   const loomModeLines = (sinkingShaft ? 1 : 0) + (countermarch ? 1 : 0) + (doubleWidth ? 1 : 0);
-  const treadleLayerBarH = doubleWidth ? CELL + 6 : 0;
-  const topRightH = loomModeLines * 16 + treadleLayerBarH + threadingH + 16;
+  const treadleNumBarH = CELL + 4;
+  const treadleLayerBarH = doubleWidth ? CELL + 4 : 0;
+  const topRightH = loomModeLines * 16 + treadleLayerBarH + treadleNumBarH + threadingH + 16;
   const topRowH = Math.max(topLeftH, topRightH);
 
   const draftTotalW = drawdownW + GAP + Math.max(tieUpW, treadles * CELL) + GAP + CELL + (rightBracketsW ? GAP + rightBracketsW : 0);
-  const contentW = Math.max(620, draftTotalW);
+  const contentW = includeDraft ? Math.max(620, draftTotalW) : 700;
 
   // Measure wrapped badge rows so header pills never clip or collide
   const badgeRows = [];
@@ -547,17 +660,21 @@ export async function exportDraftPng({
   const bottomRowH = 16 + edgeHeaderH + Math.max(splitDrawdownH, emptyFilteredHintH, treadlingH);
 
   // Notes geometry (pre-wrapped per column so wide values like Double Width sleying never overlap)
-  const notesData = buildNotesData({
-    projectNotes: { ...projectNotes, double_width: doubleWidth },
-    notes,
-    warpEnds,
-    weftPicks,
-    warpColors: draft.warpColors,
-    weftColors: draft.weftColors,
-    threadingBrackets,
-    stash,
-  });
-  const hasNotes = notesData.rows.length > 0 || notesData.yarns.length > 0 || notesData.notes.length > 0;
+  const notesData = includeNotes
+    ? buildNotesData({
+        projectNotes: { ...projectNotes, double_width: doubleWidth },
+        notes,
+        warpEnds,
+        weftPicks,
+        warpColors: draft.warpColors,
+        weftColors: draft.weftColors,
+        threadingBrackets,
+        stash,
+        noteSections: resolvedNoteSections,
+      })
+    : { units: projectNotes?.units || 'in', rows: [], yarns: [], stash: [], notes: '', details: [] };
+  const hasNotes =
+    includeNotes && (notesData.rows.length > 0 || notesData.yarns.length > 0 || notesData.notes.length > 0);
 
   const notesColGap = 28;
   const notesColW = (contentW - notesColGap) / 2;
@@ -586,17 +703,12 @@ export async function exportDraftPng({
   let wrappedYarnLines = [];
   let yarnsSectionH = 0;
   if (notesData.yarns.length) {
-    mctx.font = `500 11px ${fontStack}`;
     yarnsSectionH += 18;
+    mctx.__measureOnly = true;
     wrappedYarnLines = notesData.yarns.map((row) => {
       const targetColor = normalizeYarnColor(row.color);
       const detail =
         notesData.details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
-      const spec = yarnSpec({
-        wpi: detail.wpi,
-        fiber: detail.fiber,
-        construction: detail.construction,
-      });
       const stashItem = detail.stash_id
         ? (notesData.stash || []).find((entry) => entry.id === detail.stash_id)
         : null;
@@ -605,21 +717,51 @@ export async function exportDraftPng({
       const totalMeters = row.meters || 0;
       const warpGrams = stashGramsNeeded(row.warpYards, stashSource);
       const weftGrams = stashGramsNeeded(row.weftYards, stashSource);
-      const lengthPart = notesData.units === 'cm'
-        ? (totalMeters ? `≈ ${formatMeters(totalMeters)} m` : null)
-        : (totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : null);
-      const parts = [
-        detail.name || row.color,
-        lengthPart,
-        spec ? spec.label : null,
-        warpGrams ? `warp ≈ ${Math.round(warpGrams)} g` : null,
-        weftGrams ? `weft ≈ ${Math.round(weftGrams)} g` : null,
-      ].filter(Boolean);
-      const lines = wrapLines(mctx, parts.join('  ·  '), contentW - 18);
-      const itemH = Math.max(1, lines.length) * 16 + 4;
+      const isCm = notesData.units === 'cm';
+      const warpText = isCm
+        ? (row.warpMeters ? `≈ ${formatMeters(row.warpMeters)} m` : '')
+        : (row.warpYards ? `≈ ${Math.round(row.warpYards).toLocaleString()} yd` : '');
+      const weftText = isCm
+        ? (row.weftMeters ? `≈ ${formatMeters(row.weftMeters)} m` : '')
+        : (row.weftYards ? `≈ ${Math.round(row.weftYards).toLocaleString()} yd` : '');
+      const totalText = isCm
+        ? (totalMeters ? `≈ ${formatMeters(totalMeters)} m` : '')
+        : (totalYards ? `≈ ${Math.round(totalYards).toLocaleString()} yd` : '');
+
+      const segments = [{ text: `${detail.name || row.color}`, highlight: false }];
+      if (warpText) {
+        segments.push({ text: '  ·  ', highlight: false });
+        segments.push({
+          text: `Warp ${warpText}${warpGrams ? ` (${Math.round(warpGrams)} g)` : ''}`,
+          highlight: true,
+        });
+      }
+      if (weftText) {
+        segments.push({ text: '  ·  ', highlight: false });
+        segments.push({
+          text: `Weft ${weftText}${weftGrams ? ` (${Math.round(weftGrams)} g)` : ''}`,
+          highlight: true,
+        });
+      }
+      if (totalText) {
+        segments.push({ text: '  ·  ', highlight: false });
+        segments.push({ text: `Total ${totalText}`, highlight: false });
+      }
+      const lineCount = drawHighlightedSegments(
+        mctx,
+        segments,
+        0,
+        0,
+        contentW - 18,
+        `500 11px ${fontStack}`,
+        `700 11px ${fontStack}`,
+        theme
+      );
+      const itemH = Math.max(1, lineCount) * 16 + 4;
       yarnsSectionH += itemH;
-      return { color: row.color, lines, itemH };
+      return { color: row.color, segments, itemH };
     });
+    mctx.__measureOnly = false;
     yarnsSectionH += 6;
   }
 
@@ -638,7 +780,9 @@ export async function exportDraftPng({
 
   const footerH = 36;
   const totalW = contentW + PAD * 2;
-  const totalH = PAD + headerH + topRowH + 10 + bottomRowH + (hasNotes ? 20 + notesH : 0) + footerH + PAD;
+  const draftBlockH = includeDraft ? topRowH + 10 + bottomRowH : 0;
+  const notesGap = hasNotes ? (includeDraft ? 20 : 4) : 0;
+  const totalH = PAD + headerH + draftBlockH + notesGap + (hasNotes ? notesH : 0) + footerH + PAD;
 
   // Scale up to 2x when dimensions fit comfortably inside browser canvas limits
   const maxDim = Math.max(totalW, totalH);
@@ -689,10 +833,12 @@ export async function exportDraftPng({
   ctx.fillRect(PAD, y + 2, 48, 2);
   y += 16;
 
-  // ── Top Row: Threading + Tie-up ───────────────────────────────────────────
-  const leftX = PAD;
-  const rightX = PAD + drawdownW + GAP;
-  const topRowBottom = y + topRowH;
+  // ── Top & Bottom Draft Grids ──────────────────────────────────────────────
+  if (includeDraft) {
+    // ── Top Row: Threading + Tie-up ─────────────────────────────────────────
+    const leftX = PAD;
+    const rightX = PAD + drawdownW + GAP;
+    const topRowBottom = y + topRowH;
 
   // Threading grid sits at bottom of top row
   const threadingLabelY = topRowBottom - 13;
@@ -757,6 +903,27 @@ export async function exportDraftPng({
   ctx.lineWidth = 1;
   ctx.strokeRect(leftX, warpBarY, threadingW, CELL);
 
+  const drawPatternSymbol = (cx, cy, fill, symbol) => {
+    if (cellDisplayMode === 'box') {
+      ctx.fillStyle = fill;
+      ctx.fillRect(cx, cy, CELL, CELL);
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = fill;
+    ctx.fillRect(cx, cy, CELL, CELL);
+    ctx.restore();
+    if (symbol) {
+      ctx.fillStyle = theme.ink;
+      const fontSize = symbol === 'x' ? 11 : symbol.length >= 2 ? 9 : 10;
+      ctx.font = `700 ${fontSize}px ${fontStack}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(symbol, cx + CELL / 2, cy + CELL / 2 + (symbol === 'x' ? 0 : 0.5));
+    }
+  };
+
   // Threading grid (mirrored right-to-left, shaft 1 at bottom)
   for (let r = 0; r < shafts; r++) {
     const shaft = shafts - 1 - r;
@@ -765,8 +932,8 @@ export async function exportDraftPng({
       const cx = leftX + col * CELL;
       const cy = threadingY + r * CELL;
       if (draft.threading[end]?.[shaft]) {
-        ctx.fillStyle = theme.thread;
-        ctx.fillRect(cx, cy, CELL, CELL);
+        const symbol = cellDisplayMode === 'x' ? 'x' : String(shaft + 1);
+        drawPatternSymbol(cx, cy, theme.thread, symbol);
       }
       ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
@@ -779,12 +946,15 @@ export async function exportDraftPng({
 
   ctx.fillStyle = theme.labelInk;
   ctx.font = `600 10px ${fontStack}`;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'center';
   ctx.fillText('THREADING', leftX + threadingW / 2, threadingLabelY);
 
-  // Tie-up (top right) with T / B bar above Tie-up and loom mode labels above that
+  // Tie-up (top right) with treadle numbers (and optional T / B bar above) and loom mode labels above that
   const tieUpY = threadingY;
-  const layerBarY = tieUpY - 6 - CELL;
-  let modeLabelY = (doubleWidth ? layerBarY : tieUpY) - 14;
+  const treadleNumBarY = tieUpY - 4 - CELL;
+  const layerBarY = treadleNumBarY - 4 - CELL;
+  let modeLabelY = (doubleWidth ? layerBarY : treadleNumBarY) - 14;
   ctx.font = `600 9px ${fontStack}`;
   ctx.fillStyle = theme.labelInk;
   ctx.textAlign = 'left';
@@ -800,7 +970,7 @@ export async function exportDraftPng({
     ctx.fillText('✓ Sinking Shaft Loom', rightX, modeLabelY);
   }
 
-  // T / B treadle layer bar directly above Tie-up columns when Double Width is active
+  // T / B treadle layer bar directly above Treadle numbers when Double Width is active
   if (doubleWidth) {
     for (let t = 0; t < treadles; t++) {
       const layer = treadleLayers[t] === 'B' ? 'B' : 'T';
@@ -821,6 +991,24 @@ export async function exportDraftPng({
     ctx.strokeRect(rightX, layerBarY, tieUpW, CELL);
   }
 
+  // Treadle number header bar directly above Tie-up columns
+  for (let t = 0; t < treadles; t++) {
+    const nx = rightX + t * CELL;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+    ctx.fillRect(nx, treadleNumBarY, CELL, CELL);
+    ctx.strokeStyle = theme.cellGridLine;
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(nx, treadleNumBarY, CELL, CELL);
+    ctx.fillStyle = theme.ink;
+    ctx.font = `600 ${t + 1 >= 10 ? 9 : 10}px ${fontStack}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(t + 1), nx + CELL / 2, treadleNumBarY + CELL / 2 + 0.5);
+  }
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rightX, treadleNumBarY, tieUpW, CELL);
+
   for (let r = 0; r < shafts; r++) {
     const shaft = shafts - 1 - r;
     for (let t = 0; t < treadles; t++) {
@@ -829,17 +1017,30 @@ export async function exportDraftPng({
       if (countermarch) {
         const val = draft.tieUpStates?.[t]?.[shaft] || 0;
         if (val > 0) {
-          ctx.fillStyle = val === 2 ? theme.sunk : theme.tieUp;
-          ctx.fillRect(cx, cy, CELL, CELL);
-          ctx.fillStyle = theme.tieUpText;
-          ctx.font = `700 10px ${fontStack}`;
-          ctx.textBaseline = 'middle';
-          ctx.textAlign = 'center';
-          ctx.fillText(val === 1 ? 'O' : 'X', cx + CELL / 2, cy + CELL / 2 + 0.5);
+          if (val === 2) {
+            ctx.fillStyle = theme.sunk;
+            ctx.fillRect(cx, cy, CELL, CELL);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 10px ${fontStack}`;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.fillText('X', cx + CELL / 2, cy + CELL / 2 + 0.5);
+          } else if (cellDisplayMode === 'box') {
+            ctx.fillStyle = theme.tieUp;
+            ctx.fillRect(cx, cy, CELL, CELL);
+            ctx.fillStyle = theme.tieUpText;
+            ctx.font = `700 10px ${fontStack}`;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.fillText('O', cx + CELL / 2, cy + CELL / 2 + 0.5);
+          } else {
+            const symbol = cellDisplayMode === 'x' ? 'x' : String(shaft + 1);
+            drawPatternSymbol(cx, cy, theme.tieUp, symbol);
+          }
         }
       } else if (draft.tieUp[t]?.[shaft]) {
-        ctx.fillStyle = theme.tieUp;
-        ctx.fillRect(cx, cy, CELL, CELL);
+        const symbol = cellDisplayMode === 'x' ? 'x' : String(shaft + 1);
+        drawPatternSymbol(cx, cy, theme.tieUp, symbol);
       }
       ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
@@ -1043,8 +1244,8 @@ export async function exportDraftPng({
       const cx = rightX + t * CELL;
       const cy = gridStartY + pick * CELL;
       if (draft.treadling[pick]?.[t]) {
-        ctx.fillStyle = theme.treadle;
-        ctx.fillRect(cx, cy, CELL, CELL);
+        const symbol = cellDisplayMode === 'x' ? 'x' : String(t + 1);
+        drawPatternSymbol(cx, cy, theme.treadle, symbol);
       }
       ctx.strokeStyle = theme.cellGridLine;
       ctx.lineWidth = 0.5;
@@ -1123,9 +1324,10 @@ export async function exportDraftPng({
       drawSpan(vBracketX + 26, partialRows, '1x');
     }
   }
+  } // end if (includeDraft)
 
   // ── Project Notes ─────────────────────────────────────────────────────────
-  let cursorY = bottomY + bottomRowH + 20;
+  let cursorY = includeDraft ? PAD + headerH + topRowH + 10 + bottomRowH + 20 : PAD + headerH + 4;
   if (hasNotes) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -1167,11 +1369,16 @@ export async function exportDraftPng({
         ctx.lineWidth = 0.75;
         ctx.strokeRect(PAD, cursorY + 2, 10, 10);
 
-        ctx.fillStyle = theme.ink;
-        ctx.font = `500 11px ${fontStack}`;
-        item.lines.forEach((line, lineIdx) => {
-          ctx.fillText(line, PAD + 16, cursorY + lineIdx * 16);
-        });
+        drawHighlightedSegments(
+          ctx,
+          item.segments,
+          PAD + 16,
+          cursorY,
+          contentW - 18,
+          `500 11px ${fontStack}`,
+          `700 11px ${fontStack}`,
+          theme
+        );
         cursorY += item.itemH;
       });
       cursorY += 6;

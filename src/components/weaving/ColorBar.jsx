@@ -1,29 +1,42 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { Input } from '@/components/ui/input';
-import { PRESET_COLORS } from '@/lib/colorPresets';
-import { solidHex } from '@/lib/yarnEffects';
 import useViewportWindow from '@/hooks/useViewportWindow';
 
 const CELL = 18;
 const MAX_CANVAS_DIM_PX = 4096;
 
+function resolveCssColor(raw, rootStyle, fallback) {
+  if (!raw || typeof raw !== 'string') return fallback;
+  if (!raw.includes('var(')) return raw;
+  const resolved = raw.replace(/var\((--[a-zA-Z0-9_-]+)\)/g, (_, name) =>
+    rootStyle.getPropertyValue(name).trim()
+  );
+  return resolved.trim() || fallback;
+}
+
 const ColorBar = memo(function ColorBar({
   colors,
   direction = 'horizontal',
   label,
-  mode = 'paint',
   onPaintRange,
-  onColorChange,
+  selectMode = false,
+  pasteMode = false,
+  inert = false,
+  selection = null,
+  onSelectStart,
+  onSelectMove,
+  onSelectEnd,
+  onPasteClick,
   zoom = 1,
 }) {
   const isHorizontal = direction === 'horizontal';
   const stripRef = useRef(null);
   const canvasRef = useRef(null);
   const [drag, setDrag] = useState(null);
-  const [pickerIndex, setPickerIndex] = useState(null);
+  const selectingRef = useRef(false);
   const hoverIndexRef = useRef(null);
-  const canPaint = mode === 'paint' && !!onPaintRange;
+  const [themeTick, setThemeTick] = useState(0);
+
+  const canPaint = !inert && !selectMode && !pasteMode && typeof onPaintRange === 'function';
 
   const count = colors.length;
   const totalRows = isHorizontal ? 1 : count;
@@ -44,14 +57,15 @@ const ColorBar = memo(function ColorBar({
   const cssW = isHorizontal ? visibleLen * CELL : CELL;
   const cssH = isHorizontal ? CELL : visibleLen * CELL;
 
-  // Close the shared popover if user switches back to Paint mode or colors shrink
   useEffect(() => {
-    if (canPaint && pickerIndex !== null) {
-      setPickerIndex(null);
-    } else if (pickerIndex !== null && pickerIndex >= count) {
-      setPickerIndex(null);
-    }
-  }, [canPaint, count, pickerIndex]);
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return undefined;
+    const observer = new MutationObserver(() => setThemeTick((t) => t + 1));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'style'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   // The draft can be zoomed, so read the real cell size from the rendered strip
   const indexAt = useCallback(
@@ -72,16 +86,32 @@ const ColorBar = memo(function ColorBar({
 
   const handleDown = (e) => {
     const i = indexAt(e);
-    if (i === null) return;
-    if (canPaint) {
+    if (i === null || inert) return;
+    if (selectMode) {
+      e.preventDefault();
+      selectingRef.current = true;
       stripRef.current?.setPointerCapture?.(e.pointerId);
-      setDrag({ a: i, b: i });
+      onSelectStart?.(i);
       return;
     }
-    setPickerIndex(i);
+    if (pasteMode) {
+      e.preventDefault();
+      onPasteClick?.(i);
+      return;
+    }
+    if (canPaint) {
+      e.preventDefault();
+      stripRef.current?.setPointerCapture?.(e.pointerId);
+      setDrag({ a: i, b: i });
+    }
   };
 
   const handleMove = (e) => {
+    if (selectingRef.current) {
+      const i = indexAt(e, true);
+      if (i !== null) onSelectMove?.(i);
+      return;
+    }
     if (drag) {
       // Clamp past either end so dragging off the strip still reaches the last end/pick
       const i = indexAt(e, true);
@@ -98,13 +128,20 @@ const ColorBar = memo(function ColorBar({
   };
 
   const handleLeave = () => {
-    if (!drag) {
+    if (!drag && !selectingRef.current) {
       hoverIndexRef.current = null;
       if (stripRef.current) stripRef.current.title = label || '';
     }
   };
 
-  const handleUp = () => {
+  const handleUp = (e) => {
+    if (selectingRef.current) {
+      const i = e?.type === 'pointerup' ? indexAt(e, true) : null;
+      if (i !== null) onSelectMove?.(i);
+      selectingRef.current = false;
+      onSelectEnd?.();
+      return;
+    }
     if (!drag) return;
     const from = Math.min(drag.a, drag.b);
     const to = Math.max(drag.a, drag.b);
@@ -112,8 +149,18 @@ const ColorBar = memo(function ColorBar({
     onPaintRange?.(from, to);
   };
 
-  const lo = drag ? Math.min(drag.a, drag.b) : -1;
-  const hi = drag ? Math.max(drag.a, drag.b) : -1;
+  const dragLo = drag ? Math.min(drag.a, drag.b) : -1;
+  const dragHi = drag ? Math.max(drag.a, drag.b) : -1;
+  const selLo = selection
+    ? isHorizontal
+      ? Math.min(selection.c1, selection.c2)
+      : Math.min(selection.r1, selection.r2)
+    : -1;
+  const selHi = selection
+    ? isHorizontal
+      ? Math.max(selection.c1, selection.c2)
+      : Math.max(selection.r1, selection.r2)
+    : -1;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -146,6 +193,7 @@ const ColorBar = memo(function ColorBar({
     const rootStyle = window.getComputedStyle(document.documentElement);
     const primaryRaw = rootStyle.getPropertyValue('--primary').trim();
     const highlightColor = primaryRaw ? `hsl(${primaryRaw})` : '#6e3f73';
+    const selTint = primaryRaw ? `hsla(${primaryRaw} / 0.35)` : 'rgba(99, 102, 241, 0.35)';
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -163,7 +211,7 @@ const ColorBar = memo(function ColorBar({
       const w = x1 - x0;
       const h = y1 - y0;
 
-      ctx.fillStyle = colors[i] || '#2d1f3d';
+      ctx.fillStyle = resolveCssColor(colors[i], rootStyle, '#2d1f3d');
       ctx.fillRect(x0, y0, w, h);
 
       // Sleek subtle divider between adjacent yarn ends/picks
@@ -181,15 +229,31 @@ const ColorBar = memo(function ColorBar({
         }
       }
 
-      if (i >= lo && i <= hi) {
+      const inSel = selLo >= 0 && i >= selLo && i <= selHi;
+      const inDrag = dragLo >= 0 && i >= dragLo && i <= dragHi;
+      if (inSel) {
+        ctx.fillStyle = selTint;
+        ctx.fillRect(x0, y0, w, h);
+      }
+      if (inSel || inDrag) {
         ctx.strokeStyle = highlightColor;
         ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
         ctx.strokeRect(x0 + 1, y0 + 1, Math.max(1, w - 2), Math.max(1, h - 2));
       }
     }
-  }, [colors, count, isHorizontal, startIdx, visibleLen, cssW, cssH, lo, hi, zoom]);
+  }, [colors, count, isHorizontal, startIdx, visibleLen, cssW, cssH, dragLo, dragHi, selLo, selHi, zoom, themeTick]);
 
-  const activeColor = pickerIndex !== null ? colors[pickerIndex] || '#2d1f3d' : '#2d1f3d';
+  const cursorClass = inert
+    ? 'cursor-default'
+    : pasteMode
+      ? 'cursor-pointer'
+      : selectMode
+        ? 'cursor-cell'
+        : canPaint
+          ? 'cursor-crosshair'
+          : 'cursor-default';
+
+  const interactive = selectMode || pasteMode || canPaint;
 
   return (
     <div className="flex flex-col items-start">
@@ -208,13 +272,17 @@ const ColorBar = memo(function ColorBar({
       )}
       <div
         ref={stripRef}
-        className={`relative border border-border rounded-md overflow-hidden select-none ${
-          canPaint ? 'cursor-crosshair' : 'cursor-pointer'
+        className={`relative border rounded-md overflow-hidden select-none transition-shadow ${cursorClass} ${
+          pasteMode
+            ? 'border-dashed border-2 border-primary/80 ring-2 ring-primary/20'
+            : selectMode
+              ? 'border-primary/70'
+              : 'border-border'
         }`}
         style={{
           width: totalW,
           height: totalH,
-          touchAction: canPaint ? 'none' : undefined,
+          touchAction: interactive ? 'none' : undefined,
         }}
         title={label || undefined}
         onPointerDown={handleDown}
@@ -235,53 +303,6 @@ const ColorBar = memo(function ColorBar({
             pointerEvents: 'none',
           }}
         />
-        {/* Single shared color picker popover instead of mounting up to 600 Radix popovers */}
-        {!canPaint && pickerIndex !== null && (
-          <Popover
-            open
-            onOpenChange={(open) => {
-              if (!open) setPickerIndex(null);
-            }}
-          >
-            <PopoverAnchor asChild>
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  left: isHorizontal ? pickerIndex * CELL : 0,
-                  top: isHorizontal ? 0 : pickerIndex * CELL,
-                  width: CELL,
-                  height: CELL,
-                  pointerEvents: 'none',
-                }}
-              />
-            </PopoverAnchor>
-            <PopoverContent className="w-52 p-2" align="center">
-              <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-                {label || 'Color'} {pickerIndex + 1}
-              </div>
-              <div className="grid grid-cols-6 gap-1">
-                {PRESET_COLORS.map((c) => (
-                  <button
-                    type="button"
-                    key={c}
-                    className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                      activeColor === c ? 'border-primary ring-2 ring-primary/30' : 'border-transparent'
-                    }`}
-                    style={{ background: c }}
-                    onClick={() => onColorChange?.(pickerIndex, c)}
-                  />
-                ))}
-              </div>
-              <Input
-                type="color"
-                value={solidHex(activeColor, '#2d1f3d')}
-                onChange={(e) => onColorChange?.(pickerIndex, e.target.value)}
-                className="mt-2 w-full h-8 p-0 border-none cursor-pointer rounded-lg"
-              />
-            </PopoverContent>
-          </Popover>
-        )}
       </div>
     </div>
   );

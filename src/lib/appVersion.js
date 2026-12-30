@@ -42,14 +42,24 @@ export const CHANGELOG_RELEASES = [
           'Rotate drafts 90° with automatic shed/tie-up inversion, or mirror Warp Colors, Threading, Weft Colors, and Treadling independently with full Undo / Redo.',
       },
       {
+        heading: 'Draft Settings, Movable Toolbar & Tie-Up Layout',
+        detail:
+          'Open Draft settings in the Editor tools bar to choose Filled box, Numbers, or "X" mark displays, toggle Double width (with Fold: Left | Right), or resize shafts and treadles; toggle Tabletop / multiple treadles and Double width stacked directly below Countermarch Loom above the Tie-up without shifting grids, dock the toolbar at Top, Left, or Right and Pin it while scrolling, copy/paste Warp and Weft color sequences directly, and browse sections with titles integrated inside manila-folder tabs.',
+      },
+      {
+        heading: 'Compact Completed Project Previews',
+        detail:
+          'Completed Project note cards now save lightweight compact draft JSON instead of large stored PNGs and render crisp HTML5 Canvas previews on demand as they scroll into view (with lazy Download PNG generation on the note card).',
+      },
+      {
         heading: 'Warping & Weaving Companions',
         detail:
           'View Total Heddles per Shaft right below Warp Color Order (grid + repeat totals with optional add/remove delta), collapse any companion card for your session (keeping pinned top views visible), and pin the Treadling & Weft Column in Weaving Companion.',
       },
       {
-        heading: 'Multi-Project Warp Planning & Exports',
+        heading: 'Multi-Project Warp Planning, Highlighted Yardage & PNG Options',
         detail:
-          'Combine multiple projects on one warp in Project Notes, check stash yarn sufficiency, print or export PDF warp plans, and round-trip colors, double-width layers, repeat brackets, and notes in WIF 1.1, JSON, and PNG exports.',
+          'Plan multiple project types on one warp in Project Notes with Start & End fringe, Fixed gap length between projects ((N − 1) × gap), and highlighted Warp & Weft yardage in Yarns Used; preview or print multi-page plans, exchange WIF 1.1 / Liftplan files, and click Export to choose Draft & notes, Draft only, or Notes only with individual note section checkboxes.',
       },
       {
         heading: 'Try It Out Sandbox & Report Bug',

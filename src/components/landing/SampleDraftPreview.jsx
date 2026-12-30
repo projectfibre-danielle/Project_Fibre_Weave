@@ -79,7 +79,6 @@ export default function SampleDraftPreview() {
       cp={cp}
       eraserMode={false}
       zoom={1}
-      barMode="paint"
       sinkingShaft={false}
       onToggleSinkingShaft={noop}
       onThreadingToggle={noop}
@@ -88,8 +87,6 @@ export default function SampleDraftPreview() {
       onThreadingPaste={noop}
       onTieUpPaste={noop}
       onTreadlingPaste={noop}
-      onWarpColorChange={noop}
-      onWeftColorChange={noop}
       onPaintRange={noop}
       forExport
     />

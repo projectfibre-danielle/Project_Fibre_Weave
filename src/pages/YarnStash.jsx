@@ -11,6 +11,7 @@ import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 
 export default function YarnStash() {
@@ -106,15 +107,13 @@ export default function YarnStash() {
           </div>
         </header>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+          <ManilaFolderTab>On your shelf</ManilaFolderTab>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-heading text-lg text-foreground">On your shelf</h2>
-              <p className="font-body text-xs text-muted-foreground">
-                Every yarn color you add updates your &ldquo;stash&rdquo; palette in the Editor and checks yardage in Yarns Used.
-              </p>
-            </div>
-            <Button size="sm" onClick={openNew} className="rounded-full gap-1.5 whitespace-nowrap">
+            <p className="font-body text-xs text-muted-foreground">
+              Every yarn color you add updates your &ldquo;stash&rdquo; palette in the Editor and checks yardage in Yarns Used.
+            </p>
+            <Button size="sm" onClick={openNew} className="rounded-full gap-1.5 whitespace-nowrap ml-auto">
               <Plus className="h-3.5 w-3.5" /> Add yarn
             </Button>
           </div>

@@ -1,10 +1,11 @@
 import React from 'react';
-import { Check, Download, FileCode2, FlipHorizontal2, Grid2X2, History, House, Palette, Plus, RotateCw, Save } from 'lucide-react';
+import { Check, Download, FileCode2, FlipHorizontal2, Grid2X2, History, House, Palette, PanelLeft, PanelRight, PanelTop, Pin, RotateCw, Save, Settings } from 'lucide-react';
 import MiniGrid from './MiniGrid';
 import MiniColorBar from './MiniColorBar';
 import MiniDrawdown from './MiniDrawdown';
 import { marledColors, ombreColors } from '@/lib/yarnEffects';
 import { computeDrawdownData } from '@/lib/drawdown';
+import { normalizeCellDisplayMode } from '@/lib/projectMath';
 
 const SHAFTS = 4;
 const TREADLES = 4;
@@ -167,11 +168,12 @@ function MiniVerticalBracket({ start = 4, end = 11, label = '2x' }) {
   );
 }
 
-export default function HelpDraftPreview({ highlight = 'overview', paper = false }) {
+export default function HelpDraftPreview({ highlight = 'overview', paper = false, cellDisplayMode = 'box' }) {
   const isBars = highlight === 'bars';
   const isCopy = highlight === 'copy';
   const isYarn = highlight === 'yarn';
   const isDoubleWidth = highlight === 'doubleWidth';
+  const displayMode = normalizeCellDisplayMode(cellDisplayMode);
   const showToolbarStrip = highlight === 'overview' || isDoubleWidth;
   const anyHighlight = isBars || isCopy;
 
@@ -205,7 +207,7 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
         <span className={`text-[10px] font-body font-semibold ${paper ? 'text-[#8a4a68]' : 'text-primary'}`}>
           {isBars && 'Paint Warp & Weft bars'}
           {isYarn && 'Two-color yarn swatches'}
-          {isCopy && 'Select · Copy · Repeat'}
+          {isCopy && 'Select · Copy · Paste · Repeat'}
           {isDoubleWidth && 'Fold: Left | T ↗ · B ↙ · T,B,B,T'}
           {!isBars && !isYarn && !isCopy && !isDoubleWidth && '4 shafts · 4 treadles · Right-to-left threading'}
         </span>
@@ -241,25 +243,23 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1">
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 bg-primary/10 text-primary'}`}>
+              <Settings className="h-2 w-2" /> Draft settings
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a7080]' : 'border-border bg-muted/40 text-muted-foreground'}`}>
+              <PanelTop className="h-2 w-2 text-primary" />
+              <PanelLeft className="h-2 w-2" />
+              <PanelRight className="h-2 w-2" />
+            </span>
+            <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
+              <Pin className="h-2 w-2" /> Pin
+            </span>
             <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#2d1f3d]' : 'border-border bg-card text-foreground'}`}>
               <span className="h-2 w-2 rounded-full border border-border" style={{ background: WARP_COLOR }} /> Warp
             </span>
             <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#2d1f3d]' : 'border-border bg-card text-foreground'}`}>
               <span className="h-2 w-2 rounded-full border border-border" style={{ background: WEFT_COLOR }} /> Weft
             </span>
-            <MiniLoomToggle label="Multi-peddle" paper={paper} />
-            <MiniLoomToggle label="Double Width" checked={isDoubleWidth} paper={paper} />
-            {isDoubleWidth && (
-              <div
-                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body font-medium leading-none ${
-                  paper ? 'border-[#e8d5e0] bg-white text-[#8a7080]' : 'border-primary/30 bg-card text-muted-foreground'
-                }`}
-              >
-                <span>Fold:</span>
-                <span className="rounded-full bg-primary px-1 py-0.5 text-primary-foreground">Left</span>
-                <span className="px-1">Right</span>
-              </div>
-            )}
             <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
               <RotateCw className="h-2 w-2" /> Turn Draft
             </span>
@@ -277,9 +277,6 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
             </span>
             <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[7px] font-body ${paper ? 'border-[#e8d5e0] bg-white text-[#8a4a68]' : 'border-primary/30 text-primary'}`}>
               <History className="h-2 w-2" /> History
-            </span>
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[7px] font-body font-medium text-primary-foreground">
-              <Plus className="h-2 w-2" /> New
             </span>
           </div>
         </div>
@@ -305,30 +302,41 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
               <MiniColorBar colors={mirroredWarpColors} cell={CELL} borderClass={borderClass} />
             </Region>
             <Region active={isCopy} faded={faded(isCopy)} paper={paper} width={leftGridW}>
+              <span
+                className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mb-0.5 ${labelColor}`}
+                style={{ width: leftGridW }}
+              >
+                Threading ←
+              </span>
               <MiniGrid
                 data={THREADING_VIEW}
                 onColor="hsl(var(--thread-fill))"
                 cell={CELL}
                 borderClass={borderClass}
+                cellDisplayMode={displayMode}
+                getCellText={(r) => String(SHAFTS - r)}
+                paper={paper}
                 selection={isCopy ? { r0: 0, c0: 4, r1: SHAFTS - 1, c1: 11 } : null}
               />
-              <span
-                className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
-                style={{ width: leftGridW }}
-              >
-                Threading ←
-              </span>
             </Region>
           </div>
 
           <div className="flex flex-col items-start gap-0.5">
-            <div className={`flex flex-col gap-0.5 mb-0.5 ${fadedClass(false)}`}>
+            <div className={`flex flex-col items-start gap-0.5 mb-0.5 ${fadedClass(false)}`}>
               <MiniLoomToggle label="Sinking Shaft Loom" paper={paper} />
               <MiniLoomToggle label="Countermarch Loom" paper={paper} />
+              <MiniLoomToggle label="Tabletop / multiple treadles" paper={paper} />
+              <MiniLoomToggle label="Double width" checked={isDoubleWidth} paper={paper} />
             </div>
+            <span
+              className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider ${labelColor}`}
+              style={{ width: rightGridW }}
+            >
+              Tie-up
+            </span>
             {isDoubleWidth && (
               <div
-                className={`mb-0.5 overflow-hidden rounded border ${borderClass} ${fadedClass(false)}`}
+                className={`overflow-hidden rounded border ${borderClass} ${fadedClass(false)}`}
                 style={{ display: 'grid', gridTemplateColumns: `repeat(${TREADLES}, ${CELL}px)` }}
               >
                 {DW_TREADLE_LAYERS.map((layer, idx) => (
@@ -344,14 +352,32 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
                 ))}
               </div>
             )}
+            <div
+              className={`overflow-hidden rounded border ${borderClass} ${fadedClass(false)} ${
+                paper ? 'bg-[#fdfafc] text-[#2d1f3d]' : 'bg-muted/40 text-foreground'
+              }`}
+              style={{ display: 'grid', gridTemplateColumns: `repeat(${TREADLES}, ${CELL}px)` }}
+            >
+              {Array.from({ length: TREADLES }, (_, t) => (
+                <div
+                  key={t}
+                  className="flex items-center justify-center border-[0.5px] border-border/40 font-mono text-[7px] font-semibold leading-none tabular-nums"
+                  style={{ width: CELL, height: CELL }}
+                >
+                  {t + 1}
+                </div>
+              ))}
+            </div>
             <Region faded={faded(false)} paper={paper} width={rightGridW}>
-              <MiniGrid data={tieUpView} onColor="hsl(var(--tieup-fill))" cell={CELL} borderClass={borderClass} />
-              <span
-                className={`flex justify-center whitespace-nowrap text-[9px] font-body font-semibold uppercase tracking-wider mt-0.5 ${labelColor}`}
-                style={{ width: rightGridW }}
-              >
-                Tie-up
-              </span>
+              <MiniGrid
+                data={tieUpView}
+                onColor="hsl(var(--tieup-fill))"
+                cell={CELL}
+                borderClass={borderClass}
+                cellDisplayMode={displayMode}
+                getCellText={(r) => String(SHAFTS - r)}
+                paper={paper}
+              />
             </Region>
           </div>
         </div>
@@ -457,6 +483,9 @@ export default function HelpDraftPreview({ highlight = 'overview', paper = false
               onColor="hsl(var(--treadling-fill))"
               cell={CELL}
               borderClass={borderClass}
+              cellDisplayMode={displayMode}
+              getCellText={(_, c) => String(c + 1)}
+              paper={paper}
               selection={isCopy ? { r0: 4, c0: 0, r1: 11, c1: TREADLES - 1 } : null}
             />
             <span

@@ -99,18 +99,6 @@ export function resolveTopLayerShafts({
     };
   }
 
-  if (countermarch) {
-    // On a countermarch loom, Top (T) treadles lift (1 = 'O') only Top-layer shafts
-    // and sink (2 = 'X') all Bottom-layer shafts.
-    const topShafts = new Set();
-    for (let s = 0; s < shafts; s++) {
-      if (topTreadles.some((t) => tieUpStates?.[t]?.[s] === 1)) {
-        topShafts.add(s);
-      }
-    }
-    return { filterActive: true, layers, topTreadles, bottomTreadles, topShafts };
-  }
-
   const threadedShafts = new Set();
   for (let e = 0; e < threading.length; e++) {
     const s = resolveThreadingShaft(threading[e]);
@@ -119,15 +107,78 @@ export function resolveTopLayerShafts({
   const activeShafts = threadedShafts.size > 0
     ? threadedShafts
     : new Set(Array.from({ length: shafts }, (_, s) => s));
+  const activeList = Array.from(activeShafts);
+
+  const isPartial = (set) => set.size > 0 && set.size < activeShafts.size;
+  const complementOf = (set) => {
+    const out = new Set();
+    for (const s of activeList) {
+      if (!set.has(s)) out.add(s);
+    }
+    return out;
+  };
+
+  if (countermarch) {
+    // Ignore completely blank/unassigned treadles so they never skew "all T treadles" checks.
+    const activeTop = topTreadles.filter((t) =>
+      activeList.some((s) => tieUpStates?.[t]?.[s] === 1 || tieUpStates?.[t]?.[s] === 2)
+    );
+    const activeBottom = bottomTreadles.filter((t) =>
+      activeList.some((s) => tieUpStates?.[t]?.[s] === 1 || tieUpStates?.[t]?.[s] === 2)
+    );
+
+    const liftedByTop = new Set();
+    const liftedByBottom = new Set();
+    const sunkByTop = new Set();
+    for (const s of activeList) {
+      if (activeTop.some((t) => tieUpStates?.[t]?.[s] === 1)) liftedByTop.add(s);
+      if (activeBottom.some((t) => tieUpStates?.[t]?.[s] === 1)) liftedByBottom.add(s);
+      if (activeTop.some((t) => tieUpStates?.[t]?.[s] === 2)) sunkByTop.add(s);
+    }
+
+    let topShafts = liftedByTop;
+    if (isPartial(liftedByTop)) {
+      topShafts = liftedByTop;
+    } else if (liftedByTop.size === activeShafts.size && activeShafts.size > 0) {
+      // On a countermarch loom, when T treadles lift ALL bottom shafts to clear the shed
+      // plus alternating top shafts, the shafts NOT lifted on every T treadle belong to Top.
+      const notLiftedByAllTop = new Set(
+        activeList.filter((s) => activeTop.some((t) => tieUpStates?.[t]?.[s] !== 1))
+      );
+      if (isPartial(notLiftedByAllTop)) {
+        topShafts = notLiftedByAllTop;
+      } else if (isPartial(liftedByBottom)) {
+        topShafts = complementOf(liftedByBottom);
+      }
+    } else if (liftedByTop.size === 0 && sunkByTop.size > 0) {
+      // Fallback when T treadles only specify sinks (2 = 'X') and no explicit lifts (1 = 'O').
+      if (isPartial(sunkByTop)) {
+        topShafts = complementOf(sunkByTop);
+      } else if (sunkByTop.size === activeShafts.size) {
+        const notSunkByAllTop = new Set(
+          activeList.filter((s) => activeTop.some((t) => tieUpStates?.[t]?.[s] !== 2))
+        );
+        if (isPartial(notSunkByAllTop)) {
+          topShafts = notSunkByAllTop;
+        }
+      }
+    }
+
+    return { filterActive: true, layers, topTreadles, bottomTreadles, topShafts };
+  }
+
+  // Ignore completely blank/unassigned treadles when inspecting clearing shafts.
+  const activeTop = topTreadles.filter((t) => activeList.some((s) => !!tieUp[t]?.[s]));
+  const activeBottom = bottomTreadles.filter((t) => activeList.some((s) => !!tieUp[t]?.[s]));
 
   const tiedByTop = new Set();
-  for (const s of activeShafts) {
-    if (topTreadles.some((t) => !!tieUp[t]?.[s])) {
-      tiedByTop.add(s);
-    }
+  const tiedByBottom = new Set();
+  for (const s of activeList) {
+    if (activeTop.some((t) => !!tieUp[t]?.[s])) tiedByTop.add(s);
+    if (activeBottom.some((t) => !!tieUp[t]?.[s])) tiedByBottom.add(s);
   }
 
-  if (!sinkingShaft) {
+  if (isPartial(tiedByTop)) {
     return {
       filterActive: true,
       layers,
@@ -137,34 +188,38 @@ export function resolveTopLayerShafts({
     };
   }
 
-  // Sinking Shaft compatibility:
-  // 1) If user switched from a Rising tie-up (where Bottom shafts are left blank on T treadles),
-  //    tiedByTop already isolates the Top shafts cleanly, so toggling Rising <-> Sinking
-  //    never flips Top vs Bottom layers.
-  // 2) If user natively authored a Sinking tie-up (where every Bottom shaft is marked/sunk
-  //    on ALL T treadles so tiedByTop covers every active shaft), Top shafts are the ones
-  //    left untied (lifted) on at least one T treadle.
-  if (tiedByTop.size > 0 && tiedByTop.size < activeShafts.size) {
-    return {
-      filterActive: true,
-      layers,
-      topTreadles,
-      bottomTreadles,
-      topShafts: tiedByTop,
-    };
-  }
-
-  const untiedByTop = new Set();
-  for (const s of activeShafts) {
-    if (topTreadles.some((t) => !tieUp[t]?.[s])) {
-      untiedByTop.add(s);
+  // Clearing-shaft compatibility for BOTH Rising and Sinking looms:
+  // - Rising: when T treadles hold ALL bottom shafts UP to clear the shed plus alternating
+  //   top shafts (e.g., after swapping T/B labels or ordering clearing treadles first),
+  //   tiedByTop covers every active shaft; shafts NOT tied on every T treadle are the Top layer.
+  // - Sinking: when T treadles sink ALL bottom shafts plus alternating top shafts,
+  //   shafts untied (lifted) on at least one T treadle are the Top layer.
+  // - If untiedByTop is still ambiguous while B treadles isolate a subset, use the complement.
+  if (tiedByTop.size === activeShafts.size && activeShafts.size > 0) {
+    const untiedByTop = new Set(
+      activeList.filter((s) => activeTop.some((t) => !tieUp[t]?.[s]))
+    );
+    if (isPartial(untiedByTop)) {
+      return {
+        filterActive: true,
+        layers,
+        topTreadles,
+        bottomTreadles,
+        topShafts: untiedByTop,
+      };
+    }
+    if (isPartial(tiedByBottom)) {
+      return {
+        filterActive: true,
+        layers,
+        topTreadles,
+        bottomTreadles,
+        topShafts: complementOf(tiedByBottom),
+      };
     }
   }
 
-  const topShafts =
-    untiedByTop.size > 0 && untiedByTop.size < activeShafts.size ? untiedByTop : tiedByTop;
-
-  return { filterActive: true, layers, topTreadles, bottomTreadles, topShafts };
+  return { filterActive: true, layers, topTreadles, bottomTreadles, topShafts: tiedByTop };
 }
 
 /**

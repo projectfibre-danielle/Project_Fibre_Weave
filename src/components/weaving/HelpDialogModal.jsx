@@ -13,39 +13,42 @@ const SECTIONS = [
     label: 'Drafting',
     figure: 'overview',
     secondaryFigure: 'doubleWidth',
-    caption: 'Standard draft workspace (left) and Double Width mode (right): toggle Double Width in the main toolbar to reveal Fold: Left | Right and T / B layer buttons above the tie-up, split the drawdown into Top (T, top-right) and Bottom (B, bottom-left), and trace Selvedge → Fold shuttle paths.',
+    appPreview: 'draftSettings',
+    caption: 'Standard draft workspace (top left), Double Width mode (top right), and Draft settings cell display & numbered Tie-up treadle headers (bottom): choose Filled box, Numbers, or "X" mark and drag treadle numbers 1..N above the Tie-up to reorder treadles without altering the drawdown.',
     groups: [
       {
         title: 'Reading the four draft grids',
         tips: [
           'Threading (top left) shows which shaft carries each warp end, read from right to left starting at warp end 1, with the Warp colors bar and repeat brackets directly above.',
-          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom and Countermarch Loom toggles (plus T / B layer toggles in Double Width mode) right above it.',
+          'Tie-up (top right) connects each treadle column to the shafts it raises or lowers, with Sinking Shaft Loom, Countermarch Loom, Tabletop / multiple treadles, and Double width stacked directly above the Tie-up label (keeping the Tie-up grid bottom-aligned with Threading and aligned with Treadling), numbered treadle headers (1, 2, 3...) directly over the grid (plus T / B layer toggles in Double Width mode), and optional cell numbers or "x" marks.',
           'Treadling (bottom right) shows which treadle is pressed for each weft pick from top to bottom, flanked by the vertical Weft bar and repeat brackets.',
-          'Drawdown (bottom left) previews the woven cloth in real time as you edit threading, tie-up, treadling, or yarn colors.',
+          'Drawdown (bottom left) previews the woven cloth in real time using your yarn colors as you edit threading, tie-up, treadling, or yarn colors.',
         ],
       },
       {
-        title: 'Double Width, Fold: Left | Right, T / B treadles & shuttle path',
+        title: 'Reordering treadles & Double Width (Fold, T / B & shuttle path)',
         tips: [
-          'Click Double Width in the main toolbar to reveal the segmented Fold: Left | Right control beside it and T / B layer toggles above the Tie-up (below Sinking Shaft Loom and Countermarch Loom). Choosing Fold: Left automatically sets the Right edge as Selvedge; choosing Fold: Right sets the Left edge as Selvedge.',
-          'Tap any T / B button above the tie-up to assign that treadle to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown places the Top (T) layer in the top-right and the Bottom (B) layer in the bottom-left with clear Fold and Selvedge edge labels.',
+          'Drag any treadle number (1, 2, 3...) in the bar directly above the Tie-up columns left or right — or focus a treadle number and press the Left / Right arrow keys — to reorder treadles in place. Tie-up columns, Double-Width T / B layer assignments, and all Treadling picks shift together automatically so your woven Drawdown stays identical, with one-step Undo / Redo.',
+          'Toggle Double width directly below Tabletop / multiple treadles above the Tie-up — or inside Draft settings (and Project Notes) — to reveal the Fold: Left | Right control inside Draft settings and T / B layer toggles above the numbered Tie-up headers. Choosing Fold: Left automatically sets the Right edge as Selvedge; choosing Fold: Right sets the Left edge as Selvedge.',
+          'Tap any T / B button above the numbered treadle row to assign that treadle to the Top layer (T) or Bottom layer (B). When at least one treadle is set to B, the Drawdown places the Top (T) layer in the top-right and the Bottom (B) layer in the bottom-left with clear Fold and Selvedge edge labels.',
           'Picks map strictly to their assigned layer and trace sequential shuttle travel relative to Fold: Left | Right: in a T, B, B, T sequence, Pick 1 reads Top Selvedge → Fold, Pick 2 reads Bottom Fold → Selvedge, Pick 3 reads Bottom Selvedge → Fold, and Pick 4 reads Top Fold → Selvedge.',
           'In a B, T, T, B sequence, Pick 1 reads Bottom Selvedge → Fold, Pick 2 reads Top Fold → Selvedge, Pick 3 reads Top Selvedge → Fold, and Pick 4 reads Bottom Fold → Selvedge.',
           'Bottom (B) layer across every loom mode: Rising Shaft evaluates only bottom-layer ends (lifted bottom shafts = warp-up, inactive/resting = weft-up, top clearing lifts excluded); Sinking Shaft renders actively sunk bottom shafts as weft-up and non-sunk/resting shafts as warp-up; and Countermarch evaluates lifted (O) and sunk (X) bottom shafts independently.',
-          'Click Double Width again to turn it off, hide the Fold and T / B controls, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, Fold side, or T / B assignments.',
+          'Click Double width again (above the Tie-up or inside Draft settings) to turn it off, hide the Fold and T / B controls, and restore the full single-grid drawdown without losing any threading, tie-up, treadling, Fold side, or T / B assignments (supports Undo / Redo, save/load, and Try It Out mode).',
         ],
       },
       {
-        title: 'Loom setup, quick draws, turn & mirror/flip',
+        title: 'Draft settings, movable/pinnable toolbar, quick draws, turn & mirror/flip',
         tips: [
-          'Click the Home icon in the top-left of the Editor header anytime to return directly to your Draft Library.',
-          'Open Loom in the top toolbar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–600), or toggle Sinking Shaft, Countermarch, and Multi-peddle (Double Width sits right in the main toolbar).',
-          'Use Sinking Shaft Loom above the tie-up when shedding down instead of rising, or Countermarch Loom to cycle tie-up squares between lifted (O), sunk (X), and blank.',
-          'Turn on Multiple peddles when weaving on a table loom or pressing more than one treadle per pick.',
+          'Click the Home icon in the top-left of the Editor header anytime to return directly to your Draft Library (click New Draft in your Library to start a fresh blank pattern).',
+          'Open Draft settings in the Editor tools bar to change shafts (2–16), treadles (2–18), warp ends, and weft picks (4–600), toggle Sinking Shaft, Countermarch, Tabletop / multiple treadles, and Double width (with Fold: Left | Right), or choose your Filled cell display.',
+          'Dock & Pin the editor toolbar: Switch between Top, Left, and Right in Editor tools to dock your controls along your preferred edge, and toggle Pin so tools stay visible as you scroll in any dock position.',
+          'Choose how filled squares look under Filled cell display in Draft settings: Filled box (solid blocks, default), Numbers (shaft numbers in Threading & Tie-up and treadle numbers in Treadling), or "X" mark ("x" markers inside filled cells). Drawdown always renders yarn colors, and your chosen display carries into Companions and PNG pattern sheets.',
+          'Use Sinking Shaft Loom, Countermarch Loom, Tabletop / multiple treadles, and Double width stacked cleanly above the Tie-up without shifting the Tie-up grid away from Threading or Treadling.',
           'Use Quick Draw to fill Straight or Point threading and treadling sequences in one click.',
-          'Click Turn Draft in the toolbar to mirror the draft, rotate it counterclockwise three times (turning warp into weft and weft into warp), and invert the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted) — accurately handling rising-shed, sinking-shed, countermarch (O/X), and multi-treadle combination picks. Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
-          'Click Mirror / Flip in the toolbar to open the selection modal and reverse Warp Colors, Threading, Weft Colors, and/or Treadling independently in place (with Select All and Clear shortcuts). Mirror / Flip leaves shaft assignments, tie-ups, and countermarch raised/sunk mappings intact and supports Undo / Redo.',
-          'Try the Editor & Companions without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, Warp & Weft Color Sett, crisp Canvas rendering for drafts up to 600×600 ends/picks, live Project Notes (Reed Sley Plan, Yardage Calculator, "Multiple projects on one warp" pre-seeded with 2× Hand Towels + 4× Tea Towels, and read-only Preview Plan), plus interactive Warping Companion (/try/warping) and Weaving Companion (/try/weaving) right from the Editor toolbar. All save, export, and print actions (Save, Save as PDF, Print, sett preset saving, .wif / Liftplan / PNG exports, and Weave Complete saving) stay disabled in Try It Out mode until you sign in.',
+          'Click Turn Draft in the editor toolbar to mirror the draft, rotate it counterclockwise three times (turning warp into weft and weft into warp), and invert the tie-up / shaft lifts (lifted becomes sunk and sunk becomes lifted) — accurately handling rising-shed, sinking-shed, countermarch (O/X), and multi-treadle combination picks. Because turning a draft can change the number of shafts and treadles used, a confirmation warning lets you review the new counts and choose Proceed or Cancel.',
+          'Click Mirror / Flip in the editor toolbar to open the selection modal and reverse Warp Colors, Threading, Weft Colors, and/or Treadling independently in place (with Select All and Clear shortcuts). Mirror / Flip leaves shaft assignments, tie-ups, and countermarch raised/sunk mappings intact and supports Undo / Redo.',
+          'Try the Editor & Companions without an account: Visit /try from the home page to experiment with a pre-loaded Point Twill sample, Draft settings & cell display modes, toolbar docking & pinning, treadle drag-reordering, Warp & Weft Color Sett, crisp Canvas rendering for drafts up to 600×600 ends/picks, live Project Notes (Reed Sley Plan, Yardage Calculator, "Multiple projects on one warp" pre-seeded with 2× Hand Towels + 4× Tea Towels, and read-only Preview Plan), plus interactive Warping Companion (/try/warping) and Weaving Companion (/try/weaving) right from the top bar. All save, export, and print actions (Save, Save as PDF, Print, sett preset saving, .wif / Liftplan / PNG exports, and Weave Complete saving) stay disabled in Try It Out mode until you sign in.',
         ],
       },
     ],
@@ -54,22 +57,22 @@ const SECTIONS = [
     id: 'editing',
     label: 'Editing',
     figure: 'copy',
-    caption: 'Drag across warp ends or weft picks in Select mode to Copy, Paste, or add bracketed repeat counts (such as 2x).',
+    caption: 'Drag across warp ends, weft picks, tie-up treadles, or Warp/Weft color bars in Select mode to Copy, Paste, or add bracketed repeat counts (such as 2x).',
     groups: [
       {
         title: 'Drawing, erasing, undo & zoom',
         tips: [
           'Draw mode is active by default — tap or drag across any grid to mark squares. Click Draw again to toggle Erasing.',
-          'Use Undo and Redo in the toolbar (or ⌘Z / Ctrl+Z and ⌘Y / Ctrl+Shift+Z) to step smoothly through edits.',
-          'Pinch on touch screens or use the ± zoom controls in the toolbar to scale the draft from 25% to 200%.',
+          'Use Undo and Redo in the top header (or ⌘Z / Ctrl+Z and ⌘Y / Ctrl+Shift+Z) to step smoothly through edits.',
+          'Pinch on touch screens or use the ± zoom controls in the editor toolbar to scale the draft from 25% to 200%.',
         ],
       },
       {
         title: 'Selecting, copying, pasting & repeat brackets',
         tips: [
-          'Click Select (copy/paste/repeat), then drag across warp ends on Threading, weft picks on Treadling, or treadles on the Tie-up.',
-          'Click Copy, then tap a starting square to paste: Threading pastes right-to-left from your tap (carrying its matching warp colors), Treadling pastes downward (carrying its matching weft colors), and Tie-up pastes to the right.',
-          'While warp ends or weft picks are selected, click Repeat to mark a bracketed repeat count (such as 2x) directly on the draft. Tap an existing bracket to remove it.',
+          'Click Select (copy/paste/repeat), then drag across warp ends on Threading, weft picks on Treadling, treadles on the Tie-up, or color swatches along the Warp colors and Weft bars.',
+          'Click Copy, then tap a starting square or swatch to paste: Threading pastes right-to-left from your tap (carrying its matching warp colors), Treadling pastes downward (carrying its matching weft colors), Tie-up pastes to the right, and copied Warp or Weft colors paste onto either color bar in weave order (clipping cleanly at the grid edge if longer than the remaining ends or picks, with Undo / Redo).',
+          'While warp ends or weft picks are selected on Threading or Treadling, click Repeat to mark a bracketed repeat count (such as 2x) directly on the draft. Tap an existing bracket to remove it.',
         ],
       },
     ],
@@ -83,19 +86,19 @@ const SECTIONS = [
     caption: 'Paint solid, ombré, or marled yarns directly onto the Warp colors bar and vertical Weft bar, or open Warp & Weft Color Sett to apply stripe sequences with synced Warp/Weft targeting, custom scaling, and safe structure preservation.',
     groups: [
       {
-        title: 'Painting warp & weft colors',
+        title: 'Painting, copying & pasting warp & weft colors',
         tips: [
-          'Pick active Warp and Weft colors in the toolbar, then drag across the horizontal warp bar or vertical weft bar in Paint mode.',
+          'Pick active Warp and Weft colors in the editor toolbar, then tap a single end/pick or drag across the horizontal Warp colors bar or vertical Weft bar to paint.',
+          'Click Select (copy/paste/repeat), drag across Warp colors or Weft swatches, and click Copy to paste any color span onto Warp colors (right-to-left) or Weft colors (top-to-bottom) in one tap, with Undo / Redo support.',
           'Open the Warp or Weft paint box and click Copy to Both Warp & Weft to match the other paint box’s active brush color without overwriting any already-painted warp ends or weft picks.',
           'To build balanced plaids, checks, or color-and-weave effects quickly, open the Warp or Weft color picker and click Copy All Warp Colors to Weft (or Copy All Weft Colors to Warp). Matching lengths copy 1-for-1; shorter sequences repeat cleanly to fill and longer ones copy the first ends/picks without resizing, with full Undo / Redo support.',
           'Use Fill all inside a color picker to recolor the entire warp or weft at once.',
-          'Switch the bar toggle from Paint to Picker when you want to tap an individual warp end or weft pick and assign its own color.',
         ],
       },
       {
         title: 'Warp & Weft Color Sett',
         tips: [
-          'Open Warp & Weft Color Sett from the Editor toolbar or click Open Color Sett Builder inside Project Notes. It opens pre-loaded with your current draft’s warp or weft colors (or the sample Tartan preset on a new blank draft), edits warp and weft yarn colors (and draft size when chosen) without altering threading, tie-up, or treadling structure unless cleared, and counts applied colors automatically in Yarns Used.',
+          'Open Warp & Weft Color Sett from the Editor toolbar. It opens pre-loaded with your current draft’s warp or weft colors (or the sample Tartan preset on a new blank draft), edits warp and weft yarn colors (and draft size when chosen) without altering threading, tie-up, or treadling structure unless cleared, and counts applied colors automatically in Yarns Used.',
           'Choose a target axis: Both (Warp & Weft) automatically mirrors warp and weft so both axes always match, while Warp only and Weft only update just the selected axis and keep the untouched axis and its colors intact.',
           'Paste / Import starts empty every time you open it. Paste hex color pairs (#hex count) or Tartan Sett text (Threadcount: A4 B8 C4 / Colours: A=101010; B=FFFFFF; C=808080;). Pivot slashes (such as A/8) show a non-blocking note with a one-click switch to Pivot (tartan); unrecognized tokens or missing color codes show warnings while valid stripes still load.',
           'Choose a repeat mode: Exact sequence shows on your draft exactly as listed, Pivot (tartan) turns cleanly on the first and last color blocks without doubling seams, and Mirror (double end) repeats the full sequence in reverse including the ends.',
@@ -121,41 +124,41 @@ const SECTIONS = [
     id: 'notes',
     label: 'Project Notes',
     appPreview: 'notes',
-    caption: 'Project Notes panel inside the Editor: single-project defaults with an optional "Multiple projects on one warp" toggle, fringe/divider spacing modes, roll-up totals, Reed Sley Plan, Yarns Used, and Print Plan.',
+    caption: 'Project Notes panel inside the Editor: single-project defaults with an optional "Multiple projects on one warp" toggle, Start/End fringe, Fixed gap length between projects, roll-up totals, Reed Sley Plan, Yarns Used, and Print Plan.',
     groups: [
       {
         title: 'Sett, dimensions, fringe, waste & take-up',
         tips: [
           'Choose inches (in) or centimeters (cm) at the top right of Project Notes. Selecting in uses EPI, PPI, Reed DPI, and Yardage (inches ÷ 36 = yards); selecting cm switches to EPC, PPC, Reed DPC, and Meterage (centimeters ÷ 100 = meters).',
-          'Single-project mode is the default: enter Planned Weaving Width, Needed Finished Length, Fringe (each end — doubled for both ends), Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
+          'Single-project mode is the default: enter Planned Weaving Width, Needed Finished Length, Start fringe, End fringe, Reed Length, Estimated Loom Waste, and Estimated Take Up to calculate Length Needed, Total Ends, and Total Picks.',
           'Once sett, reed dents, and Reed Length are entered, the Reed Sley Plan tells you ends per dent and centers your warp with equal empty dents on the left and right.',
         ],
       },
       {
         title: 'Multiple projects on one warp',
         tips: [
-          'Toggle "Multiple projects on one warp" ON at the top of Project Notes to plan towels, scarves, runners, or samples sharing the same warp. Single-project drafts stay backwards-compatible — toggling ON seeds Project 1 and outer fringe from your existing fields without losing data.',
+          'Toggle "Multiple projects on one warp" ON at the top of Project Notes to plan towels, scarves, runners, or samples sharing the same warp. Single-project drafts stay backwards-compatible — toggling ON seeds your first project type along with Start fringe and End fringe from your existing fields without losing data.',
           'Shared warp specs stay at the top: EPI/EPC, Reed DPI/DPC, Reed Length, Planned Weaving Width, Estimated Loom Waste, optional Default PPI/PPC, Threading repeats (Auto/Custom), Total Ends, and Reed Sley Plan.',
-          'Add, remove, and reorder projects using the Up / Down controls to match the order on your loom. Each project supports a name, quantity, finished length per piece, optional PPI/PPC override, optional take-up override (% / in / cm), Auto/Custom treadling repeats, calculated picks, and per-project finishing notes.',
-          'Choose flexible Fringe & Between-Project Spacing instead of assuming a single ×2: set independent Start Fringe (outer) and End Fringe (outer), plus a divider mode — None, Fixed gap, Cut & fringe (×2), or Custom multiplier. Seams equal total pieces across all projects minus 1.',
-          'Roll-up totals sum woven length, per-project take-up, outer fringe, dividers, and single-warp loom waste into Total Warp Length and Grand Total Picks. Yarns Used tracks warp-wide totals alongside a Per-Project Weft Share summary, while More notes holds warp-wide instructions separately from each project’s finishing notes.',
-          'Click Print Plan inside Project Notes to preview and print a Warp Summary / Master Sheet on page 1 followed by each project on its own separate sheet.',
+          'Add, remove, and reorder entries under "Project types on this warp" using the Up / Down controls to match the order on your loom. Each project type supports a name, quantity, finished length per piece, optional PPI/PPC override, optional take-up override (% / in / cm), Auto/Custom treadling repeats, calculated picks, and per-project finishing notes.',
+          'Set Start fringe (outer), End fringe (outer), and Fixed gap length between projects. Fixed gaps are applied strictly between consecutive items ((N − 1) × fixed gap for N total items — for example, 5 items use 4 gaps) with zero fixed gap added at the very start or very end of the warp.',
+          'Roll-up totals sum woven length, per-project take-up, Start & End fringe, fixed gaps between projects, and single-warp loom waste into Total Warp Length and Grand Total Picks. Yarns Used tracks warp-wide totals alongside a Per-Project Weft Share summary, while More notes holds warp-wide instructions separately from each project’s finishing notes.',
+          'Click Print Plan inside Project Notes to preview and print a Warp Summary / Master Sheet on page 1 followed by each project type on its own separate sheet.',
         ],
       },
       {
         title: 'Double-Width Weaving',
         tips: [
-          'Toggle Double Width anytime from the main toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
+          'Toggle Double Width anytime from Draft settings in the editor toolbar or via the checkbox inside the reed-width warning in Project Notes — both stay synced automatically.',
           'Enter your single-layer cloth EPI and full unfolded width: Enter the actual finished single-layer EPI (or EPC) of your cloth and the full unfolded width (for example, 60" wide at 8 EPI), rather than manually doubling the EPI in Project Notes.',
           'Why the app keeps single-layer EPI: Keeping your single-layer EPI ensures total warp ends, winding counts, and yarn yardage/meterage remain accurate for the full unfolded cloth.',
-          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan, reveals Fold: Left | Right in the toolbar plus T / B toggles above the Tie-up, labels the active Fold and opposite Selvedge edges, splits the Drawdown into Top (T) top-right and Bottom (B) bottom-left, and shows directional shuttle travel (Selvedge → Fold / Fold → Selvedge) for sequences like T, B, B, T or B, T, T, B.',
+          'What Double Width does: It halves the on-loom reed width (width ÷ 2), doubles ends per dent in your Reed Sley Plan, reveals Fold: Left | Right inside Draft settings plus T / B toggles above the Tie-up, labels the active Fold and opposite Selvedge edges, splits the Drawdown into Top (T) top-right and Bottom (B) bottom-left, and shows directional shuttle travel (Selvedge → Fold / Fold → Selvedge) for sequences like T, B, B, T or B, T, T, B.',
         ],
       },
       {
         title: 'Repeats, yarns used, stash check & more notes',
         tips: [
           'Threading repeats and Treadling repeats start in Auto mode (calculated from your width/length and sett) or switch to Custom to enter your own repeat count, paste a custom threading sequence, and add any non-repeated border/lead-in warp ends — or bracket a repeat directly on the grid leaving edge threads outside.',
-          'Yarns Used lists every color in your draft with separate Warp, Weft, and Total yardage (or meterage in cm mode); grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
+          'Yarns Used highlights Warp and Weft yardage (or meterage in cm mode) alongside Total yardage for each draft color and in the Total Yardage / Meterage Breakdown; grams are calculated automatically for yarns linked from your Yarn Stash using their length-to-grams ratio.',
           'Using the "stash" palette automatically links matching yarns in Yarns Used to your Yarn Stash; if multiple stash yarns share the same color, the dropdown filters to just those matching yarns.',
           'Use More notes (or Warp-wide & general notes in multi-project mode) at the bottom for wet-finishing steps, loom notes, or weaving reminders — everything saves with the draft and appears on your prints and PNG export.',
         ],
@@ -194,14 +197,15 @@ const SECTIONS = [
     id: 'completed',
     label: 'Project Complete',
     appPreview: 'completed',
-    caption: 'Completed Project note card with saved Draft Pattern Sheet PNG, off-the-loom take-up and wet-finishing shrinkage metrics, finishing notes, and Yarn Stash deduction.',
+    caption: 'Completed Project note card with on-demand Canvas draft preview from compact saved draft JSON, lazy Download PNG export, off-the-loom take-up and wet-finishing shrinkage metrics, finishing notes, and Yarn Stash deduction.',
     groups: [
       {
-        title: 'Completing a weave & Library note cards',
+        title: 'Completing a weave & on-demand Library cards',
         tips: [
           'Click Weave Complete at the bottom of the Weaving Companion when you finish a project to save a Completed Project note card.',
+          'Instead of storing bulky preview PNG images, Completed Projects store lightweight compact draft JSON and render crisp HTML5 Canvas previews on demand as cards enter your screen (older records with legacy previews upgrade automatically the next time you click Save Note Card).',
           'Completed projects appear at the top of the Completed projects section in your Library with newest completions listed first.',
-          'Each Completed Project renders and saves a downloadable Draft Pattern Sheet PNG right from your finished draft.',
+          'Click Download PNG on any Completed Project note card to generate and save a full printable Draft Pattern Sheet PNG on demand.',
         ],
       },
       {
@@ -219,12 +223,12 @@ const SECTIONS = [
     id: 'library',
     label: 'Library & Stash',
     appPreview: 'library',
-    caption: 'Library header with upload from .wif, saved draft cards (including Make a Copy of Draft), reusable loom settings, and Yarn Stash cards synced to your "stash" palette.',
+    caption: 'Library header with upload from .wif, saved draft cards (including Make a Copy of Draft), Completed Project cards rendered cleanly via on-demand Canvas previews, reusable loom settings, and Yarn Stash cards synced to your "stash" palette.',
     groups: [
       {
-        title: 'Saved drafts, duplicating & uploading .wif files',
+        title: 'Saved drafts, completed cards, duplicating & uploading .wif files',
         tips: [
-          'Your Library shows every saved draft along with shaft/treadle counts and quick buttons to Open Draft, Make a Copy of Draft, or launch either Companion (use the Home icon in the Editor header to return to your Library anytime).',
+          'Your Library shows every saved draft along with shaft/treadle counts and quick buttons to Open Draft, Make a Copy of Draft, or launch either Companion (use the Home icon in the Editor header to return to your Library anytime), plus Completed project cards with crisp on-demand Canvas previews.',
           'Click Make a Copy of Draft on any saved draft card to create an independent duplicate named "[Original Draft Name] (Copy)" preserving all threading, treadling, tie-ups, colors, notes, double-width settings, sinking-shaft state, treadle T / B toggles, and countermarch raised/sunk shaft assignments, then open it right in the Editor.',
           'Click upload from .wif in the Library header to load a .wif (or draft .json) file straight into the Editor for editing, notes, or saving.',
           'Your library holds up to 40 saved drafts at a time; delete older drafts or export .wif files anytime to make room for new patterns.',
@@ -274,11 +278,11 @@ const SECTIONS = [
       {
         title: 'WIF 1.1 exchange (Tie-up & Liftplan) & printable PNG sheets',
         tips: [
-          'Choose File → Save as .wif to download a standards-compliant WIF 1.1 file ([WEAVING], [COLOR TABLE], [THREADING], [TIEUP], [TREADLING], [TEXT], and [NOTES]) that opens cleanly across desktop and tablet weaving software. Multi-peddle picks are written as comma-separated treadle lists (for example, 1=1,3).',
+          'Choose File → Save as .wif to download a standards-compliant WIF 1.1 file ([WEAVING], [COLOR TABLE], [THREADING], [TIEUP], [TREADLING], [TEXT], and [NOTES]) that opens cleanly across desktop and tablet weaving software. Tabletop / multiple treadles picks are written as comma-separated treadle lists (for example, 1=1,3).',
           'Choose File → Save as Liftplan (.wif) to export a standards-compliant WIF 1.1 Liftplan file (*_liftplan.wif) using [LIFTPLAN] and Rising Shed=1 (omitting [TIEUP] and [TREADLING]). Each pick explicitly lists the lifted shafts — automatically combining multi-treadle picks and converting sinking-shaft and countermarch (O/X) drafts for dobby and table looms.',
-          'Both WIF 1.1 exports also store Project Fibre: Weave state (double-width mode, Fold side, T / B treadle toggles, marled/ombré colors, repeat brackets, Project Notes including multi-project warp fields, and full multiline notes) so re-importing restores everything cleanly. Liftplan exports re-import as rising-shed drafts so the woven cloth matches identically.',
-          'Import standard WIF 1.1 files — including external [LIFTPLAN] drafts — from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library. External liftplan drafts with up to 18 unique lifts map to treadles; larger ones switch to direct tie-up + Multi-peddle automatically.',
-          'Click Export in the top toolbar to download a clean, high-resolution PNG sheet containing your draft grids (including Top-Right / Bottom-Left split drawdown, Fold / Selvedge edge labels, and per-pick shuttle arrows when Double Width is active), yarn colors (including any applied Warp & Weft Color Sett), repeat brackets, loom badges, and Project Notes (summarizing multi-project warps when enabled).',
+          'Both WIF 1.1 exports also store Project Fibre: Weave state (double-width mode, Fold side, T / B treadle toggles, filled cell display mode, marled/ombré colors, repeat brackets, Project Notes including multi-project warp fields, and full multiline notes) so re-importing restores everything cleanly. Liftplan exports re-import as rising-shed drafts so the woven cloth matches identically.',
+          'Import standard WIF 1.1 files — including external [LIFTPLAN] drafts — from File → Open .wif file, inside the New draft modal, or using upload from .wif in your Library. External liftplan drafts with up to 18 unique lifts map to treadles; larger ones switch to direct tie-up + Tabletop / multiple treadles automatically.',
+          'Click Export in the top toolbar to open Export to PNG options: choose Draft & notes, Draft only, or Notes only, and toggle individual Project Note checkboxes (Sett & dimensions, Reed sley plan, Repeats & thread totals, Project types & fixed gaps, Yarns used & warp/weft yardage, and More notes). Exported pattern sheets preserve numbered Tie-up treadle headers, active cell display mode, Double Width split drawdown / Fold & Selvedge labels / shuttle arrows, yarn colors, repeat brackets, loom badges, and highlighted Warp & Weft yardage.',
           'In Try It Out mode (/try), open Preview Plan inside Project Notes to inspect single- and multi-project layouts without leaving the sandbox. All saving, exporting, and printing actions — Save, Save as PDF, Print, sett preset saving, .wif / Liftplan export, and PNG export — are disabled until you sign in.',
         ],
       },

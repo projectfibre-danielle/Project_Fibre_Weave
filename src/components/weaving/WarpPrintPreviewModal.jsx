@@ -173,7 +173,7 @@ export default function WarpPrintPreviewModal({
               </DialogTitle>
               <p className="font-body text-xs text-muted-foreground">
                 {multiEnabled
-                  ? `${totalPages} pages: Master Sheet + ${projectCount} project sheet${projectCount === 1 ? '' : 's'} (each starts on a new page).`
+                  ? `${totalPages} pages: Master Sheet + ${projectCount} project type sheet${projectCount === 1 ? '' : 's'} (each starts on a new page).`
                   : '1 page with your specs, reed sley plan, yarn estimates, and loom notes.'}
                 {demoMode
                   ? ' Read-only preview — saving as PDF, printing, and exports are disabled in Try It Out mode.'

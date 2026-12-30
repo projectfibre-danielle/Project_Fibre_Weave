@@ -185,10 +185,10 @@ const HeddlesPerShaft = memo(function HeddlesPerShaft({
           <p className="text-xs text-muted-foreground min-w-0 flex-1">
             Multi-project warp: shared threading across{' '}
             <span className="font-medium text-foreground">
-              {multiProjectSummary.projectCount} project
+              {multiProjectSummary.projectCount} project type
               {multiProjectSummary.projectCount === 1 ? '' : 's'}
             </span>{' '}
-            ({multiProjectSummary.totalPieces} total piece
+            ({multiProjectSummary.totalPieces} total item
             {multiProjectSummary.totalPieces === 1 ? '' : 's'}
             {multiProjectSummary.breakdownText ? `: ${multiProjectSummary.breakdownText}` : ''}).
           </p>

@@ -3,6 +3,7 @@ import StaticGrid from '@/components/companion/StaticGrid';
 import RepeatBrackets from '@/components/weaving/RepeatBrackets';
 import DrawdownGrid from '@/components/weaving/DrawdownGrid';
 import { normalizeTreadleLayers } from '@/lib/drawdown';
+import { normalizeCellDisplayMode } from '@/lib/projectMath';
 
 const CELL = 18;
 
@@ -55,6 +56,7 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
   const doubleWidth = Boolean(draft.double_width);
   const foldSide = draft.fold_side === 'right' ? 'right' : 'left';
   const treadleLayers = normalizeTreadleLayers(draft.treadle_layers, treadles);
+  const cellDisplayMode = normalizeCellDisplayMode(draft.cell_display_mode);
 
   if (mode === 'warp') {
     const threading = Array.from({ length: shafts }, () => Array(warpEnds).fill(false));
@@ -85,7 +87,13 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
             flip
           />
           <ColorStrip colors={[...(draft.warp_colors || [])].reverse()} />
-          <StaticGrid rows={shafts} cols={warpEnds} data={threading} />
+          <StaticGrid
+            rows={shafts}
+            cols={warpEnds}
+            data={threading}
+            cellDisplayMode={cellDisplayMode}
+            getCellText={(r) => String(shafts - r)}
+          />
         </div>
         <div className="flex flex-col items-center">
           <Caption>Tie-up</Caption>
@@ -107,11 +115,28 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
               ))}
             </div>
           )}
+          <div
+            className="mb-1 overflow-hidden rounded-md border border-border bg-muted/40"
+            style={{ display: 'grid', gridTemplateColumns: `repeat(${treadles}, ${CELL}px)` }}
+          >
+            {Array.from({ length: treadles }, (_, t) => (
+              <div
+                key={t}
+                className="flex items-center justify-center border-[0.5px] border-border/40 font-mono text-[10px] font-semibold text-foreground leading-none tabular-nums"
+                style={{ width: CELL, height: CELL }}
+                title={`Treadle ${t + 1}`}
+              >
+                {t + 1}
+              </div>
+            ))}
+          </div>
           <StaticGrid
             rows={shafts}
             cols={treadles}
             data={draft.countermarch ? tieUpStates : tieUp}
             triState={!!draft.countermarch}
+            cellDisplayMode={cellDisplayMode}
+            getCellText={(r) => String(shafts - r)}
             getColor={() => 'hsl(var(--tieup-fill))'}
           />
         </div>
@@ -147,6 +172,8 @@ export default function DraftImage({ draft, mode = 'warp', threadingBrackets }) 
           rows={weftPicks}
           cols={treadles}
           data={draft.treadling || []}
+          cellDisplayMode={cellDisplayMode}
+          getCellText={(_, c) => String(c + 1)}
           getColor={() => 'hsl(var(--treadling-fill))'}
         />
       </div>

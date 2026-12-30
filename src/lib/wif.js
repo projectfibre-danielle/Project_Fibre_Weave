@@ -6,6 +6,7 @@
  */
 
 import { solidHex, marledColor } from '@/lib/yarnEffects';
+import { migrateLegacyProjectNotes, normalizeCellDisplayMode } from '@/lib/projectMath';
 import { APP_VERSION } from '@/lib/appVersion';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
@@ -428,6 +429,12 @@ export function draftToWif(draft, title, notes, options = {}) {
   L.push('Version=1');
   L.push(safePrivateLine('DoubleWidth', doubleWidth ? 'true' : 'false'));
   L.push(safePrivateLine('FoldSide', foldSide));
+  L.push(
+    safePrivateLine(
+      'CellDisplayMode',
+      normalizeCellDisplayMode(options.cellDisplayMode ?? options.projectNotes?.cell_display_mode)
+    )
+  );
   L.push(safePrivateLine('SinkingShaft', sinkingShaft ? 'true' : 'false'));
   L.push(safePrivateLine('Countermarch', countermarch ? 'true' : 'false'));
   L.push(safePrivateLine('MultipleTreadles', multipleTreadles ? 'true' : 'false'));
@@ -706,12 +713,18 @@ export function wifToDraft(text) {
     }
 
     const decodedProjectNotes = decodeJsonBase64(privateSec.projectnotesbase64, null);
+    const privateCellMode = privateSec.celldisplaymode
+      ? normalizeCellDisplayMode(privateSec.celldisplaymode)
+      : null;
     if (decodedProjectNotes && typeof decodedProjectNotes === 'object') {
-      projectNotes = {
+      projectNotes = migrateLegacyProjectNotes({
         ...decodedProjectNotes,
         double_width: doubleWidth,
         fold_side: foldSide,
-      };
+        cell_display_mode: privateCellMode || normalizeCellDisplayMode(decodedProjectNotes.cell_display_mode),
+      });
+    } else if (privateCellMode) {
+      projectNotes = { cell_display_mode: privateCellMode };
     }
 
     const decodedYarnColors = decodeJsonBase64(privateSec.yarncolorsbase64, null);

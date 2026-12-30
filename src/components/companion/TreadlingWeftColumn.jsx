@@ -1,6 +1,7 @@
 import React from 'react';
 import { yarnNameFor } from '@/lib/companionPlans';
 import { normalizeTreadleLayers } from '@/lib/drawdown';
+import { normalizeCellDisplayMode } from '@/lib/projectMath';
 import RepeatBrackets from '@/components/weaving/RepeatBrackets';
 import CompanionSection from '@/components/companion/CompanionSection';
 
@@ -26,6 +27,7 @@ export default function TreadlingWeftColumn({
   const yarnDetails = draft.yarn_details || [];
   const doubleWidth = Boolean(draft.double_width);
   const treadleLayers = normalizeTreadleLayers(draft.treadle_layers, treadles);
+  const cellDisplayMode = normalizeCellDisplayMode(draft.cell_display_mode);
 
   const shedModeLabel = draft.countermarch
     ? 'Countermarch'
@@ -162,19 +164,34 @@ export default function TreadlingWeftColumn({
                       >
                         {Array.from({ length: treadles }, (_, t) => {
                           const pressed = Boolean(rowTreadling[t]);
+                          const isBox = cellDisplayMode === 'box';
+                          const cellSymbol = !pressed
+                            ? ''
+                            : cellDisplayMode === 'x'
+                              ? 'x'
+                              : String(t + 1);
                           return (
                             <span
                               key={t}
                               style={{
                                 width: CELL,
                                 height: CELL,
-                                background: pressed ? 'hsl(var(--treadling-fill))' : 'transparent',
+                                background: pressed && isBox ? 'hsl(var(--treadling-fill))' : 'transparent',
                                 border: '0.5px solid hsl(var(--border) / 0.45)',
                                 boxSizing: 'border-box',
                               }}
-                              className="flex items-center justify-center font-mono text-[9px] font-bold text-white"
+                              className={`relative flex items-center justify-center font-mono font-bold leading-none ${
+                                cellDisplayMode === 'x' ? 'text-[11px]' : 'text-[9px]'
+                              } ${isBox ? 'text-white' : 'text-foreground'}`}
                             >
-                              {pressed ? t + 1 : ''}
+                              {pressed && !isBox && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-0 opacity-15"
+                                  style={{ background: 'hsl(var(--treadling-fill))' }}
+                                />
+                              )}
+                              {cellSymbol && <span className="relative z-10">{cellSymbol}</span>}
                             </span>
                           );
                         })}

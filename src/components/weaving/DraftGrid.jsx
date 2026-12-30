@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import useViewportWindow from '@/hooks/useViewportWindow';
+import { normalizeCellDisplayMode } from '@/lib/projectMath';
 
 const CELL = 18;
 const MAX_CANVAS_DIM_PX = 4096;
@@ -20,9 +21,12 @@ const DraftGrid = memo(function DraftGrid({
   onToggle,
   getColor,
   label,
+  ariaLabel = null,
   className = '',
   eraserMode = false,
   triState = false,
+  cellDisplayMode = 'box',
+  getCellText = null,
   // copy/paste props
   selectMode = false,
   pasteMode = false,
@@ -210,8 +214,10 @@ const DraftGrid = memo(function DraftGrid({
     const defaultFill = resolveCssColor('hsl(var(--thread-fill))', rootStyle, '#2d1f3d');
     const sunkFill = resolveCssColor('hsl(var(--tieup-sunk-fill))', rootStyle, '#4a3d52');
     const tieUpText = resolveCssColor('hsl(var(--tieup-text))', rootStyle, '#1f1628');
+    const inkColor = resolveCssColor('hsl(var(--foreground))', rootStyle, '#1f1628');
     const selFill = resolveCssColor('hsl(var(--primary) / 0.32)', rootStyle, 'rgba(120,70,130,0.32)');
     const selOutline = resolveCssColor('hsl(var(--primary))', rootStyle, '#6e3f73');
+    const displayMode = normalizeCellDisplayMode(cellDisplayMode);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -240,11 +246,13 @@ const DraftGrid = memo(function DraftGrid({
     const cMin = selection ? Math.min(selection.c1, selection.c2) : -1;
     const cMax = selection ? Math.max(selection.c1, selection.c2) : -1;
 
-    if (triState) {
-      ctx.font = `700 ${Math.max(8, Math.round(10 * scale))}px ui-sans-serif, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontFamily = 'ui-sans-serif, system-ui, sans-serif';
+    const triStateFont = `700 ${Math.max(5, Math.min(cellPx * 0.65, Math.round(10 * scale)))}px ${fontFamily}`;
+    const singleDigitFont = `700 ${Math.max(5, Math.min(cellPx * 0.68, Math.round(10.5 * scale)))}px ${fontFamily}`;
+    const doubleDigitFont = `700 ${Math.max(5, Math.min(cellPx * 0.56, Math.round(9 * scale)))}px ${fontFamily}`;
+    const xMarkFont = `700 ${Math.max(5, Math.min(cellPx * 0.72, Math.round(11.5 * scale)))}px ${fontFamily}`;
 
     const colorCache = new Map();
     const resolveBg = (r, c) => {
@@ -277,6 +285,9 @@ const DraftGrid = memo(function DraftGrid({
 
         const value = triState ? rowData?.[c] || 0 : rowData?.[c];
         const active = triState ? value > 0 : !!value;
+        const isCountermarchSunk = triState && value === 2;
+        const cellFill = isCountermarchSunk ? sunkFill : resolveBg(r, c);
+        const useSolidBlock = displayMode === 'box' || isCountermarchSunk;
 
         if (inSel) {
           ctx.fillStyle = selFill;
@@ -285,13 +296,57 @@ const DraftGrid = memo(function DraftGrid({
           ctx.lineWidth = Math.max(1, Math.round(scale));
           ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
         } else if (active) {
-          ctx.fillStyle = triState && value === 2 ? sunkFill : resolveBg(r, c);
-          ctx.fillRect(x0 + 1, y0 + 1, Math.max(1, w - 1), Math.max(1, h - 1));
+          if (useSolidBlock) {
+            ctx.fillStyle = cellFill;
+            ctx.fillRect(x0 + 1, y0 + 1, Math.max(1, w - 1), Math.max(1, h - 1));
+          } else {
+            ctx.save();
+            ctx.globalAlpha = 0.16;
+            ctx.fillStyle = cellFill;
+            ctx.fillRect(x0 + 1, y0 + 1, Math.max(1, w - 1), Math.max(1, h - 1));
+            ctx.restore();
+          }
         }
 
-        if (triState && value > 0) {
-          ctx.fillStyle = value === 1 ? tieUpText : '#ffffff';
-          ctx.fillText(value === 1 ? 'O' : 'X', x0 + w / 2, y0 + h / 2 + 0.5);
+        if (!active) continue;
+
+        let symbol = '';
+        let fontToUse = singleDigitFont;
+        let textColor = inkColor;
+
+        if (triState) {
+          if (value === 2) {
+            symbol = 'X';
+            fontToUse = triStateFont;
+            textColor = '#ffffff';
+          } else if (displayMode === 'box') {
+            symbol = 'O';
+            fontToUse = triStateFont;
+            textColor = tieUpText;
+          } else if (displayMode === 'x') {
+            symbol = 'x';
+            fontToUse = xMarkFont;
+          } else {
+            symbol = getCellText ? String(getCellText(r, c) ?? '') : 'O';
+            fontToUse = symbol.length >= 2 ? doubleDigitFont : singleDigitFont;
+          }
+        } else if (displayMode === 'x') {
+          symbol = 'x';
+          fontToUse = xMarkFont;
+        } else if (displayMode === 'number') {
+          symbol = getCellText ? String(getCellText(r, c) ?? '') : '';
+          fontToUse = symbol.length >= 2 ? doubleDigitFont : singleDigitFont;
+        }
+
+        if (symbol) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x0 + 0.5, y0 + 0.5, Math.max(1, w - 1), Math.max(1, h - 1));
+          ctx.clip();
+          ctx.font = fontToUse;
+          ctx.fillStyle = textColor;
+          ctx.fillText(symbol, x0 + w / 2, y0 + h / 2 + (symbol === 'x' ? 0 : 0.5));
+          ctx.restore();
         }
       }
     }
@@ -299,6 +354,8 @@ const DraftGrid = memo(function DraftGrid({
     data,
     getColor,
     triState,
+    cellDisplayMode,
+    getCellText,
     selection,
     selectionAxis,
     view.startRow,
@@ -330,7 +387,7 @@ const DraftGrid = memo(function DraftGrid({
       <div
         ref={containerRef}
         role="grid"
-        aria-label={label || 'Draft grid'}
+        aria-label={ariaLabel || label || 'Draft grid'}
         className="relative border border-border rounded-md overflow-hidden select-none"
         style={{
           width: totalW,

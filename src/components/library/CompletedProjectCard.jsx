@@ -4,9 +4,12 @@ import { Button } from '@/components/ui/button';
 import { ArrowUpRight, CheckCircle2, Trash2 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/timeFormat';
 import { totalPicksNeeded, treadlingRepeatPlan, unitLabel, wetFinishingMetrics, lengthNeeded } from '@/lib/projectMath';
+import DraftPreviewCanvas from '@/components/library/DraftPreviewCanvas';
+import { extractLegacyPreviewUrl, hasDraftGridData } from '@/lib/compactDraftSnapshot';
 
 function CompletedProjectCard({ project, draft = null, onDelete }) {
-  const snapshot = project.draft_snapshot || draft || {};
+  const rawSnapshot = project.draft_snapshot || draft || {};
+  const snapshot = hasDraftGridData(rawSnapshot) ? rawSnapshot : (draft || rawSnapshot);
   const units = project.units || snapshot.units || draft?.units || 'in';
 
   const liveTitle = draft?.title?.trim();
@@ -24,9 +27,23 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
     snapshotTitle ||
     'Untitled Draft';
 
+  const compactMeta = snapshot.compact_draft;
+  const shafts = snapshot.shafts || compactMeta?.s || draft?.shafts || 4;
+  const treadles = snapshot.treadles || compactMeta?.tr || draft?.treadles || 6;
+  const warpEnds = snapshot.warp_ends || compactMeta?.we || draft?.warp_ends || (snapshot.threading?.length || 24);
+  const weftPicks = snapshot.weft_picks || compactMeta?.wp || draft?.weft_picks || (snapshot.treadling?.length || 24);
+  const isDoubleWidth = Boolean(snapshot.double_width || compactMeta?.d?.dw || draft?.double_width);
+
+  const legacyPngUrl = useMemo(
+    () => extractLegacyPreviewUrl(project, project.draft_snapshot),
+    [project]
+  );
+
   const metrics = useMemo(() => {
     const lengthInfo = lengthNeeded({
       plannedLength: snapshot.planned_length,
+      startFringe: snapshot.outer_fringe_start,
+      endFringe: snapshot.outer_fringe_end,
       fringe: snapshot.fringe,
       loomWaste: snapshot.loom_waste,
       takeUp: snapshot.take_up,
@@ -37,14 +54,14 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
       ppi: project.ppi || snapshot.ppi,
       lengthValue: lengthInfo?.wovenWithTakeUp,
       lengthInches: lengthInfo?.wovenWithTakeUpInches,
-      weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
+      weftPicks,
       customCount: snapshot.treadling_repeats,
       mode: snapshot.treadling_repeat_mode,
     });
     const totalPicks =
       project.total_picks ||
       totalPicksNeeded({
-        weftPicks: snapshot.weft_picks || (snapshot.treadling?.length || 0),
+        weftPicks,
         treadlingRepeats: treadling?.total,
       });
 
@@ -59,16 +76,17 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
     });
   }, [
     snapshot.planned_length,
+    snapshot.outer_fringe_start,
+    snapshot.outer_fringe_end,
     snapshot.fringe,
     snapshot.loom_waste,
     snapshot.take_up,
     snapshot.take_up_mode,
     snapshot.ppi,
-    snapshot.weft_picks,
-    snapshot.treadling,
     snapshot.treadling_repeats,
     snapshot.treadling_repeat_mode,
     snapshot.planned_width,
+    weftPicks,
     project.ppi,
     project.total_picks,
     project.weaving_width,
@@ -84,11 +102,15 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
 
   return (
     <div className="manila-folder-compact flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50">
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-heading text-sm font-semibold text-foreground leading-snug line-clamp-2" title={draftTitle}>
               {draftTitle}
+            </p>
+            <p className="text-[11px] text-muted-foreground font-body tabular-nums">
+              {shafts} shafts · {treadles} treadles · {warpEnds} × {weftPicks}
+              {isDoubleWidth ? ' · Double width' : ''}
             </p>
           </div>
           {project.yarn_deducted && (
@@ -98,6 +120,14 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
           )}
         </div>
 
+        <DraftPreviewCanvas
+          source={snapshot}
+          project={project}
+          legacyPngUrl={legacyPngUrl}
+          alt={`${draftTitle} draft preview`}
+          compact
+        />
+
         <p className="text-[11px] text-muted-foreground font-body">
           Completed{' '}
           {formatRelativeTime(
@@ -106,7 +136,7 @@ function CompletedProjectCard({ project, draft = null, onDelete }) {
           )}
         </p>
 
-        <div className="space-y-0.5 pt-1 font-body text-xs tabular-nums text-muted-foreground">
+        <div className="space-y-0.5 pt-0.5 font-body text-xs tabular-nums text-muted-foreground">
           <p>
             Off-the-loom length:{' '}
             <strong className="text-foreground">

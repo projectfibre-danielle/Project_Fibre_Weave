@@ -11,26 +11,24 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Eye, Grid2X2, Plus, Printer, StickyNote } from 'lucide-react';
+import { Eye, Plus, Printer, StickyNote } from 'lucide-react';
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import YarnTable from '@/components/weaving/YarnTable';
 import UnitToggle from '@/components/weaving/UnitToggle';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 import MultiProjectWarpSection from '@/components/weaving/MultiProjectWarpSection';
 import WarpPrintPreviewModal from '@/components/weaving/WarpPrintPreviewModal';
-import SettSwatchStrip from '@/components/weaving/SettSwatchStrip';
 import StashCard from '@/components/stash/StashCard';
 import StashFormDialog from '@/components/stash/StashFormDialog';
-import { formatSettCompact, normalizeSettConfig } from '@/lib/tartanSett';
 import {
-  DIVIDER_MODE_LABELS,
   computeMultiProjectPlan,
   createWarpProject,
   formatLength,
   formatMeters,
   lengthNeeded,
   projectLengthBreakdown,
+  resolveStartEndFringe,
   totalPicksNeeded,
   treadlingRepeatPlan,
   unitLabel,
@@ -96,7 +94,7 @@ const SHARED_WARP_INPUTS = [
 ];
 
 // Arranged so Reed Length sits immediately to the right of Reed DPI/DPC,
-// and the second row runs: Planned Weaving Width, Needed Finished Length, Fringe, Estimated Loom Waste.
+// followed by Planned Weaving Width, Needed Finished Length, Start fringe, and End fringe.
 const INPUTS = [
   {
     key: 'epi',
@@ -129,14 +127,14 @@ const INPUTS = [
     placeholder: (u) => (u === 'cm' ? '50 cm' : '20 in'),
   },
   {
-    key: 'fringe',
-    label: () => 'Fringe (each end)',
+    key: 'outer_fringe_start',
+    label: () => 'Start fringe',
     placeholder: (u) => (u === 'cm' ? '8 cm' : '3 in'),
   },
   {
-    key: 'loom_waste',
-    label: () => 'Estimated Loom Waste',
-    placeholder: (u) => (u === 'cm' ? '55 cm' : '22 in'),
+    key: 'outer_fringe_end',
+    label: () => 'End fringe',
+    placeholder: (u) => (u === 'cm' ? '8 cm' : '3 in'),
   },
 ];
 
@@ -169,7 +167,6 @@ export default function ProjectNotesPanel({
   demoMode = false,
   demoResetKey = 0,
   settPresets = [],
-  onOpenSettGenerator,
 }) {
   const units = projectNotes.units || 'in';
   const isMetric = units === 'cm';
@@ -193,13 +190,11 @@ export default function ProjectNotesPanel({
   const [stashFormOpen, setStashFormOpen] = useState(false);
   const [editingStash, setEditingStash] = useState(null);
   const [printOpen, setPrintOpen] = useState(false);
-  const [quickPresetId, setQuickPresetId] = useState('');
 
   useEffect(() => {
     if (!demoMode) return;
     setPrintOpen(false);
     setStashModalOpen(false);
-    setQuickPresetId('');
   }, [demoMode, demoResetKey]);
 
   const saveStashMutation = useMutation({
@@ -272,22 +267,35 @@ export default function ProjectNotesPanel({
     ) {
       onChange('outer_fringe_end', String(projectNotes.fringe));
     }
-    if (!projectNotes.divider_mode) {
-      onChange('divider_mode', 'cut_fringe');
-    }
-    if (projectNotes.divider_multiplier === '' || projectNotes.divider_multiplier == null) {
-      onChange('divider_multiplier', '2');
+    if (projectNotes.divider_mode !== 'fixed') {
+      onChange('divider_mode', 'fixed');
     }
   };
 
   const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    startFringe: projectNotes.outer_fringe_start,
+    endFringe: projectNotes.outer_fringe_end,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode,
     units,
   });
+  const legacyFringeHint = resolveStartEndFringe(projectNotes);
+  const getSingleInputValue = (key) => {
+    const val = projectNotes[key];
+    if (val !== undefined && val !== null && val !== '') return val;
+    if (
+      (key === 'outer_fringe_start' || key === 'outer_fringe_end') &&
+      !legacyFringeHint.hasExplicit &&
+      projectNotes.fringe !== '' &&
+      projectNotes.fringe != null
+    ) {
+      return String(projectNotes.fringe);
+    }
+    return '';
+  };
   const multiPlan = computeMultiProjectPlan({
     projectNotes,
     weftPicks,
@@ -408,13 +416,15 @@ export default function ProjectNotesPanel({
     isMetric ? formatMeters(val) : Math.round(val).toLocaleString();
 
   return (
-    <section className="manila-folder space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section className="manila-folder manila-folder-titled space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <ManilaFolderTab icon={<StickyNote className="h-3.5 w-3.5" />}>
+        Project Notes
+      </ManilaFolderTab>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <StickyNote className="h-4 w-4 text-primary" />
-          <h2 className="text-lg font-heading text-foreground">Project Notes</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-muted-foreground">
+          Sett, dimensions, reed sleying, yardage, and finishing reminders
+        </p>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           <Button
             type="button"
             variant="outline"
@@ -425,7 +435,7 @@ export default function ProjectNotesPanel({
                 ? 'Preview plan (saving as PDF and printing are disabled in Try It Out mode)'
                 : 'Preview, save as PDF, or print plan'
             }
-            className="h-8 rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+            className="h-8 rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap"
           >
             {demoMode ? (
               <>
@@ -461,7 +471,7 @@ export default function ProjectNotesPanel({
         </label>
         <p className="text-[11px] text-muted-foreground">
           {multiEnabled
-            ? `Shared warp specs above · ${multiPlan.projectCount} project${multiPlan.projectCount === 1 ? '' : 's'} · ${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${
+            ? `Shared warp specs above · ${multiPlan.projectCount} project type${multiPlan.projectCount === 1 ? '' : 's'} (${multiPlan.totalPieces} item${multiPlan.totalPieces === 1 ? '' : 's'}) · Fixed gap: ${formatLength(multiPlan.fixedGapLength, units)} · ${
                 demoMode
                   ? 'Preview shows Master Sheet + 1 page per project.'
                   : 'Prints Master Sheet + 1 page per project.'
@@ -479,7 +489,7 @@ export default function ProjectNotesPanel({
             </Label>
             <Input
               id={`pn-${field.key}`}
-              value={projectNotes[field.key] || ''}
+              value={multiEnabled ? (projectNotes[field.key] || '') : getSingleInputValue(field.key)}
               onChange={(event) => onChange(field.key, event.target.value)}
               inputMode="decimal"
               placeholder={field.placeholder(units)}
@@ -489,26 +499,42 @@ export default function ProjectNotesPanel({
         ))}
       </div>
 
-      <div className={multiEnabled ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'}>
+      <div className={multiEnabled ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
         {!multiEnabled && (
-          <div className="space-y-1">
-            <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
-            <div className="flex items-center gap-1.5">
+          <>
+            <div className="space-y-1">
+              <Label htmlFor="pn-loom_waste" className="text-xs font-medium">
+                Estimated Loom Waste
+              </Label>
               <Input
-                id="pn-take_up"
-                value={projectNotes.take_up || ''}
-                onChange={(event) => onChange('take_up', event.target.value)}
+                id="pn-loom_waste"
+                value={projectNotes.loom_waste || ''}
+                onChange={(event) => onChange('loom_waste', event.target.value)}
                 inputMode="decimal"
-                placeholder={takeUpPlaceholder}
+                placeholder={isMetric ? '55 cm' : '22 in'}
                 className="h-9 rounded-xl text-sm tabular-nums"
               />
-              <UnitToggle
-                value={takeUpMode}
-                onChange={(value) => onChange('take_up_mode', value)}
-                options={TAKE_UP_OPTIONS}
-              />
             </div>
-          </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="pn-take_up" className="text-xs font-medium">Estimated Take Up</Label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="pn-take_up"
+                  value={projectNotes.take_up || ''}
+                  onChange={(event) => onChange('take_up', event.target.value)}
+                  inputMode="decimal"
+                  placeholder={takeUpPlaceholder}
+                  className="h-9 rounded-xl text-sm tabular-nums"
+                />
+                <UnitToggle
+                  value={takeUpMode}
+                  onChange={(value) => onChange('take_up_mode', value)}
+                  options={TAKE_UP_OPTIONS}
+                />
+              </div>
+            </div>
+          </>
         )}
 
         <div className="space-y-1">
@@ -670,7 +696,7 @@ export default function ProjectNotesPanel({
             <Calculated
               label="Length Needed"
               value={length ? formatLength(length.value, units) : ''}
-              hint="Needed finished length + (fringe × 2) + loom waste + take up"
+              hint="Needed finished length + start fringe + end fringe + loom waste + take up"
             />
 
             <div className="space-y-1">
@@ -896,91 +922,6 @@ export default function ProjectNotesPanel({
             </button>
           )}
         </div>
-        {/* Compact Sett Preset Picker */}
-        {(settPresets.length > 0 || onOpenSettGenerator || normalizeSettConfig(projectNotes.sett_config).warpSett.length > 0) && (() => {
-          const draftSett = normalizeSettConfig(projectNotes.sett_config);
-          const selectedQuick = quickPresetId
-            ? settPresets.find((p) => p.id === quickPresetId) || null
-            : null;
-          const previewSett = selectedQuick || (draftSett.warpSett.length > 0 ? {
-            name: 'Current Draft Sett',
-            warpSett: draftSett.warpSett,
-            weftSett: draftSett.weftSett,
-            warpMode: draftSett.warpMode,
-            weftMode: draftSett.weftMode,
-          } : null);
-          return (
-            <div className="rounded-xl border border-border bg-muted/20 p-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Grid2X2 className="h-3.5 w-3.5 text-primary" />
-                  <span>Sett Presets</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {settPresets.length > 0 && (
-                    <Select
-                      value={quickPresetId || '__draft__'}
-                      onValueChange={(value) => setQuickPresetId(value === '__draft__' ? '' : value)}
-                    >
-                      <SelectTrigger className="h-7 w-[190px] rounded-lg text-xs bg-card">
-                        <SelectValue placeholder="Choose a sett preset..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__draft__" className="text-xs">
-                          Current Draft Sett
-                        </SelectItem>
-                        {settPresets.map((preset) => (
-                          <SelectItem key={preset.id} value={preset.id} className="text-xs">
-                            {preset.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {onOpenSettGenerator && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onOpenSettGenerator(quickPresetId || '')}
-                      className="h-7 rounded-full text-[11px] border-primary/40 text-primary hover:bg-primary/10"
-                    >
-                      {selectedQuick ? 'Open / Apply Preset' : 'Open Color Sett Builder'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {previewSett ? (
-                <div className="space-y-1">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <SettSwatchStrip
-                      entries={previewSett.warpSett}
-                      repeatMode={previewSett.warpMode}
-                      label="Warp"
-                      heightClass="h-4"
-                    />
-                    <SettSwatchStrip
-                      entries={previewSett.weftSett}
-                      repeatMode={previewSett.weftMode}
-                      label="Weft"
-                      heightClass="h-4"
-                    />
-                  </div>
-                  <p className="text-[10px] font-mono text-muted-foreground truncate">
-                    {previewSett.name}: {formatSettCompact(previewSett.warpSett, previewSett.warpMode)}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  {demoMode
-                    ? 'No draft sett applied yet — pick a sample preset above or open Warp & Weft Color Sett.'
-                    : 'No draft sett saved yet — pick a preset above or open Warp & Weft Color Sett.'}
-                </p>
-              )}
-            </div>
-          );
-        })()}
-
         <YarnTable
           rows={yarnRows}
           details={projectNotes.yarn_details || []}
@@ -991,32 +932,46 @@ export default function ProjectNotesPanel({
         />
 
         {breakdown && (
-          <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs tabular-nums space-y-1">
+          <div className="rounded-xl border border-primary/25 bg-muted/30 p-3 text-xs tabular-nums space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-heading text-sm text-foreground">
                 Total {calculatorTitle} Breakdown
               </span>
-              <span className="font-body font-semibold text-primary">
+              <span className="rounded-md bg-primary/15 px-2 py-0.5 font-body font-bold text-primary ring-1 ring-primary/30">
                 Total: ≈ {formatBreakdownOutput(breakdown.totalOutput)} {outputUnitPlural}
                 {breakdown.totalSub
                   ? ` (${breakdown.totalSub.major.toLocaleString()} ${outputUnitShort} ${breakdown.totalSub.minor} ${unitShort})`
                   : ''}
               </span>
             </div>
-            <p className="text-muted-foreground">
-              Warp: {Math.round(breakdown.totalEnds).toLocaleString()} ends × {Number.isFinite(breakdown.lengthInUnits) ? breakdown.lengthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.warpBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
-              <strong className="text-foreground">
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+              <strong className="inline-flex items-center rounded-md bg-primary/15 px-1.5 py-0.5 font-bold text-primary">
+                Warp
+              </strong>
+              <span>
+                {Math.round(breakdown.totalEnds).toLocaleString()} ends × {Number.isFinite(breakdown.lengthInUnits) ? breakdown.lengthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.warpBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} =
+              </span>
+              <strong className="rounded-md bg-primary/15 px-1.5 py-0.5 font-bold text-foreground ring-1 ring-primary/30">
                 {formatBreakdownOutput(breakdown.warpOutput)} {outputUnitPlural}
               </strong>
-              {breakdown.warpSub ? ` (${breakdown.warpSub.major} ${outputUnitShort} ${breakdown.warpSub.minor} ${unitShort})` : ''}
+              {breakdown.warpSub ? (
+                <span>({breakdown.warpSub.major} {outputUnitShort} {breakdown.warpSub.minor} {unitShort})</span>
+              ) : null}
             </p>
             {breakdown.weftBase > 0 && (
-              <p className="text-muted-foreground">
-                Weft: {Math.round(breakdown.totalPicks).toLocaleString()} picks × {Number.isFinite(breakdown.widthInUnits) ? breakdown.widthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.weftBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} ={' '}
-                <strong className="text-foreground">
+              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+                <strong className="inline-flex items-center rounded-md bg-primary/15 px-1.5 py-0.5 font-bold text-primary">
+                  Weft
+                </strong>
+                <span>
+                  {Math.round(breakdown.totalPicks).toLocaleString()} picks × {Number.isFinite(breakdown.widthInUnits) ? breakdown.widthInUnits.toFixed(1) : '0.0'} {unitPlural} = {Math.round(breakdown.weftBase).toLocaleString()} {unitShort} ÷ {breakdown.divisor} =
+                </span>
+                <strong className="rounded-md bg-primary/15 px-1.5 py-0.5 font-bold text-foreground ring-1 ring-primary/30">
                   {formatBreakdownOutput(breakdown.weftOutput)} {outputUnitPlural}
                 </strong>
-                {breakdown.weftSub ? ` (${breakdown.weftSub.major} ${outputUnitShort} ${breakdown.weftSub.minor} ${unitShort})` : ''}
+                {breakdown.weftSub ? (
+                  <span>({breakdown.weftSub.major} {outputUnitShort} {breakdown.weftSub.minor} {unitShort})</span>
+                ) : null}
               </p>
             )}
           </div>

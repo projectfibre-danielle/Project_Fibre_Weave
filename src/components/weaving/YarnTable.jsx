@@ -10,18 +10,19 @@ import {
   stashGramsNeeded,
   stashMetersPerGram,
   stashYardsPerGram,
-  yarnSpec,
 } from '@/lib/projectMath';
 import { normalizeYarnColor } from '@/lib/yarnEffects';
 
 function Amount({
   label,
+  highlightPrefix = null,
   amount,
   baseLength,
   units = 'in',
   grams,
   showGrams = false,
   emphasis = false,
+  highlight = false,
 }) {
   const isMetric = units === 'cm';
   const formattedAmount = amount
@@ -30,14 +31,42 @@ function Amount({
       : `≈ ${Math.round(amount).toLocaleString()} yd`
     : 'add sizes & sett';
   const sub = baseLength ? splitSubUnits(baseLength, units) : null;
+  const highlighted = Boolean(highlight && amount);
 
   return (
-    <div className={`rounded-lg px-2 py-1 tabular-nums ${emphasis ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-card/60'}`}>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+    <div
+      className={`rounded-lg px-2 py-1 tabular-nums ${
+        emphasis
+          ? 'bg-primary/15 ring-1 ring-primary/35'
+          : highlighted
+            ? 'bg-primary/10 ring-1 ring-primary/25'
+            : 'bg-card/60'
+      }`}
+    >
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        {highlightPrefix ? (
+          <>
+            <strong className={highlighted || emphasis ? 'font-bold text-primary' : 'font-semibold text-foreground'}>
+              {highlightPrefix}
+            </strong>{' '}
+            {label}
+          </>
+        ) : (
+          label
+        )}
+      </p>
       <p className="font-body text-sm font-semibold text-foreground">
         {showGrams && grams ? `≈ ${Math.round(grams).toLocaleString()} g` : '—'}
       </p>
-      <p className={`font-body text-sm font-semibold ${amount ? 'text-foreground' : 'text-muted-foreground'}`}>
+      <p
+        className={`font-body text-sm ${
+          amount
+            ? highlighted || emphasis
+              ? 'font-bold text-foreground'
+              : 'font-semibold text-foreground'
+            : 'font-semibold text-muted-foreground'
+        }`}
+      >
         {formattedAmount}
       </p>
       {sub && sub.totalBase > 0 ? (
@@ -73,11 +102,6 @@ export default function YarnTable({
       {rows.map((row) => {
         const targetColor = normalizeYarnColor(row.color);
         const detail = details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
-        const spec = yarnSpec({
-          wpi: detail.wpi,
-          fiber: detail.fiber,
-          construction: detail.construction,
-        });
         const stashItem = detail.stash_id ? stash.find((item) => item.id === detail.stash_id) : null;
         const stashRatioSource = stashItem || (detail.stash_id ? detail : null);
         const yardsPerGram = stashYardsPerGram(stashRatioSource);
@@ -239,37 +263,37 @@ export default function YarnTable({
                   </SelectContent>
                 </Select>
               </label>
-              <div className="ml-auto text-right tabular-nums">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Yarn count</p>
-                <p className="font-body text-sm font-semibold text-foreground">
-                  {spec ? spec.label : '—'}
-                </p>
-                {yardsPerGram ? (
+              {yardsPerGram ? (
+                <div className="ml-auto text-right tabular-nums pb-1">
                   <p className="text-[10px] text-muted-foreground">
                     {isMetric
                       ? `${metersPerGram.toFixed(2)} m/g (stash)`
                       : `${yardsPerGram.toFixed(2)} yd/g (stash)`}
                   </p>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
             </div>
 
             <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <Amount
-                label="Warp needed"
+                highlightPrefix="Warp"
+                label="needed"
                 amount={isMetric ? row.warpMeters : row.warpYards}
                 baseLength={isMetric ? row.warpCm : row.warpInches}
                 units={units}
                 grams={warpGrams}
                 showGrams={hasStashGrams}
+                highlight
               />
               <Amount
-                label="Weft needed"
+                highlightPrefix="Weft"
+                label="needed"
                 amount={isMetric ? row.weftMeters : row.weftYards}
                 baseLength={isMetric ? row.weftCm : row.weftInches}
                 units={units}
                 grams={weftGrams}
                 showGrams={hasStashGrams}
+                highlight
               />
               <Amount
                 label="Total needed"

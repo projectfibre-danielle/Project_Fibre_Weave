@@ -1,11 +1,11 @@
 import React from 'react';
 import {
-  DIVIDER_MODE_LABELS,
   computeMultiProjectPlan,
   formatLength,
   formatMeters,
   gramsFor,
   lengthNeeded,
+  resolveStartEndFringe,
   treadlingRepeatPlan,
   unitLabel,
   yarnSpec,
@@ -41,8 +41,12 @@ export default function ProjectNotesExport({
   const takeUpMode = projectNotes.take_up_mode || 'percent';
   const multiEnabled = Boolean(projectNotes.multi_project_enabled);
 
+  const resolvedFringe = resolveStartEndFringe(projectNotes);
   const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    startFringe: projectNotes.outer_fringe_start,
+    endFringe: projectNotes.outer_fringe_end,
+    fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
     takeUpMode,
@@ -157,18 +161,24 @@ export default function ProjectNotesExport({
 
   if (multiEnabled) {
     rows.push({
-      label: 'Outer fringe',
-      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort} start + ${multiPlan.outerEnd.toFixed(1)} ${unitShort} end`,
+      label: 'Start fringe',
+      value: `${multiPlan.outerStart.toFixed(1)} ${unitShort}`,
     });
     rows.push({
-      label: 'Divider mode',
-      value: multiPlan.dividerMode === 'none'
-        ? 'None'
-        : `${DIVIDER_MODE_LABELS[multiPlan.dividerMode]} · ${formatLength(multiPlan.dividerTotal, units)} (${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'})`,
+      label: 'End fringe',
+      value: `${multiPlan.outerEnd.toFixed(1)} ${unitShort}`,
+    });
+    rows.push({
+      label: 'Fixed gap between projects',
+      value: `${formatLength(multiPlan.fixedGapLength, units)} · ${formatLength(multiPlan.dividerTotal, units)} (${multiPlan.gapCount} gap${multiPlan.gapCount === 1 ? '' : 's'})`,
     });
     if (length) rows.push({ label: 'Total warp length', value: formatLength(length.value, units) });
-  } else if (length) {
-    rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
+  } else {
+    if (resolvedFringe.hasExplicit || resolvedFringe.fringeTotal > 0) {
+      rows.push({ label: 'Start fringe', value: `${resolvedFringe.startFringe} ${unitShort}` });
+      rows.push({ label: 'End fringe', value: `${resolvedFringe.endFringe} ${unitShort}` });
+    }
+    if (length) rows.push({ label: 'Length needed', value: formatLength(length.value, units) });
   }
   if (threadingDisplay) rows.push({ label: 'Threading repeats', value: threadingDisplay });
   if (threading?.repeatLength && (threading.isCustom || threading.nonRepeatedEnds > 0)) {
@@ -240,7 +250,7 @@ export default function ProjectNotesExport({
       {hasMultiProjects && (
         <div style={{ marginTop: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#8a7080' }}>
-            Projects on this warp ({multiPlan.totalPieces} pieces)
+            Project types on this warp ({multiPlan.projects.length} type{multiPlan.projects.length === 1 ? '' : 's'} · {multiPlan.totalPieces} item{multiPlan.totalPieces === 1 ? '' : 's'})
           </div>
           <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
             {multiPlan.projects.map((p, idx) => (
@@ -319,7 +329,6 @@ export default function ProjectNotesExport({
                         : `≈ ${Math.round(totalYards).toLocaleString()} yd`}
                     </span>
                   ) : null}
-                  {spec ? <span style={{ color: '#8a7080' }}>{spec.label}</span> : null}
                   {warpGrams ? <span>warp ≈ {Math.round(warpGrams)} g</span> : null}
                   {weftGrams ? <span>weft ≈ {Math.round(weftGrams)} g</span> : null}
                 </div>

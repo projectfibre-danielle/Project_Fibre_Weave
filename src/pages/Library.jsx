@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { normalizeCellDisplayMode } from '@/lib/projectMath';
 import { completedProjectsApi, DraftLimitError, MAX_DRAFTS, weavingDraftsApi } from '@/lib/supabaseDb';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import CompletedProjectCard from '@/components/library/CompletedProjectCard';
 import LoomSettingsSection from '@/components/library/LoomSettingsSection';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import HelpDialog from '@/components/weaving/HelpDialog';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 
 const INITIAL_DRAFTS_BATCH = 9;
 const INITIAL_COMPLETED_BATCH = 6;
@@ -120,9 +122,17 @@ export default function Library() {
       reed_length: source.reed_length ?? null,
       double_width: Boolean(source.double_width),
       fold_side: source.fold_side === 'right' ? 'right' : 'left',
+      cell_display_mode: normalizeCellDisplayMode(source.cell_display_mode),
       planned_width: source.planned_width || '',
       planned_length: source.planned_length || '',
       fringe: source.fringe ?? null,
+      outer_fringe_start: source.outer_fringe_start ?? '',
+      outer_fringe_end: source.outer_fringe_end ?? '',
+      multi_project_enabled: Boolean(source.multi_project_enabled),
+      divider_mode: 'fixed',
+      divider_length: source.divider_length ?? '',
+      warp_projects: cloneValue(source.warp_projects || []),
+      sett_config: cloneValue(source.sett_config || null),
       loom_waste: source.loom_waste || '',
       take_up: source.take_up || '',
       threading_repeats: source.threading_repeats || '',
@@ -343,15 +353,13 @@ export default function Library() {
           </div>
         )}
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+          <ManilaFolderTab>Saved drafts</ManilaFolderTab>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-heading text-lg text-foreground">Saved drafts</h2>
-              <p className="text-xs text-muted-foreground">
-                Open a draft in the editor, upload a .wif file, or launch a warping or weaving companion.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-muted-foreground">
+              Open a draft in the editor, upload a .wif file, or launch a warping or weaving companion.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
               <HelpDialog defaultTab="companions" label="Companions help" />
               <Button asChild variant="outline" size="sm" className="rounded-full gap-1.5 whitespace-nowrap border-primary/30 text-primary hover:bg-primary/10">
                 <Link to="/editor" state={{ newDraft: true }}>
@@ -417,15 +425,13 @@ export default function Library() {
         </section>
 
         <section
-          className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 [content-visibility:auto] [contain-intrinsic-size:auto_280px]"
+          className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 [content-visibility:auto] [contain-intrinsic-size:auto_280px]"
         >
+          <ManilaFolderTab>Completed projects</ManilaFolderTab>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-heading text-lg text-foreground">Completed projects</h2>
-              <p className="text-xs text-muted-foreground">
-                Finished weaves with wet-finishing note cards, shrinkage, total take-up, and yarn stash deductions.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Finished weaves with wet-finishing note cards, shrinkage, total take-up, and yarn stash deductions.
+            </p>
           </div>
 
           {!mountBelowFold || loadingCompleted || !canLoadUserData ? (

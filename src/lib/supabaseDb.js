@@ -1,4 +1,5 @@
 import { requireSupabase } from '@/lib/supabaseClient';
+import { migrateLegacyProjectNotes, normalizeCellDisplayMode } from '@/lib/projectMath';
 
 export const MAX_DRAFTS = 40;
 export const FREE_DRAFT_LIMIT = MAX_DRAFTS;
@@ -41,6 +42,7 @@ function extractMissingColumn(error) {
 const DOUBLE_WIDTH_STORAGE_PREFIX = 'pfw:double-width:';
 const TREADLE_LAYERS_STORAGE_PREFIX = 'pfw:treadle-layers:';
 const FOLD_SIDE_STORAGE_PREFIX = 'pfw:fold-side:';
+const CELL_DISPLAY_MODE_STORAGE_PREFIX = 'pfw:cell-display-mode:';
 const CUSTOM_THREADING_EXTRAS_PREFIX = 'pfw:custom-threading-extras:';
 const MULTI_PROJECT_STORAGE_PREFIX = 'pfw:multi-project:';
 const MULTI_PROJECT_KEYS = [
@@ -49,7 +51,6 @@ const MULTI_PROJECT_KEYS = [
   'outer_fringe_end',
   'divider_mode',
   'divider_length',
-  'divider_multiplier',
   'warp_projects',
   'sett_config',
 ];
@@ -120,6 +121,26 @@ function writeCachedFoldSide(draftId, foldSide) {
   }
 }
 
+function readCachedCellDisplayMode(draftId) {
+  if (!draftId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${CELL_DISPLAY_MODE_STORAGE_PREFIX}${draftId}`);
+    if (raw === 'box' || raw === 'number' || raw === 'x') return raw;
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function writeCachedCellDisplayMode(draftId, mode) {
+  if (!draftId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${CELL_DISPLAY_MODE_STORAGE_PREFIX}${draftId}`, normalizeCellDisplayMode(mode));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function readCachedCustomThreadingExtras(draftId) {
   if (!draftId || typeof window === 'undefined') return null;
   try {
@@ -162,17 +183,17 @@ function readCachedMultiProject(draftId) {
 function writeCachedMultiProject(draftId, extras) {
   if (!draftId || typeof window === 'undefined' || !extras) return;
   try {
+    const migrated = migrateLegacyProjectNotes(extras);
     window.localStorage.setItem(
       `${MULTI_PROJECT_STORAGE_PREFIX}${draftId}`,
       JSON.stringify({
-        multi_project_enabled: Boolean(extras.multi_project_enabled),
-        outer_fringe_start: extras.outer_fringe_start ?? '',
-        outer_fringe_end: extras.outer_fringe_end ?? '',
-        divider_mode: extras.divider_mode || 'cut_fringe',
-        divider_length: extras.divider_length ?? '',
-        divider_multiplier: extras.divider_multiplier ?? '2',
-        warp_projects: Array.isArray(extras.warp_projects) ? extras.warp_projects : [],
-        sett_config: extras.sett_config && typeof extras.sett_config === 'object' ? extras.sett_config : null,
+        multi_project_enabled: Boolean(migrated.multi_project_enabled),
+        outer_fringe_start: migrated.outer_fringe_start ?? '',
+        outer_fringe_end: migrated.outer_fringe_end ?? '',
+        divider_mode: 'fixed',
+        divider_length: migrated.divider_length ?? '',
+        warp_projects: Array.isArray(migrated.warp_projects) ? migrated.warp_projects : [],
+        sett_config: migrated.sett_config && typeof migrated.sett_config === 'object' ? migrated.sett_config : null,
       })
     );
   } catch {
@@ -186,7 +207,8 @@ function hydrateDraftExtras(
   explicitTreadleLayers,
   explicitFoldSide,
   explicitThreadingExtras,
-  explicitMultiProject
+  explicitMultiProject,
+  explicitCellDisplayMode
 ) {
   if (!row || typeof row !== 'object') return row;
   let next = row;
@@ -224,6 +246,20 @@ function hydrateDraftExtras(
     if (cachedFoldSide !== null) next = { ...next, fold_side: cachedFoldSide };
   }
 
+  if (next.cell_display_mode === 'box' || next.cell_display_mode === 'number' || next.cell_display_mode === 'x') {
+    writeCachedCellDisplayMode(next.id, next.cell_display_mode);
+  } else if (
+    explicitCellDisplayMode === 'box' ||
+    explicitCellDisplayMode === 'number' ||
+    explicitCellDisplayMode === 'x'
+  ) {
+    writeCachedCellDisplayMode(next.id, explicitCellDisplayMode);
+    next = { ...next, cell_display_mode: explicitCellDisplayMode };
+  } else {
+    const cachedMode = readCachedCellDisplayMode(next.id);
+    if (cachedMode !== null) next = { ...next, cell_display_mode: cachedMode };
+  }
+
   const cachedExtras = readCachedCustomThreadingExtras(next.id);
   const hasDbRepeat = typeof next.custom_threading_repeat === 'string';
   const hasDbNonRep = next.non_repeated_warp_ends !== undefined && next.non_repeated_warp_ends !== null;
@@ -247,27 +283,33 @@ function hydrateDraftExtras(
     };
   }
 
-  const hasDbMulti = MULTI_PROJECT_KEYS.some((key) => row[key] !== undefined && row[key] !== null);
+  const hasDbMulti =
+    MULTI_PROJECT_KEYS.some((key) => row[key] !== undefined && row[key] !== null) ||
+    row.divider_multiplier !== undefined;
   if (hasDbMulti) {
-    const mergedMulti = {
+    const mergedMulti = migrateLegacyProjectNotes({
       multi_project_enabled: Boolean(next.multi_project_enabled),
+      fringe: next.fringe,
       outer_fringe_start: next.outer_fringe_start ?? '',
       outer_fringe_end: next.outer_fringe_end ?? '',
-      divider_mode: next.divider_mode || 'cut_fringe',
+      divider_mode: next.divider_mode,
       divider_length: next.divider_length ?? '',
-      divider_multiplier: next.divider_multiplier ?? '2',
+      divider_multiplier: next.divider_multiplier,
       warp_projects: Array.isArray(next.warp_projects) ? next.warp_projects : [],
       sett_config: next.sett_config && typeof next.sett_config === 'object' ? next.sett_config : null,
-    };
+    });
     writeCachedMultiProject(next.id, mergedMulti);
     next = { ...next, ...mergedMulti };
   } else if (explicitMultiProject) {
-    writeCachedMultiProject(next.id, explicitMultiProject);
-    next = { ...next, ...explicitMultiProject };
+    const migratedExplicit = migrateLegacyProjectNotes(explicitMultiProject);
+    writeCachedMultiProject(next.id, migratedExplicit);
+    next = { ...next, ...migratedExplicit };
   } else {
     const cachedMulti = readCachedMultiProject(next.id);
     if (cachedMulti) {
-      next = { ...next, ...cachedMulti };
+      next = { ...next, ...migrateLegacyProjectNotes({ fringe: next.fringe, ...cachedMulti }) };
+    } else if (next.fringe !== undefined && next.fringe !== null && next.fringe !== '') {
+      next = migrateLegacyProjectNotes(next);
     }
   }
 
@@ -275,7 +317,7 @@ function hydrateDraftExtras(
 }
 
 function sanitizeDraftPayload(payload = {}) {
-  const next = { ...payload };
+  const next = migrateLegacyProjectNotes(payload);
   if ('fringe' in next && (next.fringe === '' || next.fringe === undefined)) {
     next.fringe = null;
   }
@@ -287,6 +329,9 @@ function sanitizeDraftPayload(payload = {}) {
   }
   if ('fold_side' in next) {
     next.fold_side = next.fold_side === 'right' ? 'right' : 'left';
+  }
+  if ('cell_display_mode' in next) {
+    next.cell_display_mode = normalizeCellDisplayMode(next.cell_display_mode);
   }
   if ('treadle_layers' in next) {
     next.treadle_layers = Array.isArray(next.treadle_layers)
@@ -309,16 +354,12 @@ function sanitizeDraftPayload(payload = {}) {
     next.outer_fringe_end = next.outer_fringe_end == null ? '' : String(next.outer_fringe_end);
   }
   if ('divider_mode' in next) {
-    next.divider_mode = ['none', 'fixed', 'cut_fringe', 'custom'].includes(next.divider_mode)
-      ? next.divider_mode
-      : 'cut_fringe';
+    next.divider_mode = 'fixed';
   }
   if ('divider_length' in next) {
     next.divider_length = next.divider_length == null ? '' : String(next.divider_length);
   }
-  if ('divider_multiplier' in next) {
-    next.divider_multiplier = next.divider_multiplier == null ? '2' : String(next.divider_multiplier);
-  }
+  delete next.divider_multiplier;
   if ('warp_projects' in next) {
     next.warp_projects = Array.isArray(next.warp_projects) ? next.warp_projects : [];
   }
@@ -511,6 +552,7 @@ export const weavingDraftsApi = {
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
+    const hasCellDisplayMode = 'cell_display_mode' in clean;
     const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
     const hasMultiProject = MULTI_PROJECT_KEYS.some((key) => key in clean);
     try {
@@ -534,12 +576,13 @@ export const weavingDraftsApi = {
               multi_project_enabled: Boolean(clean.multi_project_enabled),
               outer_fringe_start: clean.outer_fringe_start ?? '',
               outer_fringe_end: clean.outer_fringe_end ?? '',
-              divider_mode: clean.divider_mode || 'cut_fringe',
+              divider_mode: 'fixed',
               divider_length: clean.divider_length ?? '',
-              divider_multiplier: clean.divider_multiplier ?? '2',
               warp_projects: Array.isArray(clean.warp_projects) ? clean.warp_projects : [],
+              sett_config: clean.sett_config && typeof clean.sett_config === 'object' ? clean.sett_config : null,
             }
-          : undefined
+          : undefined,
+        hasCellDisplayMode ? clean.cell_display_mode : undefined
       );
     } catch (error) {
       const msg = String(error?.message || '');
@@ -570,6 +613,7 @@ export const weavingDraftsApi = {
     const hasDoubleWidth = 'double_width' in clean;
     const hasTreadleLayers = 'treadle_layers' in clean;
     const hasFoldSide = 'fold_side' in clean;
+    const hasCellDisplayMode = 'cell_display_mode' in clean;
     const hasThreadingExtras = 'custom_threading_repeat' in clean || 'non_repeated_warp_ends' in clean;
     const hasMultiProject = MULTI_PROJECT_KEYS.some((key) => key in clean);
     const updated = await mutateWithColumnFallback(
@@ -599,12 +643,13 @@ export const weavingDraftsApi = {
             multi_project_enabled: Boolean(clean.multi_project_enabled),
             outer_fringe_start: clean.outer_fringe_start ?? '',
             outer_fringe_end: clean.outer_fringe_end ?? '',
-            divider_mode: clean.divider_mode || 'cut_fringe',
+            divider_mode: 'fixed',
             divider_length: clean.divider_length ?? '',
-            divider_multiplier: clean.divider_multiplier ?? '2',
             warp_projects: Array.isArray(clean.warp_projects) ? clean.warp_projects : [],
+            sett_config: clean.sett_config && typeof clean.sett_config === 'object' ? clean.sett_config : null,
           }
-        : undefined
+        : undefined,
+      hasCellDisplayMode ? clean.cell_display_mode : undefined
     );
   },
 

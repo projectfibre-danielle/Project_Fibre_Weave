@@ -18,6 +18,7 @@ import {
   Plus,
   Printer,
   Save,
+  Settings,
   Sparkles,
   StickyNote,
   Upload,
@@ -26,16 +27,130 @@ import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import { marledColor, ombreColor } from '@/lib/yarnEffects';
 import { APP_VERSION } from '@/lib/appVersion';
 import HelpDraftPreview from './HelpDraftPreview';
+import MiniGrid from './MiniGrid';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
+import DraftPreviewCanvas from '@/components/library/DraftPreviewCanvas';
+
+const SAMPLE_TWILL = [
+  [false, false, true, true],
+  [false, true, true, false],
+  [true, true, false, false],
+  [true, false, false, true],
+];
+
+const SAMPLE_COMPLETED_COMPACT = {
+  title: '2/2 Twill Towel',
+  shafts: 4,
+  treadles: 4,
+  warp_ends: 12,
+  weft_picks: 12,
+  compact_draft: {
+    v: 1,
+    s: 4,
+    tr: 4,
+    we: 12,
+    wp: 12,
+    th: [1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4],
+    tu: [[1, 2], [2, 3], [3, 4], [4, 1]],
+    td: [1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4],
+    wc: [{ v: '#2d1f3d', c: 4 }, { v: '#8a4a68', c: 4 }, { v: '#2d1f3d', c: 4 }],
+    fc: [{ v: '#e8b4c8', c: 6 }, { v: '#f3ede6', c: 6 }],
+    d: { ss: 0, cm: 0, mt: 0, dw: 0, fs: 'l', cd: 'b' },
+  },
+};
+
+function DraftSettingsPreview() {
+  return (
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <ManilaFolderTab compact icon={<Settings className="h-3 w-3" />}>
+        Draft Settings &amp; Tie-Up Treadles
+      </ManilaFolderTab>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+        <div className="flex flex-wrap items-center gap-1 font-body text-[9px]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary px-2 py-0.5 font-medium text-primary-foreground">
+            <Check className="h-2.5 w-2.5" /> Double width
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-background px-2 py-0.5 text-foreground">
+            Fold: <strong className="text-primary">Left</strong> | Right
+          </span>
+        </div>
+        <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5 font-body text-[10px] font-medium ml-auto">
+          <span className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground">Filled box</span>
+          <span className="px-2 py-0.5 text-foreground">Numbers</span>
+          <span className="px-2 py-0.5 text-foreground">&ldquo;X&rdquo; mark</span>
+        </div>
+      </div>
+
+      <div className="grid gap-2.5 sm:grid-cols-3 font-body">
+        {[
+          {
+            mode: 'box',
+            title: 'Filled box (default)',
+            desc: 'Solid color blocks in Threading, Tie-up & Treadling',
+          },
+          {
+            mode: 'number',
+            title: 'Numbers',
+            desc: 'Shaft # in Threading & Tie-up · Treadle # in Treadling',
+          },
+          {
+            mode: 'x',
+            title: '"X" mark',
+            desc: 'Crisp "x" markers on tinted squares',
+          },
+        ].map((item) => (
+          <div key={item.mode} className="rounded-xl border border-border bg-muted/25 p-2.5 flex items-center gap-2.5">
+            <div className="shrink-0 flex flex-col items-center gap-0.5">
+              <div
+                className="overflow-hidden rounded border border-border bg-muted/40"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 14px)' }}
+              >
+                {[1, 2, 3, 4].map((num) => (
+                  <span
+                    key={num}
+                    className={`flex items-center justify-center border-[0.5px] border-border/40 font-mono text-[8px] font-semibold ${
+                      num === 2 ? 'bg-primary text-primary-foreground' : 'text-foreground'
+                    }`}
+                    style={{ width: 14, height: 14 }}
+                  >
+                    {num}
+                  </span>
+                ))}
+              </div>
+              <MiniGrid
+                data={SAMPLE_TWILL}
+                onColor="hsl(var(--tieup-fill))"
+                cell={14}
+                cellDisplayMode={item.mode}
+                getCellText={(r) => String(4 - r)}
+              />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[11px] font-semibold text-foreground leading-tight">{item.title}</p>
+              <p className="text-[10px] text-muted-foreground leading-snug">{item.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p className="font-body text-[10px] text-muted-foreground">
+        Toggle Double width directly below Tabletop / multiple treadles above the Tie-up (or inside Draft settings with Fold: Left | Right), choose Filled cell display, or drag treadle numbers (1–4) to reorder treadles.
+      </p>
+    </div>
+  );
+}
 
 function ProjectNotesPreview() {
   return (
-    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <ManilaFolderTab compact icon={<StickyNote className="h-3 w-3" />}>
+        Project Notes
+      </ManilaFolderTab>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-        <div className="flex items-center gap-1.5">
-          <StickyNote className="h-3.5 w-3.5 text-primary" />
-          <span className="font-heading text-sm text-foreground">Project Notes</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-body text-[10px] text-muted-foreground">
+          Sett, reed sley plan, yardage &amp; multi-project planner
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/10 px-2 py-0.5 text-[10px] font-body font-semibold text-primary">
             <Printer className="h-2.5 w-2.5" /> Print Plan
           </span>
@@ -52,9 +167,9 @@ function ProjectNotesPreview() {
           <span className="inline-flex h-3.5 w-6 items-center rounded-full bg-primary p-0.5 justify-end">
             <span className="h-2.5 w-2.5 rounded-full bg-primary-foreground" />
           </span>
-          <span className="font-semibold text-foreground">Multiple projects on one warp</span>
+          <span className="font-semibold text-foreground">Project types on this warp</span>
         </div>
-        <span className="text-muted-foreground tabular-nums">Cut &amp; fringe (×2) · 5 seams</span>
+        <span className="text-muted-foreground tabular-nums">Fixed gap length between projects 4.0 in · 5 gaps</span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-body">
@@ -62,8 +177,8 @@ function ProjectNotesPreview() {
           { label: 'EPI (ends/in)', value: '12' },
           { label: 'Reed DPI (dents/in)', value: '10' },
           { label: 'Total Ends', value: '96 ends', calc: true },
-          { label: 'Total Warp Length', value: '195.6 in', calc: true, highlight: true },
-          { label: 'Fringe & Dividers', value: '26.0 in', calc: true },
+          { label: 'Total Warp Length', value: '197.6 in', calc: true, highlight: true },
+          { label: 'Fringe & Gaps', value: '28.0 in', calc: true },
           { label: 'Grand Total Picks', value: '1,972 picks', calc: true },
         ].map((item) => (
           <div key={item.label} className="space-y-0.5">
@@ -85,15 +200,15 @@ function ProjectNotesPreview() {
 
       {/* Sequence strip preview */}
       <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/25 px-2.5 py-1.5 text-[10px] font-body tabular-nums text-foreground">
-        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">Start 3.0 in</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">Start fringe 4.0 in</span>
         <span className="text-muted-foreground">→</span>
         <span className="rounded border border-border bg-card px-1.5 py-0.5 font-medium">2× Hand Towels</span>
         <span className="text-muted-foreground">→</span>
-        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">4.0 in seam</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">4.0 in gap</span>
         <span className="text-muted-foreground">→</span>
         <span className="rounded border border-border bg-card px-1.5 py-0.5 font-medium">4× Tea Towels</span>
         <span className="text-muted-foreground">→</span>
-        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">End 3.0 in</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">End fringe 4.0 in</span>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -122,9 +237,12 @@ function ProjectNotesPreview() {
               className="h-4 w-4 shrink-0 rounded border border-border"
               style={{ background: ombreColor('#2d1f3d', '#e8b4c8') }}
             />
-            <div className="min-w-0 font-body text-[11px]">
-              <p className="font-semibold text-foreground truncate">2/16 Wool · Rosewood Ombré</p>
-              <p className="text-[10px] tabular-nums text-muted-foreground">Warp-wide total · Per-project weft share</p>
+            <div className="min-w-0 font-body text-[11px] space-y-0.5">
+              <p className="font-semibold text-foreground truncate">Rosewood Ombré</p>
+              <p className="flex flex-wrap items-center gap-1 text-[9px] tabular-nums">
+                <span className="rounded bg-primary/15 px-1 py-0.5 font-bold text-primary">Warp ≈ 148 yd</span>
+                <span className="rounded bg-primary/15 px-1 py-0.5 font-bold text-primary">Weft ≈ 124 yd</span>
+              </p>
             </div>
           </div>
         </div>
@@ -136,12 +254,11 @@ function ProjectNotesPreview() {
 function CompanionsPreview() {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
-          <div className="flex items-center gap-1.5">
-            <Layers className="h-3.5 w-3.5 text-primary" />
-            <span className="font-heading text-sm text-foreground">Warping companion</span>
-          </div>
+      <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+        <ManilaFolderTab compact icon={<Layers className="h-3 w-3" />}>
+          Warping companion
+        </ManilaFolderTab>
+        <div className="flex items-center justify-end gap-2 border-b border-border/70 pb-2">
           <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-body text-[10px] font-medium text-primary tabular-nums">
             End 4 of 24
           </span>
@@ -168,12 +285,11 @@ function CompanionsPreview() {
         </div>
       </div>
 
-      <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
-          <div className="flex items-center gap-1.5">
-            <Play className="h-3.5 w-3.5 text-primary" />
-            <span className="font-heading text-sm text-foreground">Weaving companion</span>
-          </div>
+      <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+        <ManilaFolderTab compact icon={<Play className="h-3 w-3" />}>
+          Weaving companion
+        </ManilaFolderTab>
+        <div className="flex items-center justify-end gap-2 border-b border-border/70 pb-2">
           <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-body text-[10px] font-medium text-primary tabular-nums">
             Pick 3 of 24
           </span>
@@ -216,9 +332,9 @@ function CompanionsPreview() {
 
 function LibraryStashPreview() {
   return (
-    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
-        <span className="font-heading text-sm text-foreground">Your weaving library</span>
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <ManilaFolderTab compact>Your weaving library</ManilaFolderTab>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border/70 pb-2.5">
         <div className="flex flex-wrap items-center gap-1.5 font-body text-[10px]">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 font-medium text-primary">
             <Upload className="h-2.5 w-2.5" /> upload from .wif
@@ -232,7 +348,7 @@ function LibraryStashPreview() {
         </div>
       </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1.5">
           <p className="font-heading text-xs text-foreground truncate">2/2 Twill Scarf</p>
           <p className="font-body text-[10px] text-muted-foreground">4 shafts · 6 treadles · 24 × 24</p>
@@ -247,6 +363,15 @@ function LibraryStashPreview() {
               <Layers className="h-2.5 w-2.5" /> Warping Companion
             </span>
           </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1.5">
+          <p className="font-heading text-xs text-foreground truncate">2/2 Twill Towel</p>
+          <p className="font-body text-[10px] text-muted-foreground">Completed · Canvas JSON</p>
+          <DraftPreviewCanvas source={SAMPLE_COMPLETED_COMPACT} alt="Sample completed card preview" compact />
+          <span className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-primary py-0.5 font-body text-[10px] font-medium text-primary-foreground">
+            <ArrowUpRight className="h-2.5 w-2.5" /> Open Note Card
+          </span>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1.5">
@@ -281,9 +406,9 @@ function LibraryStashPreview() {
 
 function ExportsPreview() {
   return (
-    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border/70 pb-2.5 font-body text-[10px]">
-        <span className="font-heading text-sm text-foreground">Editor toolbars &amp; PNG sheet</span>
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <ManilaFolderTab compact>Editor toolbars &amp; PNG sheet</ManilaFolderTab>
+      <div className="flex flex-wrap items-center justify-end gap-1.5 border-b border-border/70 pb-2.5 font-body text-[10px]">
         <div className="flex flex-wrap items-center gap-1">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary" title="Home → Draft Library">
             <House className="h-2.5 w-2.5" /> Home → Library
@@ -306,6 +431,35 @@ function ExportsPreview() {
           <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
             <Download className="h-2.5 w-2.5" /> Export
           </span>
+        </div>
+      </div>
+
+      {/* Export to PNG options + checkboxes preview */}
+      <div className="rounded-xl border border-primary/25 bg-primary/5 p-2.5 space-y-2 font-body text-[10px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold text-foreground">Export to PNG options</span>
+          <div className="inline-flex rounded-full border border-border bg-card p-0.5 font-medium">
+            <span className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground">Draft &amp; notes</span>
+            <span className="px-2 py-0.5 text-muted-foreground">Draft only</span>
+            <span className="px-2 py-0.5 text-muted-foreground">Notes only</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-[9px] text-foreground">
+          {[
+            'Sett & dimensions',
+            'Reed sley plan',
+            'Repeats & totals',
+            'Project types & gaps',
+            'Yarns used & warp/weft',
+            'More notes',
+          ].map((label) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5"
+            >
+              <Check className="h-2.5 w-2.5 text-primary" /> {label}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -344,13 +498,15 @@ function ExportsPreview() {
 
 function ProjectCompletePreview() {
   return (
-    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-3">
+      <ManilaFolderTab compact icon={<Sparkles className="h-3 w-3" />}>
+        Completed Project
+      </ManilaFolderTab>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-        <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-primary" />
-          <span className="font-heading text-sm text-foreground">Completed Project</span>
-        </div>
-        <div className="flex items-center gap-1.5 font-body text-[10px]">
+        <span className="font-body text-[10px] text-muted-foreground">
+          Compact draft JSON · On-demand Canvas preview
+        </span>
+        <div className="flex items-center gap-1.5 font-body text-[10px] ml-auto">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary">
             <Download className="h-2.5 w-2.5" /> Download PNG
           </span>
@@ -359,6 +515,8 @@ function ProjectCompletePreview() {
           </span>
         </div>
       </div>
+
+      <DraftPreviewCanvas source={SAMPLE_COMPLETED_COMPACT} alt="Sample completed draft canvas preview" compact />
 
       <div className="grid gap-2 sm:grid-cols-2 font-body">
         <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-0.5 tabular-nums">
@@ -401,12 +559,11 @@ function ColorSettPreview() {
   ];
 
   return (
-    <div className="manila-folder rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
-        <div className="flex items-center gap-1.5">
-          <Grid2X2 className="h-3.5 w-3.5 text-primary" />
-          <span className="font-heading text-sm text-foreground">Warp &amp; Weft Color Sett</span>
-        </div>
+    <div className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-3.5 shadow-sm space-y-2.5">
+      <ManilaFolderTab compact icon={<Grid2X2 className="h-3 w-3" />}>
+        Warp &amp; Weft Color Sett
+      </ManilaFolderTab>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border/70 pb-2">
         <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 font-body text-[10px] text-muted-foreground">
           <FileText className="h-2.5 w-2.5" /> Paste / Import (empty box)
         </span>
@@ -475,6 +632,7 @@ function ColorSettPreview() {
 }
 
 export default function HelpAppPreviews({ kind }) {
+  if (kind === 'draftSettings') return <DraftSettingsPreview />;
   if (kind === 'sett') return <ColorSettPreview />;
   if (kind === 'notes') return <ProjectNotesPreview />;
   if (kind === 'companions') return <CompanionsPreview />;

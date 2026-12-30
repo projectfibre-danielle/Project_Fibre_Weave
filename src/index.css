@@ -399,6 +399,62 @@
   box-shadow: 0 2px 0 0 hsl(var(--card));
 }
 
+/* Titled manila-folder tabs: section titles sit cleanly inside the top-left folder tab */
+.manila-folder.manila-folder-titled {
+  margin-top: 1.95rem;
+}
+
+.manila-folder.manila-folder-titled::before {
+  display: none;
+}
+
+.manila-folder-tab {
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 7.5rem;
+  max-width: calc(100% - 0.75rem);
+  padding: 0.36rem 0.95rem 0.28rem;
+  border-radius: 11px 15px 0 0;
+  border: 1px solid hsl(var(--border));
+  border-bottom: 0;
+  background-color: hsl(var(--card));
+  background-image: linear-gradient(
+    180deg,
+    hsla(var(--primary) / 0.2) 0%,
+    hsla(var(--primary) / 0.2) 3px,
+    transparent 3px
+  );
+  box-shadow: 0 2px 0 0 hsl(var(--card));
+  pointer-events: none;
+}
+
+.manila-folder-tab-compact {
+  min-width: 6.25rem;
+  padding: 0.28rem 0.8rem 0.22rem;
+}
+
+:root:not([data-ui="kraken"]) .manila-folder.bg-card > .manila-folder-tab {
+  background-color: hsla(var(--card) / 0.92);
+  box-shadow: 0 2px 0 0 hsla(var(--card) / 0.92);
+}
+
+:root:not([data-ui="kraken"]).dark .manila-folder.bg-card > .manila-folder-tab {
+  background-color: hsla(var(--card) / 0.9);
+  box-shadow: 0 2px 0 0 hsla(var(--card) / 0.9);
+}
+
+.manila-folder.companion-pinned > .manila-folder-tab,
+:root:not([data-ui="kraken"]) .manila-folder.companion-pinned > .manila-folder-tab,
+:root:not([data-ui="kraken"]).dark .manila-folder.companion-pinned > .manila-folder-tab {
+  background-color: hsl(var(--card));
+  box-shadow: 0 2px 0 0 hsl(var(--card));
+}
+
 /* Multi-shaft loom squirrel loading animation (compositor transforms + reduced-motion safe) */
 @keyframes loom-shaft-odd {
   0%, 12% { transform: translateY(-5px); }

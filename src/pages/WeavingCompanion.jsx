@@ -24,6 +24,7 @@ import WeftColorRuns from '@/components/companion/WeftColorRuns';
 import TreadlingWeftColumn from '@/components/companion/TreadlingWeftColumn';
 import { formatLength, lengthNeeded, totalPicksNeeded, treadlingRepeatPlan } from '@/lib/projectMath';
 import { buildWeavingTreadlingPlan, formatRepeats } from '@/lib/threadingRepeats';
+import { buildCompactDraftSnapshot } from '@/lib/compactDraftSnapshot';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
 import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 
@@ -157,6 +158,8 @@ export default function WeavingCompanion({ demoMode = false }) {
     : null;
   const lengthInfo = lengthNeeded({
     plannedLength: draft.planned_length,
+    startFringe: draft.outer_fringe_start,
+    endFringe: draft.outer_fringe_end,
     fringe: draft.fringe,
     loomWaste: draft.loom_waste,
     takeUp: draft.take_up,
@@ -240,7 +243,7 @@ export default function WeavingCompanion({ demoMode = false }) {
         reed_length: draft.reed_length || null,
         total_picks: plannedTotalPicks || null,
         yarn_details: draft.yarn_details || [],
-        draft_snapshot: draft,
+        draft_snapshot: buildCompactDraftSnapshot(draft),
       };
 
       const saveCompleted = async () => {
@@ -643,7 +646,7 @@ export default function WeavingCompanion({ demoMode = false }) {
 
           {/* Only non-collapsible box in Weaving Companion: supports Pin while scrolling */}
           {showTreadlingColumn && (
-            <aside className={`order-1 md:order-2 min-w-0 ${pinTreadlingColumn ? 'sticky top-4 z-30' : 'relative z-10'}`}>
+            <aside className={`order-1 md:order-2 min-w-0 ${pinTreadlingColumn ? 'sticky top-9 z-30' : 'relative z-10'}`}>
               <TreadlingWeftColumn
                 draft={draft}
                 picks={picks}

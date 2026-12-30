@@ -22,7 +22,15 @@ import {
 import YarnBallIcon from '@/components/icons/YarnBallIcon';
 import ProfileMenu from '@/components/account/ProfileMenu';
 import { exportDraftPng } from '@/lib/exportDraftPng';
+import DraftPreviewCanvas from '@/components/library/DraftPreviewCanvas';
+import {
+  buildCompactDraftSnapshot,
+  expandDraftSnapshot,
+  extractLegacyPreviewUrl,
+  hasDraftGridData,
+} from '@/lib/compactDraftSnapshot';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 import {
   METERS_PER_YARD,
   computeActualYarnAmounts,
@@ -48,9 +56,13 @@ function projectNotesFromSource(d = {}) {
     reed_dpi: d.reed_dpi || '',
     reed_length: d.reed_length != null ? String(d.reed_length) : '',
     double_width: Boolean(d.double_width),
+    fold_side: d.fold_side === 'right' ? 'right' : 'left',
+    cell_display_mode: d.cell_display_mode || 'box',
     planned_width: d.planned_width || '',
     planned_length: d.planned_length || '',
     fringe: d.fringe != null ? String(d.fringe) : '',
+    outer_fringe_start: d.outer_fringe_start != null ? String(d.outer_fringe_start) : '',
+    outer_fringe_end: d.outer_fringe_end != null ? String(d.outer_fringe_end) : '',
     loom_waste: d.loom_waste || '',
     take_up: d.take_up || '',
     threading_repeats: d.threading_repeats || '',
@@ -59,6 +71,10 @@ function projectNotesFromSource(d = {}) {
     non_repeated_warp_ends: d.non_repeated_warp_ends != null ? String(d.non_repeated_warp_ends) : '',
     treadling_repeats: d.treadling_repeats || '',
     treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
+    multi_project_enabled: Boolean(d.multi_project_enabled),
+    divider_mode: d.divider_mode || 'fixed',
+    divider_length: d.divider_length != null ? String(d.divider_length) : '',
+    warp_projects: Array.isArray(d.warp_projects) ? d.warp_projects : [],
     units: d.units || 'in',
     take_up_mode: d.take_up_mode || 'percent',
     yarn_details: d.yarn_details || [],
@@ -82,9 +98,7 @@ export default function CompletedProject() {
   const [actualUsageEdits, setActualUsageEdits] = useState({});
   const [usageUnitMode, setUsageUnitMode] = useState('length');
   const hydratedUnitProjectRef = useRef(null);
-  const [pngUrl, setPngUrl] = useState('');
-  const [pngBlob, setPngBlob] = useState(null);
-  const [renderingPng, setRenderingPng] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
 
   useEffect(() => {
     if (!location.state?.justCompleted) return;
@@ -125,7 +139,25 @@ export default function CompletedProject() {
     enabled: canLoad,
   });
 
-  const draft = liveDraft || project?.draft_snapshot || location.state?.draft || null;
+  const rawSnapshot = project?.draft_snapshot || null;
+  const rawDraft =
+    (hasDraftGridData(rawSnapshot) ? rawSnapshot : null) ||
+    liveDraft ||
+    rawSnapshot ||
+    location.state?.draft ||
+    null;
+
+  const draft = useMemo(() => {
+    if (!rawDraft) return null;
+    return expandDraftSnapshot(rawDraft) || rawDraft;
+  }, [rawDraft]);
+
+  const legacyPngUrl = useMemo(
+    () => extractLegacyPreviewUrl(project, rawSnapshot),
+    [project, rawSnapshot]
+  );
+
+  const canRenderDraftSheet = Boolean(expandDraftSnapshot(draft));
 
   const units = draft?.units || project?.units || 'in';
   const isMetric = units === 'cm';
@@ -204,6 +236,8 @@ export default function CompletedProject() {
     () =>
       lengthNeeded({
         plannedLength: projectNotes.planned_length,
+        startFringe: projectNotes.outer_fringe_start,
+        endFringe: projectNotes.outer_fringe_end,
         fringe: projectNotes.fringe,
         loomWaste: projectNotes.loom_waste,
         takeUp: projectNotes.take_up,
@@ -414,79 +448,23 @@ export default function CompletedProject() {
   };
 
   const withCompletedSnapshotExtras = (extras) => {
-    const baseSnapshot = project?.draft_snapshot || draft;
-    if (!baseSnapshot || typeof baseSnapshot !== 'object') return undefined;
+    const baseSource =
+      (hasDraftGridData(project?.draft_snapshot) ? project.draft_snapshot : null) ||
+      draft ||
+      project?.draft_snapshot;
+    if (!baseSource || typeof baseSource !== 'object') return undefined;
     const prevExtras =
-      baseSnapshot._completed_extras && typeof baseSnapshot._completed_extras === 'object'
-        ? baseSnapshot._completed_extras
-        : {};
-    return {
-      ...baseSnapshot,
-      _completed_extras: {
-        ...prevExtras,
-        ...extras,
-      },
-    };
+      project?.draft_snapshot?._completed_extras &&
+      typeof project.draft_snapshot._completed_extras === 'object'
+        ? project.draft_snapshot._completed_extras
+        : baseSource._completed_extras && typeof baseSource._completed_extras === 'object'
+          ? baseSource._completed_extras
+          : {};
+    return buildCompactDraftSnapshot(baseSource, {
+      ...prevExtras,
+      ...extras,
+    });
   };
-
-  // Generate draft PNG preview using the exact same renderer as Draft Editor PNG export
-  useEffect(() => {
-    if (!draft) return undefined;
-    let active = true;
-    let objectUrl = '';
-    setRenderingPng(true);
-
-    const autoBrackets = threading?.fromBrackets ? [] : (threading?.brackets || []);
-    const threadingBrackets = [
-      ...autoBrackets,
-      ...(draft.threading_brackets || []),
-    ];
-
-    exportDraftPng({
-      draft: {
-        shafts: draft.shafts || 4,
-        treadles: draft.treadles || 6,
-        warpEnds: draft.warp_ends || (draft.warp_colors?.length || 24),
-        weftPicks: draft.weft_picks || (draft.weft_colors?.length || 24),
-        threading: draft.threading || [],
-        tieUp: draft.tie_up || [],
-        tieUpStates: draft.countermarch_tie_up || [],
-        treadling: draft.treadling || [],
-        warpColors: draft.warp_colors || [],
-        weftColors: draft.weft_colors || [],
-        treadleLayers: draft.treadle_layers || [],
-      },
-      title: draft.title || project?.draft_title || 'Completed Draft',
-      notes: draft.notes || '',
-      projectNotes,
-      stash,
-      sinkingShaft: !!draft.sinking_shaft,
-      countermarch: !!draft.countermarch,
-      multipleTreadles: !!draft.multiple_treadles && !draft.countermarch,
-      doubleWidth: Boolean(draft.double_width ?? projectNotes?.double_width),
-      foldSide: draft.fold_side === 'right' ? 'right' : 'left',
-      threadingBrackets,
-      treadlingBrackets: draft.treadling_brackets || [],
-      treadlingRepeatParts: treadling,
-    })
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPngBlob(blob);
-        setPngUrl(objectUrl);
-      })
-      .catch(() => {
-        // Fallback silently if canvas cannot encode
-      })
-      .finally(() => {
-        if (active) setRenderingPng(false);
-      });
-
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [draft, project?.draft_title, projectNotes, stash, threading, treadling]);
 
   const saveNoteCardMutation = useMutation({
     mutationFn: () => {
@@ -589,20 +567,75 @@ export default function CompletedProject() {
     },
   });
 
-  const handleDownloadPng = () => {
-    if (!pngBlob) return;
-    const safeName = (draft?.title || project?.draft_title || 'completed_draft')
-      .trim()
-      .replace(/[^\w-]+/g, '_');
-    const url = URL.createObjectURL(pngBlob);
-    const link = document.createElement('a');
-    link.download = `${safeName}.png`;
-    link.href = url;
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  const handleDownloadPng = async () => {
+    if (!canRenderDraftSheet || !draft || exportingPng) return;
+    setExportingPng(true);
+    try {
+      const autoBrackets = threading?.fromBrackets ? [] : (threading?.brackets || []);
+      const threadingBrackets = [
+        ...autoBrackets,
+        ...(draft.threading_brackets || []),
+      ];
+
+      const blob = await exportDraftPng({
+        draft: {
+          shafts: draft.shafts || 4,
+          treadles: draft.treadles || 6,
+          warpEnds: draft.warp_ends || (draft.warp_colors?.length || 24),
+          weftPicks: draft.weft_picks || (draft.weft_colors?.length || 24),
+          threading: draft.threading || [],
+          tieUp: draft.tie_up || [],
+          tieUpStates: draft.countermarch_tie_up || [],
+          treadling: draft.treadling || [],
+          warpColors: draft.warp_colors || [],
+          weftColors: draft.weft_colors || [],
+          treadleLayers: draft.treadle_layers || [],
+        },
+        title: draft.title || project?.draft_title || 'Completed Draft',
+        notes: draft.notes || '',
+        projectNotes,
+        stash,
+        sinkingShaft: !!draft.sinking_shaft,
+        countermarch: !!draft.countermarch,
+        multipleTreadles: !!draft.multiple_treadles && !draft.countermarch,
+        doubleWidth: Boolean(draft.double_width ?? projectNotes?.double_width),
+        foldSide: draft.fold_side === 'right' ? 'right' : 'left',
+        threadingBrackets,
+        treadlingBrackets: draft.treadling_brackets || [],
+        treadlingRepeatParts: treadling,
+      });
+
+      const safeName = (draft?.title || project?.draft_title || 'completed_draft')
+        .trim()
+        .replace(/[^\w-]+/g, '_');
+      const filename = `${safeName}.png`;
+
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          toast.success('PNG exported');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast.success('PNG exported');
+    } catch {
+      toast.error('Could not generate PNG download.');
+    } finally {
+      setExportingPng(false);
+    }
   };
 
   if (loadingProject && !project) {
@@ -678,53 +711,48 @@ export default function CompletedProject() {
           </div>
         </header>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+          <ManilaFolderTab>Draft Pattern Sheet</ManilaFolderTab>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div>
-              <h2 className="font-heading text-lg text-foreground">Draft Pattern Sheet</h2>
-              <p className="font-body text-xs text-muted-foreground">
-                PNG draft preview generated directly from your saved draft.
-              </p>
-            </div>
+            <p className="font-body text-xs text-muted-foreground">
+              {canRenderDraftSheet
+                ? 'Crisp draft preview rendered on demand from compact saved draft data.'
+                : legacyPngUrl
+                  ? 'Showing legacy preview image (save note card to upgrade to compact draft data).'
+                  : 'Draft preview from your completed weave.'}
+            </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={!pngBlob}
+              disabled={!canRenderDraftSheet || exportingPng}
               onClick={handleDownloadPng}
-              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap"
+              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap ml-auto"
             >
-              <Download className="h-3.5 w-3.5" /> Download PNG
+              {exportingPng ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {exportingPng ? 'Preparing PNG…' : 'Download PNG'}
             </Button>
           </div>
 
-          {renderingPng && !pngUrl ? (
-            <div className="py-6">
-              <LoomSquirrelLoader size="md" label="Rendering draft PNG preview..." />
-            </div>
-          ) : pngUrl ? (
-            <div className="overflow-auto rounded-xl border border-border bg-white p-3">
-              <img
-                src={pngUrl}
-                alt={`${draft?.title || project.draft_title || 'Draft'} pattern preview`}
-                className="mx-auto max-w-full h-auto"
-              />
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Draft preview is unavailable because the underlying draft snapshot was not found.
-            </p>
-          )}
+          <DraftPreviewCanvas
+            source={draft || rawSnapshot}
+            project={project}
+            legacyPngUrl={legacyPngUrl}
+            alt={`${draft?.title || project.draft_title || 'Draft'} pattern preview`}
+            compact={false}
+          />
         </section>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+          <ManilaFolderTab>Wet-Finishing &amp; Take-Up Note Card</ManilaFolderTab>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-            <div>
-              <h2 className="font-heading text-lg text-foreground">Wet-Finishing &amp; Take-Up Note Card</h2>
-              <p className="font-body text-xs text-muted-foreground">
-                Record off-the-loom (pre-wet finish) and wet-finished dimensions to separate loom take-up from wet-finishing shrinkage.
-              </p>
-            </div>
+            <p className="font-body text-xs text-muted-foreground">
+              Record off-the-loom (pre-wet finish) and wet-finished dimensions to separate loom take-up from wet-finishing shrinkage.
+            </p>
             <Button
               type="button"
               size="sm"
@@ -1004,16 +1032,14 @@ export default function CompletedProject() {
           </div>
         </section>
 
-        <section className="manila-folder rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 space-y-4">
+          <ManilaFolderTab icon={<YarnBallIcon className="h-3.5 w-3.5" />}>
+            Yarn Stash Deduction
+          </ManilaFolderTab>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-            <div>
-              <h2 className="font-heading text-lg text-foreground flex items-center gap-2">
-                <YarnBallIcon className="h-4 w-4 text-primary" /> Yarn Stash Deduction
-              </h2>
-              <p className="font-body text-xs text-muted-foreground">
-                Pre-filled with calculated {usageUnitMode === 'grams' ? 'grams' : (isMetric ? 'meters' : 'yards')}. Switch units or edit Actual Used before updating your Yarn Stash.
-              </p>
-            </div>
+            <p className="font-body text-xs text-muted-foreground">
+              Pre-filled with calculated {usageUnitMode === 'grams' ? 'grams' : (isMetric ? 'meters' : 'yards')}. Switch units or edit Actual Used before updating your Yarn Stash.
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <div
                 className="inline-flex items-center rounded-full border border-border bg-background p-0.5"

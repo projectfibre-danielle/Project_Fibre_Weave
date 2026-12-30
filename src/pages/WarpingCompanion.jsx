@@ -17,7 +17,7 @@ import useCompanionSession from '@/hooks/useCompanionSession';
 import useSessionCollapse from '@/hooks/useSessionCollapse';
 import { useTryDraft } from '@/lib/TryDraftContext';
 import { computeShaftHeddlesPlan, threadingOrder, yarnNameFor } from '@/lib/companionPlans';
-import { CM_PER_METER, INCHES_PER_YARD, computeMultiProjectPlan, formatLength, formatMeters, lengthNeeded } from '@/lib/projectMath';
+import { CM_PER_METER, INCHES_PER_YARD, computeMultiProjectPlan, formatLength, formatMeters, lengthNeeded, resolveStartEndFringe } from '@/lib/projectMath';
 import { buildWarpingThreadingPlan, planFromThreadingBrackets, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import DraftImage from '@/components/companion/DraftImage';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
@@ -240,8 +240,11 @@ export default function WarpingCompanion({ demoMode = false }) {
         units,
       })
     : null;
+  const resolvedFringe = resolveStartEndFringe(draft);
   const lengthInfo = multiPlan?.lengthInfo || lengthNeeded({
     plannedLength: draft.planned_length,
+    startFringe: draft.outer_fringe_start,
+    endFringe: draft.outer_fringe_end,
     fringe: draft.fringe,
     loomWaste: draft.loom_waste,
     takeUp: draft.take_up,
@@ -579,7 +582,7 @@ export default function WarpingCompanion({ demoMode = false }) {
           onToggleCollapse={() => toggleSection('tieUpPlan')}
         />
 
-        {(draft.planned_width || draft.planned_length || draft.fringe || lengthInfo) && (
+        {(draft.planned_width || draft.planned_length || resolvedFringe.hasExplicit || resolvedFringe.fringeTotal > 0 || lengthInfo) && (
           <CompanionSection
             title="Project details"
             collapsedSummary={totalLengthText || (draft.planned_width ? `Width: ${draft.planned_width} ${units === 'cm' ? 'cm' : 'in'}` : null)}
@@ -594,8 +597,11 @@ export default function WarpingCompanion({ demoMode = false }) {
             {draft.planned_length && (
               <p>Needed finished length: {draft.planned_length} {units === 'cm' ? 'cm' : 'in'}</p>
             )}
-            {draft.fringe && (
-              <p>Fringe (each end): {draft.fringe} {units === 'cm' ? 'cm' : 'in'}</p>
+            {(resolvedFringe.hasExplicit || resolvedFringe.fringeTotal > 0) && (
+              <>
+                <p>Start fringe: {resolvedFringe.startFringe} {units === 'cm' ? 'cm' : 'in'}</p>
+                <p>End fringe: {resolvedFringe.endFringe} {units === 'cm' ? 'cm' : 'in'}</p>
+              </>
             )}
             {totalLengthText && (
               <p className="font-medium text-foreground">Total length: {totalLengthText}</p>

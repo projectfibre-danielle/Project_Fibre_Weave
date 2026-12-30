@@ -2,6 +2,7 @@ import React from 'react';
 import { Pin } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import CollapseToggleButton from '@/components/companion/CollapseToggleButton';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 import { canCollapseCompanionBox } from '@/hooks/useSessionCollapse';
 
 export { canCollapseCompanionBox };
@@ -14,7 +15,6 @@ export { canCollapseCompanionBox };
  */
 export default function CompanionSection({
   title,
-  titleClassName = 'font-heading text-lg font-bold text-foreground',
   subtitle = null,
   keepSubtitleWhenPinned = false,
   collapsedSummary = null,
@@ -30,7 +30,7 @@ export default function CompanionSection({
   ariaLabel,
   className = '',
   bodyClassName = '',
-  stickyTopClassName = 'top-4',
+  stickyTopClassName = 'top-9',
   wrapSticky = true,
   children,
 }) {
@@ -38,36 +38,42 @@ export default function CompanionSection({
   const isCollapsed = collapsible ? Boolean(collapsed) : false;
   const isPinned = Boolean(pinnable && pinned);
   const titleText = typeof title === 'string' ? title : ariaLabel || 'section';
+  const hasHeaderMeta =
+    (isCollapsed && collapsedSummary) ||
+    (!isCollapsed && (!isPinned || keepSubtitleWhenPinned) && subtitle);
 
   const sectionNode = (
     <section
       aria-label={ariaLabel || (typeof title === 'string' ? title : undefined)}
-      className={`manila-folder min-w-0 rounded-2xl border bg-card transition-shadow ${
+      className={`manila-folder manila-folder-titled min-w-0 rounded-2xl border bg-card transition-shadow ${
         isPinned
           ? 'companion-pinned relative z-30 border-primary/45 p-3 shadow-md ring-1 ring-primary/20 md:p-3.5'
           : 'relative z-0 border-border p-4 shadow-sm'
       } ${className}`}
     >
+      <ManilaFolderTab>{title}</ManilaFolderTab>
+
       <div
-        className={`flex flex-wrap items-start justify-between gap-2 ${
+        className={`flex flex-wrap items-center justify-between gap-2 ${
           isCollapsed ? '' : isPinned ? 'mb-2' : 'mb-3'
         }`}
       >
         <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h2 className={titleClassName}>{title}</h2>
-            {isCollapsed && collapsedSummary && (
-              <span className="font-body text-xs text-muted-foreground tabular-nums">
-                {collapsedSummary}
-              </span>
-            )}
-          </div>
-          {!isCollapsed && (!isPinned || keepSubtitleWhenPinned) && subtitle && (
-            <div className="text-xs text-muted-foreground">{subtitle}</div>
-          )}
+          {hasHeaderMeta ? (
+            <>
+              {isCollapsed && collapsedSummary && (
+                <span className="font-body text-xs font-medium text-muted-foreground tabular-nums">
+                  {collapsedSummary}
+                </span>
+              )}
+              {!isCollapsed && (!isPinned || keepSubtitleWhenPinned) && subtitle && (
+                <div className="text-xs text-muted-foreground">{subtitle}</div>
+              )}
+            </>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
           {!isCollapsed && headerExtra}
 
           {pinnable && onPinnedChange ? (

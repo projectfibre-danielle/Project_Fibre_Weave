@@ -1,16 +1,15 @@
 import React from 'react';
 import {
-  DIVIDER_MODE_LABELS,
   computeMultiProjectPlan,
   formatLength,
   formatMeters,
   lengthNeeded,
   projectLengthBreakdown,
+  resolveStartEndFringe,
   stashGramsNeeded,
   totalPicksNeeded,
   treadlingRepeatPlan,
   unitLabel,
-  yarnSpec,
   yarnUsage,
 } from '@/lib/projectMath';
 import { getRepeatDisplayValue, threadingRepeatPlan } from '@/lib/threadingRepeats';
@@ -25,26 +24,11 @@ import {
 import { APP_VERSION } from '@/lib/appVersion';
 
 function formatSpacingFormula(multiPlan, unitShort) {
-  const parts = [
-    `Start ${multiPlan.outerStart.toFixed(1)} ${unitShort}`,
-    `End ${multiPlan.outerEnd.toFixed(1)} ${unitShort}`,
-  ];
-  if (multiPlan.dividerMode === 'none') {
-    parts.push('No divider between pieces');
-  } else if (multiPlan.dividerMode === 'fixed') {
-    parts.push(
-      `${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × ${multiPlan.dividerBase.toFixed(1)} ${unitShort} gap`
-    );
-  } else if (multiPlan.dividerMode === 'cut_fringe') {
-    parts.push(
-      `${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × (${multiPlan.dividerBase.toFixed(1)} ${unitShort} × 2)`
-    );
-  } else {
-    parts.push(
-      `${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'} × (${multiPlan.dividerBase.toFixed(1)} ${unitShort} × ${multiPlan.dividerMultiplier})`
-    );
-  }
-  return parts.join(' + ');
+  return [
+    `Start fringe ${multiPlan.outerStart.toFixed(1)} ${unitShort}`,
+    `End fringe ${multiPlan.outerEnd.toFixed(1)} ${unitShort}`,
+    `${multiPlan.seamCount} between-project gap${multiPlan.seamCount === 1 ? '' : 's'} × ${multiPlan.fixedGapLength.toFixed(1)} ${unitShort}`,
+  ].join(' + ');
 }
 
 function getSleyText(sley, epi, isMetric) {
@@ -141,11 +125,6 @@ function YarnsSection({ yarns, projectNotes, stash, isMetric }) {
               const targetColor = normalizeYarnColor(row.color);
               const detail =
                 details.find((item) => normalizeYarnColor(item.color) === targetColor) || {};
-              const spec = yarnSpec({
-                wpi: detail.wpi,
-                fiber: detail.fiber,
-                construction: detail.construction,
-              });
               const stashItem = detail.stash_id
                 ? (stash || []).find((entry) => entry.id === detail.stash_id)
                 : null;
@@ -174,9 +153,6 @@ function YarnsSection({ yarns, projectNotes, stash, isMetric }) {
                       <span className="font-medium text-[#2d1f3d]">
                         {detail.name || row.color}
                       </span>
-                      {spec && (
-                        <span className="text-[10px] text-[#6d5366]">{spec.label}</span>
-                      )}
                     </div>
                   </td>
                   <td className="py-1.5 px-2 capitalize text-[#5f4759]">{row.usage}</td>
@@ -250,8 +226,11 @@ export default function WarpPrintLayout({
   const draftSett = normalizeSettConfig(projectNotes.sett_config);
   const hasDraftSett = draftSett.warpSett.length > 0 || draftSett.weftSett.length > 0;
 
+  const resolvedSingleFringe = resolveStartEndFringe(projectNotes);
   const singleLength = lengthNeeded({
     plannedLength: projectNotes.planned_length,
+    startFringe: projectNotes.outer_fringe_start,
+    endFringe: projectNotes.outer_fringe_end,
     fringe: projectNotes.fringe,
     loomWaste: projectNotes.loom_waste,
     takeUp: projectNotes.take_up,
@@ -387,13 +366,12 @@ export default function WarpPrintLayout({
               value={projectNotes.planned_length ? `${projectNotes.planned_length} ${unitShort}` : ''}
             />
             <SpecCell
-              label="Fringe (each end)"
-              value={
-                projectNotes.fringe !== '' && projectNotes.fringe != null
-                  ? `${projectNotes.fringe} ${unitShort}`
-                  : ''
-              }
-              note={singleLength ? `Total fringe: ${formatLength(singleLength.fringeTotal, units)} (×2)` : null}
+              label="Start fringe"
+              value={resolvedSingleFringe.startFringe > 0 ? `${resolvedSingleFringe.startFringe} ${unitShort}` : '0'}
+            />
+            <SpecCell
+              label="End fringe"
+              value={resolvedSingleFringe.endFringe > 0 ? `${resolvedSingleFringe.endFringe} ${unitShort}` : '0'}
             />
             <SpecCell
               label="Est. Loom Waste"
@@ -502,7 +480,7 @@ export default function WarpPrintLayout({
   const weftShareUnit = isMetric ? 'm' : 'yd';
   const spacingFormula = formatSpacingFormula(multiPlan, unitShort);
   const warpEquation = multiPlan.hasAnyLength
-    ? `Woven ${multiPlan.totalWoven.toFixed(1)} + Take-up ${multiPlan.totalTakeUp.toFixed(1)} + Outer fringe ${multiPlan.outerFringeTotal.toFixed(1)} + Dividers ${multiPlan.dividerTotal.toFixed(1)} + Waste ${multiPlan.waste.toFixed(1)} = ${multiPlan.totalWarpLength.toFixed(1)} ${unitShort}`
+    ? `Woven ${multiPlan.totalWoven.toFixed(1)} + Take-up ${multiPlan.totalTakeUp.toFixed(1)} + Fringe ${multiPlan.outerFringeTotal.toFixed(1)} + Gaps ${multiPlan.dividerTotal.toFixed(1)} + Waste ${multiPlan.waste.toFixed(1)} = ${multiPlan.totalWarpLength.toFixed(1)} ${unitShort}`
     : 'Enter finished lengths for your projects to calculate total warp length.';
 
   return (
@@ -513,7 +491,7 @@ export default function WarpPrintLayout({
           title={title}
           eyebrow="Multi-Project Warp · Master Sheet"
           pageLabel="Master Sheet"
-          subtitle={`${multiPlan.projectCount} project${multiPlan.projectCount === 1 ? '' : 's'} · ${multiPlan.totalPieces} total piece${multiPlan.totalPieces === 1 ? '' : 's'} · ${multiPlan.seamCount} seam${multiPlan.seamCount === 1 ? '' : 's'}`}
+          subtitle={`${multiPlan.projectCount} project type${multiPlan.projectCount === 1 ? '' : 's'} · ${multiPlan.totalPieces} total item${multiPlan.totalPieces === 1 ? '' : 's'} · ${multiPlan.seamCount} gap${multiPlan.seamCount === 1 ? '' : 's'}`}
           printDate={printDate}
           isMetric={isMetric}
         />
@@ -581,7 +559,7 @@ export default function WarpPrintLayout({
               label="Total Warp Length"
               value={multiPlan.hasAnyLength ? formatLength(multiPlan.totalWarpLength, units) : '—'}
               highlight
-              note="All projects + spacing + waste"
+              note="All projects + gaps + waste"
             />
             <SpecCell
               label="Woven + Take-Up"
@@ -589,38 +567,41 @@ export default function WarpPrintLayout({
               note={`${multiPlan.totalWoven.toFixed(1)} woven + ${multiPlan.totalTakeUp.toFixed(1)} take-up`}
             />
             <SpecCell
-              label="Fringe & Dividers"
+              label="Fringe & Gaps"
               value={formatLength(multiPlan.outerFringeTotal + multiPlan.dividerTotal, units)}
-              note={`${multiPlan.outerFringeTotal.toFixed(1)} outer + ${multiPlan.dividerTotal.toFixed(1)} seams`}
+              note={`${multiPlan.outerFringeTotal.toFixed(1)} fringe + ${multiPlan.dividerTotal.toFixed(1)} gaps`}
             />
             <SpecCell
               label="Grand Total Picks"
               value={multiPlan.grandTotalPicks ? `${multiPlan.grandTotalPicks.toLocaleString()} picks` : '—'}
-              note={`${DIVIDER_MODE_LABELS[multiPlan.dividerMode] || multiPlan.dividerMode}`}
+              note={`Fixed gap: ${formatLength(multiPlan.fixedGapLength, units)}`}
             />
           </div>
 
           <p className="mt-2 text-[11px] text-[#4c3446] tabular-nums">{warpEquation}</p>
-          <p className="text-[11px] text-[#6d5366] tabular-nums">Spacing: {spacingFormula}</p>
+          <p className="text-[11px] text-[#6d5366] tabular-nums">Spacing: {spacingFormula} (no fixed gap at warp start or end)</p>
 
           {/* Visual warp sequence strip */}
           <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] tabular-nums">
             <span className="rounded border border-[#d8c4d0] bg-[#f7eff4] px-1.5 py-0.5 text-[#5f4759]">
-              Start {multiPlan.outerStart.toFixed(1)} {unitShort}
+              Start fringe {multiPlan.outerStart.toFixed(1)} {unitShort}
             </span>
             {multiPlan.projects.map((p, idx) => (
               <React.Fragment key={`print-seq-${p.id}`}>
                 <span className="text-[#8a7080]">→</span>
                 <span className="rounded border border-[#2d1f3d]/35 bg-white px-2 py-0.5 font-semibold text-[#2d1f3d]">
                   {p.quantity}× {p.name}
+                  {p.internalSeams > 0 && multiPlan.fixedGapLength > 0
+                    ? ` (+${p.internalSeams} internal gap${p.internalSeams === 1 ? '' : 's'})`
+                    : ''}
                 </span>
                 {idx < multiPlan.projects.length - 1 && (
                   <>
                     <span className="text-[#8a7080]">→</span>
                     <span className="rounded border border-[#d8c4d0] bg-[#f7eff4] px-1.5 py-0.5 text-[#5f4759]">
-                      {multiPlan.dividerPerSeam > 0
-                        ? `${multiPlan.dividerPerSeam.toFixed(1)} ${unitShort} seam`
-                        : 'cut'}
+                      {multiPlan.fixedGapLength > 0
+                        ? `${multiPlan.fixedGapLength.toFixed(1)} ${unitShort} gap`
+                        : '0 gap'}
                     </span>
                   </>
                 )}
@@ -628,22 +609,22 @@ export default function WarpPrintLayout({
             ))}
             <span className="text-[#8a7080]">→</span>
             <span className="rounded border border-[#d8c4d0] bg-[#f7eff4] px-1.5 py-0.5 text-[#5f4759]">
-              End {multiPlan.outerEnd.toFixed(1)} {unitShort}
+              End fringe {multiPlan.outerEnd.toFixed(1)} {unitShort}
             </span>
           </div>
         </section>
 
-        {/* Projects Overview Table */}
+        {/* Project Types Overview Table */}
         <section className="mt-4">
           <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#5f4759] mb-1.5">
-            Project Sequence Overview (Each Project Prints on Its Own Sheet)
+            Project Sequence Overview (Each Project Type Prints on Its Own Sheet)
           </h2>
           <div className="overflow-hidden rounded-lg border border-[#d8c4d0]">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-[#f5ecf1] text-[#4c3446] text-[10px] uppercase tracking-wider">
                   <th className="py-1.5 px-2 text-left font-semibold">#</th>
-                  <th className="py-1.5 px-2 text-left font-semibold">Project</th>
+                  <th className="py-1.5 px-2 text-left font-semibold">Project type</th>
                   <th className="py-1.5 px-2 text-center font-semibold">Qty</th>
                   <th className="py-1.5 px-2 text-right font-semibold">Each</th>
                   <th className="py-1.5 px-2 text-right font-semibold">{settWeftLabel}</th>
@@ -811,8 +792,8 @@ export default function WarpPrintLayout({
                   value={p.hasLength ? formatLength(p.totalWovenWithTakeUp, units) : '—'}
                   highlight
                   note={
-                    p.internalSeams > 0 && multiPlan.dividerPerSeam > 0
-                      ? `+ ${formatLength(p.internalDividerTotal, units)} internal divider${p.internalSeams === 1 ? '' : 's'} (${p.internalSeams} seam${p.internalSeams === 1 ? '' : 's'})`
+                    p.internalSeams > 0 && multiPlan.fixedGapLength > 0
+                      ? `+ ${formatLength(p.internalDividerTotal, units)} internal gap${p.internalSeams === 1 ? '' : 's'} (${p.internalSeams} × ${formatLength(multiPlan.fixedGapLength, units)})`
                       : null
                   }
                 />
@@ -857,18 +838,18 @@ export default function WarpPrintLayout({
                   <span className="text-[#6d5366]">Space before project: </span>
                   <strong className="text-[#2d1f3d]">{formatLength(p.spaceBefore, units)}</strong>
                   <span className="text-[10px] text-[#6d5366] block">
-                    {idx === 0 ? 'Outer start fringe' : `Between-project (${DIVIDER_MODE_LABELS[multiPlan.dividerMode]})`}
+                    {idx === 0 ? 'Start fringe (no fixed gap at start)' : 'Fixed gap between projects'}
                   </span>
                 </div>
                 <div>
                   <span className="text-[#6d5366]">Between copies (×{p.quantity}): </span>
                   <strong className="text-[#2d1f3d]">
-                    {p.internalSeams > 0 ? formatLength(multiPlan.dividerPerSeam, units) : '—'}
+                    {p.internalSeams > 0 ? formatLength(multiPlan.fixedGapLength, units) : '—'}
                   </strong>
                   <span className="text-[10px] text-[#6d5366] block">
                     {p.internalSeams > 0
-                      ? `${p.internalSeams} internal seam${p.internalSeams === 1 ? '' : 's'} = ${formatLength(p.internalDividerTotal, units)}`
-                      : 'Single piece'}
+                      ? `${p.internalSeams} between-item gap${p.internalSeams === 1 ? '' : 's'} = ${formatLength(p.internalDividerTotal, units)}`
+                      : 'Single item'}
                   </span>
                 </div>
                 <div>
@@ -876,8 +857,8 @@ export default function WarpPrintLayout({
                   <strong className="text-[#2d1f3d]">{formatLength(p.spaceAfter, units)}</strong>
                   <span className="text-[10px] text-[#6d5366] block">
                     {idx === multiPlan.projects.length - 1
-                      ? 'Outer end fringe'
-                      : `Between-project (${DIVIDER_MODE_LABELS[multiPlan.dividerMode]})`}
+                      ? 'End fringe (no fixed gap at end)'
+                      : 'Fixed gap between projects'}
                   </span>
                 </div>
               </div>

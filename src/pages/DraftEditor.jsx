@@ -12,14 +12,12 @@ import pasteDraftPattern from '@/lib/pasteDraftPattern';
 import { draftFromText } from '@/lib/draftFile';
 import { exportDraftPng } from '@/lib/exportDraftPng';
 import { normalizeTreadleLayers } from '@/lib/drawdown';
-import ColorPicker from '@/components/weaving/ColorPicker';
-import PaletteManager from '@/components/weaving/PaletteManager';
+import EditorToolsBar from '@/components/weaving/EditorToolsBar';
 import { ombreColors, marledColors, parseYarnEffect, normalizeYarnColor } from '@/lib/yarnEffects';
 import ProjectNotesPanel from '@/components/weaving/ProjectNotesPanel';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import SavedDrafts from '@/components/weaving/SavedDrafts';
 import { Button } from '@/components/ui/button';
-import { Eraser, Pencil, Plus, Copy, ClipboardPaste, X, ZoomIn, ZoomOut, MousePointer2, Sparkles, Repeat, RotateCw, RotateCcw, FlipHorizontal2, Grid2X2 } from 'lucide-react';
+import { RotateCw, RotateCcw, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { buildDemoDraft } from '@/lib/demoDraft';
 import { useTryDraft } from '@/lib/TryDraftContext';
@@ -37,18 +35,20 @@ import {
 import { previewTurnedDimensions, turnDraftState } from '@/lib/turnDraft';
 import { mirrorDraftParts } from '@/lib/mirrorDraft';
 import { resizeDraftState, resizeWarpCount } from '@/lib/resizeDraft';
-import { computeMultiProjectPlan, lengthNeeded, normalizeWarpProjects, treadlingRepeatPlan } from '@/lib/projectMath';
+import {
+  computeMultiProjectPlan,
+  lengthNeeded,
+  migrateLegacyProjectNotes,
+  normalizeCellDisplayMode,
+  normalizeWarpProjects,
+  treadlingRepeatPlan,
+} from '@/lib/projectMath';
 import { createBracketId, threadingRepeatPlan } from '@/lib/threadingRepeats';
 import NewDraftModal from '@/components/weaving/NewDraftModal';
-import DrawMenu from '@/components/weaving/DrawMenu';
-import DraftFileMenu from '@/components/weaving/DraftFileMenu';
-import DraftHistory from '@/components/weaving/DraftHistory';
-import HelpDialog from '@/components/weaving/HelpDialog';
+import ExportPngDialog from '@/components/weaving/ExportPngDialog';
+import ManilaFolderTab from '@/components/ui/ManilaFolderTab';
 import { usePublishDiagnostics } from '@/lib/DiagnosticContext';
 import LoomSquirrelLoader from '@/components/weaving/LoomSquirrelLoader';
-import MultiTreadleToggle from '@/components/weaving/MultiTreadleToggle';
-import DoubleWidthToggle from '@/components/weaving/DoubleWidthToggle';
-import FoldSideToggle from '@/components/weaving/FoldSideToggle';
 
 const DEFAULT_WARP_COLOR = '#2d1f3d';
 const DEFAULT_WEFT_COLOR = '#e8b4c8';
@@ -76,46 +76,52 @@ const EMPTY_PROJECT_NOTES = {
   multi_project_enabled: false,
   outer_fringe_start: '',
   outer_fringe_end: '',
-  divider_mode: 'cut_fringe',
+  divider_mode: 'fixed',
   divider_length: '',
-  divider_multiplier: '2',
   warp_projects: [],
   sett_config: null,
+  cell_display_mode: 'box',
   yarn_details: [],
 };
 
+function moveArrayItem(list, fromIndex, toIndex) {
+  const next = list.slice();
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
 function projectNotesFromDraft(d) {
+  const migrated = migrateLegacyProjectNotes(d || {});
   return {
-    epi: d.epi || '',
-    ppi: d.ppi || '',
-    reed_dpi: d.reed_dpi || '',
-    reed_length: d.reed_length != null ? String(d.reed_length) : '',
-    double_width: Boolean(d.double_width),
-    fold_side: d.fold_side === 'right' ? 'right' : 'left',
-    planned_width: d.planned_width || '',
-    planned_length: d.planned_length || '',
-    fringe: d.fringe != null ? String(d.fringe) : '',
-    loom_waste: d.loom_waste || '',
-    take_up: d.take_up || '',
-    threading_repeats: d.threading_repeats || '',
-    threading_repeat_mode: d.threading_repeat_mode || 'auto',
-    custom_threading_repeat: d.custom_threading_repeat || '',
-    non_repeated_warp_ends: d.non_repeated_warp_ends != null ? String(d.non_repeated_warp_ends) : '',
-    treadling_repeats: d.treadling_repeats || '',
-    treadling_repeat_mode: d.treadling_repeat_mode || 'auto',
-    units: d.units || 'in',
-    take_up_mode: d.take_up_mode || 'percent',
-    multi_project_enabled: Boolean(d.multi_project_enabled),
-    outer_fringe_start: d.outer_fringe_start != null ? String(d.outer_fringe_start) : '',
-    outer_fringe_end: d.outer_fringe_end != null ? String(d.outer_fringe_end) : '',
-    divider_mode: ['none', 'fixed', 'cut_fringe', 'custom'].includes(d.divider_mode)
-      ? d.divider_mode
-      : 'cut_fringe',
-    divider_length: d.divider_length != null ? String(d.divider_length) : '',
-    divider_multiplier: d.divider_multiplier != null ? String(d.divider_multiplier) : '2',
-    warp_projects: normalizeWarpProjects(d.warp_projects),
-    sett_config: d.sett_config && typeof d.sett_config === 'object' ? normalizeSettConfig(d.sett_config) : null,
-    yarn_details: d.yarn_details || [],
+    epi: migrated.epi || '',
+    ppi: migrated.ppi || '',
+    reed_dpi: migrated.reed_dpi || '',
+    reed_length: migrated.reed_length != null ? String(migrated.reed_length) : '',
+    double_width: Boolean(migrated.double_width),
+    fold_side: migrated.fold_side === 'right' ? 'right' : 'left',
+    planned_width: migrated.planned_width || '',
+    planned_length: migrated.planned_length || '',
+    fringe: '',
+    loom_waste: migrated.loom_waste || '',
+    take_up: migrated.take_up || '',
+    threading_repeats: migrated.threading_repeats || '',
+    threading_repeat_mode: migrated.threading_repeat_mode || 'auto',
+    custom_threading_repeat: migrated.custom_threading_repeat || '',
+    non_repeated_warp_ends: migrated.non_repeated_warp_ends != null ? String(migrated.non_repeated_warp_ends) : '',
+    treadling_repeats: migrated.treadling_repeats || '',
+    treadling_repeat_mode: migrated.treadling_repeat_mode || 'auto',
+    units: migrated.units || 'in',
+    take_up_mode: migrated.take_up_mode || 'percent',
+    multi_project_enabled: Boolean(migrated.multi_project_enabled),
+    outer_fringe_start: migrated.outer_fringe_start != null ? String(migrated.outer_fringe_start) : '',
+    outer_fringe_end: migrated.outer_fringe_end != null ? String(migrated.outer_fringe_end) : '',
+    divider_mode: 'fixed',
+    divider_length: migrated.divider_length != null ? String(migrated.divider_length) : '',
+    warp_projects: normalizeWarpProjects(migrated.warp_projects),
+    sett_config: migrated.sett_config && typeof migrated.sett_config === 'object' ? normalizeSettConfig(migrated.sett_config) : null,
+    cell_display_mode: normalizeCellDisplayMode(migrated.cell_display_mode),
+    yarn_details: migrated.yarn_details || [],
   };
 }
 const ZOOM_LEVELS = [0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 1.75, 2];
@@ -151,12 +157,13 @@ function pointSequence(total) {
   return seq;
 }
 
-function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 24) {
+function buildInitialState(shafts = 4, treadles = 6, warpEnds = 24, weftPicks = 24, doubleWidth = false) {
   return {
     shafts,
     treadles,
     warpEnds,
     weftPicks,
+    doubleWidth: Boolean(doubleWidth),
     threading: createEmptyGrid(warpEnds, shafts),
     tieUp: createEmptyGrid(treadles, shafts),
     tieUpStates: createEmptyNumberGrid(treadles, shafts),
@@ -182,7 +189,16 @@ export default function DraftEditor({ demoMode = false }) {
     canUndo,
     canRedo,
     setState: setDraft,
-  } = useUndoRedo(initialDemo ? initialDemo.state : buildInitialState());
+  } = useUndoRedo(
+    initialDemo
+      ? {
+          ...initialDemo.state,
+          doubleWidth: Boolean(
+            initialDemo.projectNotes?.double_width ?? initialDemo.state?.doubleWidth
+          ),
+        }
+      : buildInitialState()
+  );
   const [title, setTitle] = useState(initialDemo ? initialDemo.title : 'Untitled Draft');
   const [notes, setNotes] = useState(initialDemo ? initialDemo.notes : '');
   const [projectNotes, setProjectNotes] = useState(
@@ -202,10 +218,56 @@ export default function DraftEditor({ demoMode = false }) {
   const [activePalette, setActivePalette] = useState(null);
   const [eraserMode, setEraserMode] = useState(false);
   const [yarnBrush, setYarnBrush] = useState(null); // { target, mode, colorA, colorB }
-  const [barMode, setBarMode] = useState('paint'); // 'paint' = drag to fill, 'picker' = tap an end for its own color
+  const [toolbarDock, setToolbarDock] = useState(() => {
+    if (demoMode || typeof window === 'undefined') return 'top';
+    try {
+      const saved = window.localStorage.getItem('pfw:editorToolbarDock');
+      return saved === 'left' || saved === 'right' ? saved : 'top';
+    } catch {
+      return 'top';
+    }
+  });
+  const [toolbarPinned, setToolbarPinned] = useState(() => {
+    if (demoMode || typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('pfw:editorToolbarPinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [zoom, setZoom] = useState(1);
   const cp = useCopyPaste();
   const [draftId, setDraftId] = useState(null);
+
+  const handleDockChange = useCallback(
+    (nextDock) => {
+      const safeDock = nextDock === 'left' || nextDock === 'right' ? nextDock : 'top';
+      setToolbarDock(safeDock);
+      if (!demoMode && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('pfw:editorToolbarDock', safeDock);
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+    },
+    [demoMode]
+  );
+
+  const handlePinnedChange = useCallback(
+    (nextPinned) => {
+      const boolVal = Boolean(nextPinned);
+      setToolbarPinned(boolVal);
+      if (!demoMode && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('pfw:editorToolbarPinned', String(boolVal));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+    },
+    [demoMode]
+  );
 
   usePublishDiagnostics({
     viewLabel: demoMode ? 'Draft Editor (Try It Out)' : 'Draft Editor',
@@ -221,7 +283,8 @@ export default function DraftEditor({ demoMode = false }) {
   const [turnDraftOpen, setTurnDraftOpen] = useState(false);
   const [mirrorDraftOpen, setMirrorDraftOpen] = useState(false);
   const [settModalOpen, setSettModalOpen] = useState(false);
-  const [settInitialPresetId, setSettInitialPresetId] = useState('');
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [isExportingPng, setIsExportingPng] = useState(false);
   const [settPresets, setSettPresets] = useState(() =>
     demoMode
       ? DEFAULT_DEMO_SETT_PRESETS.map((p) => normalizeSettPreset(p)).filter(Boolean)
@@ -469,10 +532,12 @@ export default function DraftEditor({ demoMode = false }) {
     setActiveWarpColor(fresh.state.warpColors[0] || DEFAULT_WARP_COLOR);
     setActiveWeftColor(fresh.state.weftColors[0] || DEFAULT_WEFT_COLOR);
     setSettPresets(DEFAULT_DEMO_SETT_PRESETS.map((p) => normalizeSettPreset(p)).filter(Boolean));
-    setSettInitialPresetId('');
     setSettModalOpen(false);
     setDemoResetKey((k) => k + 1);
-    setDraft(fresh.state);
+    setDraft({
+      ...fresh.state,
+      doubleWidth: Boolean(fresh.projectNotes?.double_width),
+    });
     toast.success('Demo sample reset');
   }, [cp, setDraft, tryDraft]);
 
@@ -606,11 +671,20 @@ export default function DraftEditor({ demoMode = false }) {
   );
 
   // Fast native Canvas 2D export so Firefox on Linux Mint & iOS tablets stay responsive
-  const handleDownload = async () => {
+  const handleOpenExportDialog = () => {
     if (demoMode) {
       toast.info('Exports are disabled in demo mode — sign in to export PNG or .wif files.');
       return;
     }
+    setExportDialogOpen(true);
+  };
+
+  const handleDownload = async ({ exportMode = 'draft_and_notes', noteSections } = {}) => {
+    if (demoMode) {
+      toast.info('Exports are disabled in demo mode — sign in to export PNG or .wif files.');
+      return;
+    }
+    setIsExportingPng(true);
     try {
       const blob = await exportDraftPng({
         draft,
@@ -626,6 +700,8 @@ export default function DraftEditor({ demoMode = false }) {
         threadingBrackets,
         treadlingBrackets: draft.treadlingBrackets || [],
         treadlingRepeatParts: treadlingParts,
+        exportMode,
+        noteSections,
       });
       const safeName = (title || 'draft').trim().replace(/[^\w-]+/g, '_') || 'draft';
       const filename = `${safeName}.png`;
@@ -634,6 +710,7 @@ export default function DraftEditor({ demoMode = false }) {
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: filename });
+          setExportDialogOpen(false);
           toast.success('PNG exported');
           return;
         } catch (err) {
@@ -650,9 +727,12 @@ export default function DraftEditor({ demoMode = false }) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setExportDialogOpen(false);
       toast.success('PNG exported');
     } catch {
       toast.error('Could not export PNG.');
+    } finally {
+      setIsExportingPng(false);
     }
   };
 
@@ -788,28 +868,89 @@ export default function DraftEditor({ demoMode = false }) {
   );
 
   const handleToggleTreadleLayer = useCallback((treadle) => {
-    const nextLayers = normalizeTreadleLayers(draft.treadleLayers, draft.treadles);
-    nextLayers[treadle] = nextLayers[treadle] === 'B' ? 'T' : 'B';
-    pushState({ ...draft, treadleLayers: nextLayers });
-  }, [draft, pushState]);
+    pushState((prev) => {
+      const count = prev.treadles || 0;
+      if (treadle < 0 || treadle >= count) return prev;
+      const nextLayers = normalizeTreadleLayers(prev.treadleLayers, count);
+      nextLayers[treadle] = nextLayers[treadle] === 'B' ? 'T' : 'B';
+      return { ...prev, treadleLayers: nextLayers };
+    });
+  }, [pushState]);
+
+  const handleReorderTreadles = useCallback((fromIndex, toIndex) => {
+    if (fromIndex === toIndex) return;
+    if (cp.mode !== null) cp.cancel();
+    pushState((prev) => {
+      const count = prev.treadles || 0;
+      if (fromIndex < 0 || toIndex < 0 || fromIndex >= count || toIndex >= count) return prev;
+      const normalizedTieUp = Array.from(
+        { length: count },
+        (_, t) => Array.from({ length: prev.shafts }, (_, s) => Boolean(prev.tieUp?.[t]?.[s]))
+      );
+      const normalizedStates = Array.from(
+        { length: count },
+        (_, t) => Array.from({ length: prev.shafts }, (_, s) => prev.tieUpStates?.[t]?.[s] || 0)
+      );
+      const normalizedLayers = normalizeTreadleLayers(prev.treadleLayers, count);
+      const nextTreadling = (prev.treadling || []).map((row) =>
+        moveArrayItem(
+          Array.from({ length: count }, (_, t) => Boolean(row?.[t])),
+          fromIndex,
+          toIndex
+        )
+      );
+      return {
+        ...prev,
+        tieUp: moveArrayItem(normalizedTieUp, fromIndex, toIndex),
+        tieUpStates: moveArrayItem(normalizedStates, fromIndex, toIndex),
+        treadleLayers: moveArrayItem(normalizedLayers, fromIndex, toIndex),
+        treadling: nextTreadling,
+      };
+    });
+  }, [cp, pushState]);
+
+  const handleCellDisplayModeChange = useCallback((nextMode) => {
+    const normalized = normalizeCellDisplayMode(nextMode);
+    setProjectNotes((prev) =>
+      normalizeCellDisplayMode(prev.cell_display_mode) === normalized
+        ? prev
+        : { ...prev, cell_display_mode: normalized }
+    );
+  }, []);
 
   const handleToggleDoubleWidth = useCallback(() => {
-    setProjectNotes((prev) => ({ ...prev, double_width: !prev.double_width }));
-  }, []);
+    const nextDw = !Boolean(projectNotes.double_width);
+    setProjectNotes((prev) => ({ ...prev, double_width: nextDw }));
+    pushState((prev) => ({ ...prev, doubleWidth: nextDw }));
+  }, [projectNotes.double_width, pushState]);
+
+  const handleUndo = useCallback(() => {
+    const restored = undo();
+    if (!restored) return;
+    if (typeof restored.doubleWidth === 'boolean') {
+      setProjectNotes((prev) =>
+        Boolean(prev.double_width) === restored.doubleWidth
+          ? prev
+          : { ...prev, double_width: restored.doubleWidth }
+      );
+    }
+  }, [undo]);
+
+  const handleRedo = useCallback(() => {
+    const restored = redo();
+    if (!restored) return;
+    if (typeof restored.doubleWidth === 'boolean') {
+      setProjectNotes((prev) =>
+        Boolean(prev.double_width) === restored.doubleWidth
+          ? prev
+          : { ...prev, double_width: restored.doubleWidth }
+      );
+    }
+  }, [redo]);
 
   const handleChangeFoldSide = useCallback((side) => {
     setProjectNotes((prev) => ({ ...prev, fold_side: side === 'right' ? 'right' : 'left' }));
   }, []);
-
-  const handleWarpColorChange = (index, color) => {
-    const next = { ...draft, warpColors: draft.warpColors.map((c, i) => i === index ? color : c) };
-    pushState(next);
-  };
-
-  const handleWeftColorChange = (index, color) => {
-    const next = { ...draft, weftColors: draft.weftColors.map((c, i) => i === index ? color : c) };
-    pushState(next);
-  };
 
   const handleFillAll = (target) => {
     const key = target === 'warp' ? 'warpColors' : 'weftColors';
@@ -911,6 +1052,101 @@ export default function DraftEditor({ demoMode = false }) {
     toast.success('Copied — tap the starting treadle to paste right');
   };
 
+  const handleCopyWarpColors = () => {
+    const ends = draft.warpEnds;
+    const mirroredWarpColors = Array.from(
+      { length: ends },
+      (_, col) => draft.warpColors?.[ends - 1 - col] || DEFAULT_WARP_COLOR
+    );
+    cp.copySelection(null, 'warpColors', mirroredWarpColors);
+    toast.success('Copied warp colors — tap a starting warp end or weft pick to paste');
+  };
+
+  const handleCopyWeftColors = () => {
+    const picks = draft.weftPicks;
+    const weftColors = Array.from(
+      { length: picks },
+      (_, pick) => draft.weftColors?.[pick] || DEFAULT_WEFT_COLOR
+    );
+    cp.copySelection(null, 'weftColors', weftColors);
+    toast.success('Copied weft colors — tap a starting weft pick or warp end to paste');
+  };
+
+  const handleWarpColorsPaste = useCallback(
+    (colIndex) => {
+      const copiedColors = cp.clipboard?.colors;
+      if (!Array.isArray(copiedColors) || !copiedColors.length) {
+        toast.error('Copy warp or weft colors first.');
+        return;
+      }
+      const ends = draft.warpEnds;
+      const startEnd = ends - 1 - colIndex;
+      if (!Number.isInteger(startEnd) || startEnd < 0 || startEnd >= ends) return;
+      const nextWarpColors = Array.from(
+        { length: ends },
+        (_, e) => draft.warpColors?.[e] || DEFAULT_WARP_COLOR
+      );
+      let applied = 0;
+      let clamped = false;
+      for (let offset = 0; offset < copiedColors.length; offset++) {
+        const targetEnd = startEnd + offset;
+        if (targetEnd < 0 || targetEnd >= ends) {
+          clamped = true;
+          continue;
+        }
+        if (copiedColors[offset]) {
+          nextWarpColors[targetEnd] = copiedColors[offset];
+        }
+        applied += 1;
+      }
+      pushState({ ...draft, warpColors: nextWarpColors });
+      toast.success(
+        clamped
+          ? `Pasted ${applied} of ${copiedColors.length} colors (clipped at edge)`
+          : `Pasted ${applied} ${applied === 1 ? 'color' : 'colors'}`,
+        { duration: 1000 }
+      );
+    },
+    [cp.clipboard, draft, pushState]
+  );
+
+  const handleWeftColorsPaste = useCallback(
+    (pickIndex) => {
+      const copiedColors = cp.clipboard?.colors;
+      if (!Array.isArray(copiedColors) || !copiedColors.length) {
+        toast.error('Copy warp or weft colors first.');
+        return;
+      }
+      const picks = draft.weftPicks;
+      if (!Number.isInteger(pickIndex) || pickIndex < 0 || pickIndex >= picks) return;
+      const nextWeftColors = Array.from(
+        { length: picks },
+        (_, p) => draft.weftColors?.[p] || DEFAULT_WEFT_COLOR
+      );
+      let applied = 0;
+      let clamped = false;
+      for (let offset = 0; offset < copiedColors.length; offset++) {
+        const targetPick = pickIndex + offset;
+        if (targetPick < 0 || targetPick >= picks) {
+          clamped = true;
+          continue;
+        }
+        if (copiedColors[offset]) {
+          nextWeftColors[targetPick] = copiedColors[offset];
+        }
+        applied += 1;
+      }
+      pushState({ ...draft, weftColors: nextWeftColors });
+      toast.success(
+        clamped
+          ? `Pasted ${applied} of ${copiedColors.length} colors (clipped at edge)`
+          : `Pasted ${applied} ${applied === 1 ? 'color' : 'colors'}`,
+        { duration: 1000 }
+      );
+    },
+    [cp.clipboard, draft, pushState]
+  );
+
   // The tapped end/pick/treadle starts the sequence; copied assignments and colors stay unchanged.
   const handleThreadingPaste = useCallback((row, col) => {
     if (!cp.clipboard) return;
@@ -990,7 +1226,8 @@ export default function DraftEditor({ demoMode = false }) {
     setLimitMessage('');
     setTitle(d.title || 'Untitled Draft');
     setNotes(d.notes || '');
-    setProjectNotes(projectNotesFromDraft(d));
+    const nextNotes = projectNotesFromDraft(d);
+    setProjectNotes(nextNotes);
     setSinkingShaft(!!d.sinking_shaft);
     setCountermarch(!!d.countermarch);
     setMultipleTreadles(!!d.multiple_treadles && !d.countermarch);
@@ -1000,6 +1237,7 @@ export default function DraftEditor({ demoMode = false }) {
       treadles: d.treadles || 6,
       warpEnds: d.warp_ends || 24,
       weftPicks: d.weft_picks || 24,
+      doubleWidth: Boolean(nextNotes.double_width),
       threading: d.threading || createEmptyGrid(d.warp_ends || 24, d.shafts || 4),
       tieUp: d.tie_up || createEmptyGrid(d.treadles || 6, d.shafts || 4),
       tieUpStates: d.countermarch_tie_up || createEmptyNumberGrid(d.treadles || 6, d.shafts || 4),
@@ -1065,17 +1303,20 @@ export default function DraftEditor({ demoMode = false }) {
     setDraftId(null);
     setTitle(t || 'Imported Draft');
     setNotes(n || '');
+    const nextDw = Boolean(importedDw ?? importedProjectNotes?.double_width);
     setProjectNotes({
       ...EMPTY_PROJECT_NOTES,
       ...(importedProjectNotes && typeof importedProjectNotes === 'object' ? importedProjectNotes : {}),
-      double_width: Boolean(importedDw ?? importedProjectNotes?.double_width),
+      double_width: nextDw,
       fold_side: (importedFold ?? importedProjectNotes?.fold_side) === 'right' ? 'right' : 'left',
+      cell_display_mode: normalizeCellDisplayMode(importedProjectNotes?.cell_display_mode),
     });
     setSinkingShaft(nextSinking);
     setCountermarch(nextCountermarch);
     setMultipleTreadles(nextMulti);
     pushState({
       ...state,
+      doubleWidth: nextDw,
       tieUpStates: normalizedTieUpStates,
       treadleLayers: normalizeTreadleLayers(state.treadleLayers, state.treadles),
       threadingBrackets: Array.isArray(state.threadingBrackets) ? state.threadingBrackets : [],
@@ -1087,7 +1328,8 @@ export default function DraftEditor({ demoMode = false }) {
   const handleRestoreRevision = (rev) => {
     setTitle(rev.title || 'Untitled Draft');
     setNotes(rev.notes || '');
-    setProjectNotes(projectNotesFromDraft(rev));
+    const nextNotes = projectNotesFromDraft(rev);
+    setProjectNotes(nextNotes);
     setSinkingShaft(!!rev.sinking_shaft);
     setCountermarch(!!rev.countermarch);
     setMultipleTreadles(!!rev.multiple_treadles && !rev.countermarch);
@@ -1096,6 +1338,7 @@ export default function DraftEditor({ demoMode = false }) {
       treadles: rev.treadles || 4,
       warpEnds: rev.warp_ends || 24,
       weftPicks: rev.weft_picks || 24,
+      doubleWidth: Boolean(nextNotes.double_width),
       threading: rev.threading || createEmptyGrid(rev.warp_ends || 24, rev.shafts || 4),
       tieUp: rev.tie_up || createEmptyGrid(rev.treadles || 4, rev.shafts || 4),
       tieUpStates: rev.countermarch_tie_up || createEmptyNumberGrid(rev.treadles || 4, rev.shafts || 4),
@@ -1280,7 +1523,10 @@ export default function DraftEditor({ demoMode = false }) {
     const turned = turnDraftState(draft, { countermarch, sinkingShaft });
     cp.cancel();
     setTurnDraftOpen(false);
-    pushState(turned);
+    pushState({
+      ...turned,
+      doubleWidth: Boolean(projectNotes.double_width),
+    });
     syncActiveColors(turned);
     if (turnedPreview.exceedsMaxShafts) {
       toast.warning('Turned draft exceeded 16 shafts and was capped at 16 shafts.');
@@ -1375,13 +1621,13 @@ export default function DraftEditor({ demoMode = false }) {
 
   useEffect(() => {
     const handler = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo(); }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); handleRedo(); }
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); handleSave(); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [undo, redo, handleSave]);
+  }, [handleUndo, handleRedo, handleSave]);
 
   // Threading display: transposed (rows=shafts, cols=warpEnds), flipped vertically
   const threadingDisplay = useMemo(() => {
@@ -1437,6 +1683,8 @@ export default function DraftEditor({ demoMode = false }) {
     () =>
       lengthNeeded({
         plannedLength: projectNotes.planned_length,
+        startFringe: projectNotes.outer_fringe_start,
+        endFringe: projectNotes.outer_fringe_end,
         fringe: projectNotes.fringe,
         loomWaste: projectNotes.loom_waste,
         takeUp: projectNotes.take_up,
@@ -1445,6 +1693,8 @@ export default function DraftEditor({ demoMode = false }) {
       }),
     [
       projectNotes.planned_length,
+      projectNotes.outer_fringe_start,
+      projectNotes.outer_fringe_end,
       projectNotes.fringe,
       projectNotes.loom_waste,
       projectNotes.take_up,
@@ -1526,8 +1776,11 @@ export default function DraftEditor({ demoMode = false }) {
     [draft.warpColors, draft.weftColors]
   );
 
+  const cellDisplayMode = normalizeCellDisplayMode(projectNotes.cell_display_mode);
+
   const layoutProps = {
-    draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom: safeZoom, barMode,
+    draft, threadingDisplay, tieUpDisplay, countermarchDisplay, cp, eraserMode, zoom: safeZoom,
+    cellDisplayMode,
     threadingBrackets,
     treadlingBrackets: draft.treadlingBrackets || [],
     treadlingRepeatParts: treadlingParts,
@@ -1550,10 +1803,14 @@ export default function DraftEditor({ demoMode = false }) {
     },
     countermarch,
     onToggleCountermarch: handleToggleCountermarch,
+    multipleTreadles,
+    onToggleMultipleTreadles: () => setMultipleTreadles((v) => !v),
     doubleWidth: Boolean(projectNotes.double_width),
+    onToggleDoubleWidth: handleToggleDoubleWidth,
     foldSide: projectNotes.fold_side === 'right' ? 'right' : 'left',
     treadleLayers: normalizedTreadleLayers,
     onToggleTreadleLayer: handleToggleTreadleLayer,
+    onReorderTreadles: handleReorderTreadles,
     onThreadingToggle: handleThreadingToggle,
     onTieUpToggle: handleTieUpToggle,
     onTreadlingToggle: handleTreadlingToggle,
@@ -1562,23 +1819,17 @@ export default function DraftEditor({ demoMode = false }) {
     onThreadingPaste: handleThreadingPaste,
     onTieUpPaste: handleTieUpPaste,
     onTreadlingPaste: handleTreadlingPaste,
-    onWarpColorChange: handleWarpColorChange,
-    onWeftColorChange: handleWeftColorChange,
+    onWarpColorsPaste: handleWarpColorsPaste,
+    onWeftColorsPaste: handleWeftColorsPaste,
     onPaintRange: handlePaintRange,
   };
 
-  const isSelectMode = cp.mode === 'selecting' || cp.mode === 'selected';
-  const isPasteMode = cp.mode === 'pasting';
-  const drawingActive = cp.mode === null && !eraserMode;
-  const copied = {
-    threading: { unit: 'warp ends', start: 'warp end', where: 'pastes left' },
-    treadling: { unit: 'weft picks', start: 'weft pick', where: 'pastes down' },
-    tieup: { unit: 'treadles', start: 'treadle', where: 'pastes right' },
-  }[cp.clipboard?.source];
   const copyAction = {
     threading: handleCopyThreading,
     treadling: handleCopyTreadling,
     tieup: handleCopyTieUp,
+    warpColors: handleCopyWarpColors,
+    weftColors: handleCopyWeftColors,
   }[cp.source];
 
   // While a saved draft is being laid out, the blank starting draft is never shown
@@ -1662,12 +1913,8 @@ export default function DraftEditor({ demoMode = false }) {
 
       <TartanSettModal
         open={settModalOpen}
-        onOpenChange={(open) => {
-          setSettModalOpen(open);
-          if (!open) setSettInitialPresetId('');
-        }}
+        onOpenChange={setSettModalOpen}
         initialConfig={projectNotes.sett_config}
-        initialPresetId={settInitialPresetId}
         warpEnds={draft.warpEnds}
         weftPicks={draft.weftPicks}
         warpColors={draft.warpColors}
@@ -1682,9 +1929,16 @@ export default function DraftEditor({ demoMode = false }) {
         onDeletePreset={demoMode ? undefined : handleDeleteSettPreset}
       />
 
+      <ExportPngDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        onExport={handleDownload}
+        isExporting={isExportingPng}
+      />
+
       <div className="max-w-7xl mx-auto space-y-4">
         <h1 className="sr-only">Project Fibre: Weave — Multi-Shaft Weaving Draft Editor</h1>
-        {/* Toolbar */}
+        {/* Header Bar */}
         <DraftToolbar
           title={title}
           onTitleChange={setTitle}
@@ -1692,19 +1946,12 @@ export default function DraftEditor({ demoMode = false }) {
           treadles={draft.treadles}
           warpEnds={draft.warpEnds}
           weftPicks={draft.weftPicks}
-          onSettingsChange={handleSettingsChange}
-          sinkingShaft={sinkingShaft}
-          countermarch={countermarch}
-          multipleTreadles={multipleTreadles}
-          onToggleSinkingShaft={() => setSinkingShaft((v) => !v)}
-          onToggleCountermarch={handleToggleCountermarch}
-          onToggleMultipleTreadles={() => setMultipleTreadles((v) => !v)}
-          onUndo={undo}
-          onRedo={redo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
           canUndo={canUndo}
           canRedo={canRedo}
           onSave={handleSave}
-          onDownload={handleDownload}
+          onDownload={handleOpenExportDialog}
           isSaving={saveMutation.isPending}
           draftId={demoMode ? null : draftId}
           demoMode={demoMode}
@@ -1756,270 +2003,124 @@ export default function DraftEditor({ demoMode = false }) {
           </div>
         )}
 
-        {/* Color + tool controls */}
-        <div className="manila-folder flex flex-wrap items-center gap-2 p-3 bg-card rounded-2xl border border-border shadow-sm">
-          <ColorPicker
-            color={activeWarpColor}
-            onChange={setActiveWarpColor}
-            label="Warp"
-            unit="ends"
-            onArmEffect={(effect) => setYarnBrush({ target: 'warp', ...effect })}
-            onFillAll={() => handleFillAll('warp')}
-            onCopyToBoth={() => handleCopyColorsToBoth('warp')}
-            onCopySequence={() => handleCopyColorSequence('warp')}
-            copySequenceLabel="Copy All Warp Colors to Weft"
-            swatches={activePalette?.colors}
-            swatchName={activePalette?.name}
-            onClearSwatches={() => setActivePalette(null)}
-          />
-          <ColorPicker
-            color={activeWeftColor}
-            onChange={setActiveWeftColor}
-            label="Weft"
-            unit="picks"
-            onArmEffect={(effect) => setYarnBrush({ target: 'weft', ...effect })}
-            onFillAll={() => handleFillAll('weft')}
-            onCopyToBoth={() => handleCopyColorsToBoth('weft')}
-            onCopySequence={() => handleCopyColorSequence('weft')}
-            copySequenceLabel="Copy All Weft Colors to Warp"
-            swatches={activePalette?.colors}
-            swatchName={activePalette?.name}
-            onClearSwatches={() => setActivePalette(null)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSettInitialPresetId('');
-              setSettModalOpen(true);
+        {/* Movable & Pinnable Editor Toolbar + Draft Canvas */}
+        <div
+          className={
+            toolbarDock === 'left'
+              ? 'flex flex-col md:flex-row md:items-start gap-4'
+              : toolbarDock === 'right'
+                ? 'flex flex-col md:flex-row-reverse md:items-start gap-4'
+                : 'flex flex-col gap-4'
+          }
+        >
+          <EditorToolsBar
+            dock={toolbarDock}
+            onDockChange={handleDockChange}
+            pinned={toolbarPinned}
+            onPinnedChange={handlePinnedChange}
+            demoMode={demoMode}
+            draft={draft}
+            title={title}
+            notes={notes}
+            user={user}
+            projectNotes={projectNotes}
+            draftId={draftId}
+            sinkingShaft={sinkingShaft}
+            countermarch={countermarch}
+            multipleTreadles={multipleTreadles}
+            onToggleSinkingShaft={() => {
+              const next = !sinkingShaft;
+              if (next) setCountermarch(false);
+              setSinkingShaft(next);
             }}
-            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
-          >
-            <Grid2X2 className="w-3.5 h-3.5" /> Warp &amp; Weft Color Sett
-          </Button>
-          {yarnBrush && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-              Drag across {yarnBrush.target === 'warp' ? 'warp ends' : 'weft picks'} to place {yarnBrush.mode === 'ombre' ? 'ombré' : 'marled'}
-              <button type="button" aria-label="Cancel yarn effect brush" onClick={() => setYarnBrush(null)} className="ml-1 text-destructive hover:underline">
-                <X className="w-3 h-3 inline" />
-              </button>
-            </span>
-          )}
-          {/* Color bar mode: paint directly, or tap an end for its own picker */}
-          <div className="flex items-center rounded-full border border-border p-0.5">
-            {['paint', 'picker'].map((m) => (
-              <button
-                key={m}
-                onClick={() => setBarMode(m)}
-                className={`rounded-full px-2.5 py-1 text-xs font-body font-medium capitalize transition-colors ${
-                  barMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-          <div className="h-5 w-px bg-border" />
-
-          <MultiTreadleToggle
-            checked={multipleTreadles}
-            onChange={() => setMultipleTreadles((v) => !v)}
-            disabled={countermarch}
-          />
-          <DoubleWidthToggle
-            checked={Boolean(projectNotes.double_width)}
-            onChange={handleToggleDoubleWidth}
-          />
-          {Boolean(projectNotes.double_width) && (
-            <FoldSideToggle
-              foldSide={projectNotes.fold_side === 'right' ? 'right' : 'left'}
-              onChange={handleChangeFoldSide}
-            />
-          )}
-          <div className="h-5 w-px bg-border" />
-
-          {/* Draw/Erase — first press always returns to drawing from Select or Paste */}
-          <Button
-            variant={drawingActive ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => {
-              if (cp.mode !== null) { cp.exitPaste(); setEraserMode(false); return; }
-              setEraserMode(e => !e);
+            onToggleCountermarch={handleToggleCountermarch}
+            onToggleMultipleTreadles={() => setMultipleTreadles((v) => !v)}
+            cellDisplayMode={cellDisplayMode}
+            onCellDisplayModeChange={handleCellDisplayModeChange}
+            onSettingsChange={handleSettingsChange}
+            activeWarpColor={activeWarpColor}
+            onWarpColorChange={setActiveWarpColor}
+            activeWeftColor={activeWeftColor}
+            onWeftColorChange={setActiveWeftColor}
+            yarnBrush={yarnBrush}
+            onArmYarnBrush={setYarnBrush}
+            onCancelYarnBrush={() => setYarnBrush(null)}
+            onFillAll={handleFillAll}
+            onCopyColorsToBoth={handleCopyColorsToBoth}
+            onCopyColorSequence={handleCopyColorSequence}
+            activePalette={activePalette}
+            onClearSwatches={() => setActivePalette(null)}
+            currentPalette={currentPalette}
+            onSelectPalette={handleSelectPalette}
+            onOpenSettModal={() => setSettModalOpen(true)}
+            onToggleDoubleWidth={handleToggleDoubleWidth}
+            onChangeFoldSide={handleChangeFoldSide}
+            eraserMode={eraserMode}
+            onToggleDrawOrErase={() => {
+              if (cp.mode !== null) {
+                cp.exitPaste();
+                setEraserMode(false);
+                return;
+              }
+              setEraserMode((e) => !e);
             }}
-            className={`rounded-full gap-1.5 ${eraserMode || drawingActive ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border-primary/30 text-primary hover:bg-primary/10'}`}
-          >
-            {eraserMode ? <Eraser className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-            {eraserMode ? 'Erasing' : 'Draw'}
-          </Button>
-
-          <div className="h-5 w-px bg-border" />
-
-          {/* Copy/Paste controls */}
-          {cp.mode === null && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setEraserMode(false); cp.startSelect(null); }}
-              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-            >
-              <MousePointer2 className="w-3.5 h-3.5" /> Select (copy/paste/repeat)
-            </Button>
-          )}
-
-          {cp.clipboard && cp.mode !== 'pasting' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setEraserMode(false); cp.startPaste(); }}
-              className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-            >
-              <ClipboardPaste className="w-3.5 h-3.5" /> Paste
-            </Button>
-          )}
-
-          {isSelectMode && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
-              <MousePointer2 className="w-3.5 h-3.5 text-primary" />
-              Drag across warp ends, weft picks or treadles to select…
-              {cp.mode === 'selected' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full gap-1 h-6 px-2 text-xs border-primary/40 text-primary"
-                  onClick={() => copyAction?.()}
-                >
-                  <Copy className="w-3 h-3" /> Copy
-                </Button>
-              )}
-              {cp.mode === 'selected' && repeatRange && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full gap-1 h-6 px-2 text-xs border-primary/40 text-primary"
-                  onClick={() => setRepeatOpen(true)}
-                >
-                  <Repeat className="w-3 h-3" /> Repeat
-                </Button>
-              )}
-              <button type="button" aria-label="Cancel selection" onClick={cp.cancel} className="ml-1 text-destructive hover:underline">
-                <X className="w-3 h-3 inline" />
-              </button>
-            </span>
-          )}
-
-          {isPasteMode && cp.clipboard && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground italic">
-              <ClipboardPaste className="w-3.5 h-3.5 text-primary" />
-              {cp.clipboard.assignments.length} {copied?.unit} copied — tap the starting {copied?.start} ({copied?.where})
-              <button type="button" aria-label="Cancel paste" onClick={cp.exitPaste} className="ml-1 text-destructive hover:underline">
-                <X className="w-3 h-3 inline" />
-              </button>
-            </span>
-          )}
-
-          <div className="h-5 w-px bg-border" />
-
-          {/* Zoom controls */}
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Zoom out" title="Zoom out" onClick={zoomOut} disabled={safeZoom <= ZOOM_LEVELS[0]} className="h-7 w-7">
-              <ZoomOut className="w-3.5 h-3.5" />
-            </Button>
-            <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground w-11 text-center">
-              {Math.round(safeZoom * 100)}%
-            </span>
-            <Button variant="ghost" size="icon" aria-label="Zoom in" title="Zoom in" onClick={zoomIn} disabled={safeZoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} className="h-7 w-7">
-              <ZoomIn className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-
-          <div className="h-5 w-px bg-border" />
-          <DrawMenu
+            cp={cp}
+            onStartSelect={() => {
+              setEraserMode(false);
+              cp.startSelect(null);
+            }}
+            onStartPaste={() => {
+              setEraserMode(false);
+              cp.startPaste();
+            }}
+            copyAction={copyAction}
+            repeatRange={repeatRange}
+            onOpenRepeat={() => setRepeatOpen(true)}
+            safeZoom={safeZoom}
+            minZoom={ZOOM_LEVELS[0]}
+            maxZoom={ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+            onZoomIn={zoomIn}
+            onZoomOut={zoomOut}
             onStraightThreading={applyThreadingStraight}
             onPointThreading={applyThreadingPoint}
             onStraightTreadling={applyTreadlingStraight}
             onPointTreadling={applyTreadlingPoint}
+            onOpenTurnDraft={() => setTurnDraftOpen(true)}
+            onOpenMirrorDraft={() => setMirrorDraftOpen(true)}
+            onLoadDraft={handleLoadDraft}
+            onImport={handleImport}
+            onOpenDraftFile={handleOpenDraftFile}
+            onRestoreRevision={handleRestoreRevision}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setTurnDraftOpen(true)}
-            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap"
-          >
-            <RotateCw className="w-3.5 h-3.5" /> Turn Draft
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setMirrorDraftOpen(true)}
-            className="rounded-full gap-1.5 border-primary/30 text-primary hover:bg-primary/10 whitespace-nowrap shrink-0"
-          >
-            <FlipHorizontal2 className="w-3.5 h-3.5" /> Mirror / Flip
-          </Button>
-          {!demoMode && (
-            <>
-              <div className="h-5 w-px bg-border" />
-              <PaletteManager
-                currentPalette={currentPalette}
-                activePaletteKey={activePalette?.id || activePalette?.name || '__default__'}
-                onSelectPalette={handleSelectPalette}
-              />
-              <SavedDrafts onLoad={handleLoadDraft} />
-              <DraftFileMenu
-                draft={draft}
-                title={title}
-                notes={notes}
-                author={user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''}
-                projectNotes={projectNotes}
-                sinkingShaft={sinkingShaft}
-                countermarch={countermarch}
-                multipleTreadles={multipleTreadles}
-                onImport={handleImport}
-                onOpenFile={handleOpenDraftFile}
-              />
-              <DraftHistory draftId={draftId} onRestore={handleRestoreRevision} />
-            </>
-          )}
-          <div className="h-5 w-px bg-border" />
-          <Button
-            size="sm"
-            onClick={() => setNewDraftOpen(true)}
-            className="rounded-full gap-1.5 bg-primary hover:bg-primary/90"
-          >
-            <Plus className="w-3.5 h-3.5" /> New
-          </Button>
-          <HelpDialog defaultTab="drafting" />
-        </div>
 
-        {/* Draft area — scrollable + layout-accurate zoom wrapper so zooming out never clips or hides the draft */}
-        <div className="manila-folder bg-card rounded-2xl border border-border shadow-sm">
-          <div
-            ref={scrollRef}
-            className="overflow-auto rounded-2xl"
-            style={{ touchAction: 'pan-x pan-y' }}
-          >
+          {/* Draft area — scrollable + layout-accurate zoom wrapper so zooming out never clips or hides the draft */}
+          <div className="manila-folder manila-folder-titled bg-card rounded-2xl border border-border shadow-sm min-w-0 flex-1">
+            <ManilaFolderTab>Draft pattern</ManilaFolderTab>
             <div
-              style={{
-                width: draftNatSize.w > 0 ? Math.max(1, Math.ceil(draftNatSize.w * safeZoom)) : undefined,
-                height: draftNatSize.h > 0 ? Math.max(1, Math.ceil(draftNatSize.h * safeZoom)) : undefined,
-                minHeight: '100px',
-                position: 'relative',
-              }}
+              ref={scrollRef}
+              className="overflow-auto rounded-2xl"
+              style={{ touchAction: 'pan-x pan-y' }}
             >
               <div
-                ref={draftRef}
                 style={{
-                  transform: `scale(${safeZoom})`,
-                  transformOrigin: 'top left',
-                  padding: '24px',
-                  width: 'max-content',
+                  width: draftNatSize.w > 0 ? Math.max(1, Math.ceil(draftNatSize.w * safeZoom)) : undefined,
+                  height: draftNatSize.h > 0 ? Math.max(1, Math.ceil(draftNatSize.h * safeZoom)) : undefined,
+                  minHeight: '100px',
                   position: 'relative',
                 }}
               >
-                <DraftLayout {...layoutProps} />
+                <div
+                  ref={draftRef}
+                  style={{
+                    transform: `scale(${safeZoom})`,
+                    transformOrigin: 'top left',
+                    padding: '24px',
+                    width: 'max-content',
+                    position: 'relative',
+                  }}
+                >
+                  <DraftLayout {...layoutProps} />
+                </div>
               </div>
             </div>
           </div>
@@ -2033,7 +2134,19 @@ export default function DraftEditor({ demoMode = false }) {
           <ProjectNotesPanel
             title={title}
             projectNotes={projectNotes}
-            onChange={(key, value) => setProjectNotes((prev) => ({ ...prev, [key]: value }))}
+            onChange={(key, value) => {
+              setProjectNotes((prev) => ({
+                ...prev,
+                [key]: value,
+                ...(key === 'outer_fringe_start' || key === 'outer_fringe_end' ? { fringe: '' } : {}),
+              }));
+              if (key === 'double_width') {
+                const boolVal = Boolean(value);
+                pushState((prev) =>
+                  Boolean(prev.doubleWidth) === boolVal ? prev : { ...prev, doubleWidth: boolVal }
+                );
+              }
+            }}
             onYarnChange={(color, key, value) => setProjectNotes((prev) => {
               const list = [...(prev.yarn_details || [])];
               const target = normalizeYarnColor(color);
@@ -2054,10 +2167,6 @@ export default function DraftEditor({ demoMode = false }) {
             demoMode={demoMode}
             demoResetKey={demoResetKey}
             settPresets={settPresets}
-            onOpenSettGenerator={(presetId) => {
-              setSettInitialPresetId(presetId || '');
-              setSettModalOpen(true);
-            }}
           />
         </ErrorBoundary>
 

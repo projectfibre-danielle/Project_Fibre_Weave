@@ -8,6 +8,12 @@ const num = (value) => {
 
 export const LENGTH_UNITS = ['in', 'cm'];
 export const TAKE_UP_MODES = ['percent', 'in', 'cm'];
+export const CELL_DISPLAY_MODES = ['box', 'number', 'x'];
+
+export function normalizeCellDisplayMode(value) {
+  if (value === 'number' || value === 'x') return value;
+  return 'box';
+}
 export const METERS_PER_YARD = 0.9144;
 export const CM_PER_INCH = 2.54;
 export const INCHES_PER_YARD = 36;
@@ -54,13 +60,93 @@ export function formatLength(value, units = 'in', digits = 1) {
   return `${n.toFixed(digits)} ${unitLabel(units)}`;
 }
 
-// Needed Finished Length plus (Fringe * 2) plus loom waste, plus take up applied to woven length + waste.
-export function lengthNeeded({ plannedLength, fringe, loomWaste, takeUp, takeUpMode = 'percent', units = 'in' }) {
+export function resolveStartEndFringe(source = {}) {
+  const rawStart = source?.outer_fringe_start ?? source?.start_fringe;
+  const rawEnd = source?.outer_fringe_end ?? source?.end_fringe;
+  const hasExplicitStart = rawStart !== '' && rawStart != null;
+  const hasExplicitEnd = rawEnd !== '' && rawEnd != null;
+  const hasAnyExplicit = hasExplicitStart || hasExplicitEnd;
+  const legacyFringe = Math.max(0, num(source?.fringe) || 0);
+  const startFringe = Math.max(0, hasAnyExplicit ? (num(rawStart) || 0) : legacyFringe);
+  const endFringe = Math.max(0, hasAnyExplicit ? (num(rawEnd) || 0) : legacyFringe);
+  return {
+    startFringe,
+    endFringe,
+    fringeTotal: startFringe + endFringe,
+    hasExplicit: hasAnyExplicit,
+  };
+}
+
+export function resolveFixedGapLength(source = {}) {
+  const mode = source?.divider_mode;
+  const base = Math.max(0, num(source?.divider_length) || 0);
+  if (mode === 'none') return 0;
+  if (mode === 'cut_fringe') return base * 2;
+  if (mode === 'custom') {
+    const rawMultiplier = num(source?.divider_multiplier);
+    const mult = Math.max(0, rawMultiplier !== null ? rawMultiplier : 2);
+    return base * mult;
+  }
+  return base;
+}
+
+export function migrateLegacyProjectNotes(raw = {}) {
+  if (!raw || typeof raw !== 'object') return raw;
+  const next = { ...raw };
+
+  const hasExplicitStart = next.outer_fringe_start !== '' && next.outer_fringe_start != null;
+  const hasExplicitEnd = next.outer_fringe_end !== '' && next.outer_fringe_end != null;
+  const hasLegacyFringe = next.fringe !== '' && next.fringe != null;
+  if (!hasExplicitStart && !hasExplicitEnd && hasLegacyFringe) {
+    next.outer_fringe_start = String(next.fringe);
+    next.outer_fringe_end = String(next.fringe);
+  }
+  if ('fringe' in next) {
+    next.fringe = '';
+  }
+
+  const legacyMode = next.divider_mode;
+  if (legacyMode === 'none') {
+    next.divider_mode = 'fixed';
+    next.divider_length = '0';
+  } else if (legacyMode === 'cut_fringe' || legacyMode === 'custom') {
+    const resolvedGap = resolveFixedGapLength(next);
+    next.divider_mode = 'fixed';
+    next.divider_length =
+      next.divider_length !== '' && next.divider_length != null
+        ? String(Math.round(resolvedGap * 1000) / 1000)
+        : '';
+  } else {
+    next.divider_mode = 'fixed';
+  }
+  delete next.divider_multiplier;
+  if ('cell_display_mode' in next) {
+    next.cell_display_mode = normalizeCellDisplayMode(next.cell_display_mode);
+  }
+
+  return next;
+}
+
+// Needed Finished Length plus Start fringe plus End fringe plus loom waste, plus take up applied to woven length + waste.
+export function lengthNeeded({
+  plannedLength,
+  startFringe,
+  endFringe,
+  fringe,
+  loomWaste,
+  takeUp,
+  takeUpMode = 'percent',
+  units = 'in',
+}) {
   const woven = num(plannedLength);
   if (woven === null || woven <= 0) return null;
   const waste = num(loomWaste) || 0;
-  const fringeEach = Math.max(0, num(fringe) || 0);
-  const fringeTotal = fringeEach * 2;
+  const { startFringe: resolvedStart, endFringe: resolvedEnd, fringeTotal } =
+    resolveStartEndFringe({
+      outer_fringe_start: startFringe,
+      outer_fringe_end: endFringe,
+      fringe,
+    });
   const base = woven + waste;
   const entered = num(takeUp) || 0;
   // A percentage grows with the length; a fixed take up is entered in inches or cm.
@@ -75,7 +161,9 @@ export function lengthNeeded({ plannedLength, fringe, loomWaste, takeUp, takeUpM
     inches: toInches(total, units),
     cm: toCm(total, units),
     woven,
-    fringeEach,
+    startFringe: resolvedStart,
+    endFringe: resolvedEnd,
+    fringeEach: resolvedStart,
     fringeTotal,
     waste,
     takeUp: takeUpAmount,
@@ -125,13 +213,10 @@ export function treadlingRepeatPlan({ ppi, lengthValue, lengthInches, weftPicks,
   return { total, full, partial: total - full };
 }
 
-export const DIVIDER_MODES = ['none', 'fixed', 'cut_fringe', 'custom'];
+export const DIVIDER_MODES = ['fixed'];
 
 export const DIVIDER_MODE_LABELS = {
-  none: 'None',
-  fixed: 'Fixed gap',
-  cut_fringe: 'Cut & fringe (×2)',
-  custom: 'Custom multiplier',
+  fixed: 'Fixed gap length between projects',
 };
 
 let projectSeq = 0;
@@ -197,28 +282,16 @@ export function computeMultiProjectPlan({
     : 'percent';
   const waste = Math.max(0, num(projectNotes.loom_waste) || 0);
 
-  // Outer fringe falls back to legacy single-project `fringe` only when empty/unset.
-  const hasExplicitStart = projectNotes.outer_fringe_start !== '' && projectNotes.outer_fringe_start != null;
-  const hasExplicitEnd = projectNotes.outer_fringe_end !== '' && projectNotes.outer_fringe_end != null;
-  const legacyFringe = Math.max(0, num(projectNotes.fringe) || 0);
-  const outerStart = Math.max(0, hasExplicitStart ? (num(projectNotes.outer_fringe_start) || 0) : legacyFringe);
-  const outerEnd = Math.max(0, hasExplicitEnd ? (num(projectNotes.outer_fringe_end) || 0) : legacyFringe);
-  const outerFringeTotal = outerStart + outerEnd;
+  // Start fringe & End fringe fall back cleanly to legacy `fringe` only when both are unset.
+  const {
+    startFringe: outerStart,
+    endFringe: outerEnd,
+    fringeTotal: outerFringeTotal,
+  } = resolveStartEndFringe(projectNotes);
 
-  const dividerMode = DIVIDER_MODES.includes(projectNotes.divider_mode)
-    ? projectNotes.divider_mode
-    : 'cut_fringe';
-  const dividerBase = Math.max(0, num(projectNotes.divider_length) || 0);
-  const rawMultiplier = num(projectNotes.divider_multiplier);
-  const dividerMultiplier =
-    dividerMode === 'none'
-      ? 0
-      : dividerMode === 'fixed'
-        ? 1
-        : dividerMode === 'cut_fringe'
-          ? 2
-          : Math.max(0, rawMultiplier !== null ? rawMultiplier : 2);
-  const dividerPerSeam = dividerMode === 'none' ? 0 : dividerBase * dividerMultiplier;
+  // Strictly fixed gap between items: (N - 1) * fixedGapLength (0 at start and end of warp).
+  const fixedGapLength = resolveFixedGapLength(projectNotes);
+  const dividerPerSeam = fixedGapLength;
 
   const rawList = Array.isArray(projectNotes.warp_projects) ? projectNotes.warp_projects : [];
   const projects = rawList.map((raw, index) => {
@@ -263,7 +336,7 @@ export function computeMultiProjectPlan({
     const totalTakeUp = takeUpPerPiece * quantity;
     const totalWovenWithTakeUp = wovenWithTakeUpPerPiece * quantity;
     const internalSeams = Math.max(0, quantity - 1);
-    const internalDividerTotal = internalSeams * dividerPerSeam;
+    const internalDividerTotal = internalSeams * fixedGapLength;
 
     return {
       index,
@@ -290,8 +363,8 @@ export function computeMultiProjectPlan({
       totalPicks,
       internalSeams,
       internalDividerTotal,
-      spaceBefore: index === 0 ? outerStart : dividerPerSeam,
-      spaceAfter: index === rawList.length - 1 ? outerEnd : dividerPerSeam,
+      spaceBefore: index === 0 ? outerStart : fixedGapLength,
+      spaceAfter: index === rawList.length - 1 ? outerEnd : fixedGapLength,
       notes: String(raw.notes || ''),
       raw,
     };
@@ -299,7 +372,7 @@ export function computeMultiProjectPlan({
 
   const totalPieces = projects.reduce((sum, p) => sum + p.quantity, 0);
   const seamCount = Math.max(0, totalPieces - 1);
-  const dividerTotal = seamCount * dividerPerSeam;
+  const dividerTotal = seamCount * fixedGapLength;
   const totalWoven = projects.reduce((sum, p) => sum + p.totalWoven, 0);
   const totalTakeUp = projects.reduce((sum, p) => sum + p.totalTakeUp, 0);
   const totalWovenWithTakeUp = projects.reduce((sum, p) => sum + p.totalWovenWithTakeUp, 0);
@@ -315,10 +388,14 @@ export function computeMultiProjectPlan({
         inches: toInches(totalWarpLength, units),
         cm: toCm(totalWarpLength, units),
         woven: totalWoven,
+        startFringe: outerStart,
+        endFringe: outerEnd,
         fringeEach: outerStart,
         fringeTotal: outerFringeTotal,
         outerStart,
         outerEnd,
+        fixedGapLength,
+        gapCount: seamCount,
         dividerTotal,
         waste,
         takeUp: totalTakeUp,
@@ -334,12 +411,13 @@ export function computeMultiProjectPlan({
     projectCount: projects.length,
     totalPieces,
     seamCount,
+    gapCount: seamCount,
     outerStart,
     outerEnd,
     outerFringeTotal,
-    dividerMode,
-    dividerBase,
-    dividerMultiplier,
+    dividerMode: 'fixed',
+    fixedGapLength,
+    dividerBase: fixedGapLength,
     dividerPerSeam,
     dividerTotal,
     waste,
