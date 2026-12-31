@@ -424,10 +424,8 @@ export default function Library() {
           )}
         </section>
 
-        <section
-          className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6 [content-visibility:auto] [contain-intrinsic-size:auto_280px]"
-        >
-          <ManilaFolderTab>Completed projects</ManilaFolderTab>
+        <section className="manila-folder manila-folder-titled rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+          <ManilaFolderTab>Finished Projects</ManilaFolderTab>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
               Finished weaves with wet-finishing note cards, shrinkage, total take-up, and yarn stash deductions.
