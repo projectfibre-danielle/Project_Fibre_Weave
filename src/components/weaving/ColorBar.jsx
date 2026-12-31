@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import useViewportWindow from '@/hooks/useViewportWindow';
+import { parseYarnEffect } from '@/lib/yarnEffects';
 
 const CELL = 18;
 const MAX_CANVAS_DIM_PX = 4096;
@@ -11,6 +12,34 @@ function resolveCssColor(raw, rootStyle, fallback) {
     rootStyle.getPropertyValue(name).trim()
   );
   return resolved.trim() || fallback;
+}
+
+function fillYarnCell(ctx, x, y, w, h, raw, rootStyle, fallback) {
+  const resolved = resolveCssColor(raw, rootStyle, fallback);
+  const effect = parseYarnEffect(resolved);
+  if (effect.mode === 'marled') {
+    // Seamless diagonal split matching linear-gradient(135deg, A 0 50%, B 50% 100%)
+    ctx.fillStyle = effect.colorA;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = effect.colorB;
+    ctx.beginPath();
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  if (effect.mode === 'ombre') {
+    const grad = ctx.createLinearGradient(x, y, x + w, y);
+    grad.addColorStop(0, effect.colorA);
+    grad.addColorStop(1, effect.colorB);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  ctx.fillStyle = resolved;
+  ctx.fillRect(x, y, w, h);
 }
 
 const ColorBar = memo(function ColorBar({
@@ -211,8 +240,7 @@ const ColorBar = memo(function ColorBar({
       const w = x1 - x0;
       const h = y1 - y0;
 
-      ctx.fillStyle = resolveCssColor(colors[i], rootStyle, '#2d1f3d');
-      ctx.fillRect(x0, y0, w, h);
+      fillYarnCell(ctx, x0, y0, w, h, colors[i], rootStyle, '#2d1f3d');
 
       // Sleek subtle divider between adjacent yarn ends/picks
       if (showDivider && i < count - 1) {

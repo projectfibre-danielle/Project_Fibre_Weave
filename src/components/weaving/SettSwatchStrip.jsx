@@ -58,7 +58,7 @@ export default function SettSwatchStrip({
             className="h-full shrink-0"
             style={{
               width: `${(block.count / total) * 100}%`,
-              backgroundColor: block.color,
+              background: block.color,
             }}
           />
         ))}

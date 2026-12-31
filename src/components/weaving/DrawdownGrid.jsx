@@ -1,10 +1,37 @@
 import React, { memo, useEffect, useMemo, useRef } from 'react';
 import { computeDrawdownData } from '@/lib/drawdown';
 import useViewportWindow from '@/hooks/useViewportWindow';
+import { parseYarnEffect } from '@/lib/yarnEffects';
 
 const CELL = 18;
 // Keep the single viewport canvas safely inside desktop & iPad Safari pixel limits.
 const MAX_CANVAS_DIM_PX = 4096;
+
+function fillYarnEffectCell(ctx, x, y, w, h, effect, fallback) {
+  if (effect.mode === 'marled') {
+    // Seamless diagonal split matching linear-gradient(135deg, A 0 50%, B 50% 100%)
+    ctx.fillStyle = effect.colorA;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = effect.colorB;
+    ctx.beginPath();
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  if (effect.mode === 'ombre') {
+    const grad = ctx.createLinearGradient(x, y, x + w, y);
+    grad.addColorStop(0, effect.colorA);
+    grad.addColorStop(1, effect.colorB);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  ctx.fillStyle = fallback || effect.colorA;
+  ctx.fillRect(x, y, w, h);
+}
 
 const LayerCells = memo(function LayerCells({
   rowsData,
@@ -73,13 +100,24 @@ const LayerCells = memo(function LayerCells({
 
     const cellPx = CELL * scale;
 
-    // Fill yarn color runs snapped to integer device pixels (zero sub-pixel seams or blur)
+    // Fill yarn color runs snapped to integer device pixels (zero sub-pixel seams or blur).
+    // Marled & ombré CSS gradients are drawn per-cell using Canvas primitives because
+    // ctx.fillStyle ignores CSS linear-gradient() strings.
+    const effectCache = new Map();
+    const getEffect = (raw) => {
+      if (effectCache.has(raw)) return effectCache.get(raw);
+      const parsed = parseYarnEffect(raw);
+      effectCache.set(raw, parsed);
+      return parsed;
+    };
+
     for (let lr = 0; lr < rowLen; lr++) {
       const gr = view.startRow + lr;
       const row = rowsData[gr];
       if (!row) continue;
       const pick = pickIndices[gr];
       const weftFallback = weftColors[pick] || '#e8b4c8';
+      const weftEffect = getEffect(weftFallback);
       const y0 = Math.round(lr * cellPx);
       const y1 = Math.round((lr + 1) * cellPx);
       const h = y1 - y0;
@@ -87,27 +125,36 @@ const LayerCells = memo(function LayerCells({
 
       let runColor = null;
       let runStart = 0;
+      const flushRun = (endLc) => {
+        if (runColor === null) return;
+        const x0 = Math.round(runStart * cellPx);
+        const x1 = Math.round(endLc * cellPx);
+        ctx.fillStyle = runColor;
+        ctx.fillRect(x0, y0, x1 - x0, h);
+        runColor = null;
+      };
+
       for (let lc = 0; lc < colLen; lc++) {
         const gc = view.startCol + lc;
         const warpUp = row[gc];
         const end = endIndices[gc];
-        const color = warpUp ? (warpColors[end] || '#2d1f3d') : weftFallback;
-        if (color === runColor) continue;
-        if (runColor !== null) {
-          const x0 = Math.round(runStart * cellPx);
-          const x1 = Math.round(lc * cellPx);
-          ctx.fillStyle = runColor;
-          ctx.fillRect(x0, y0, x1 - x0, h);
+        const rawColor = warpUp ? (warpColors[end] || '#2d1f3d') : weftFallback;
+        const effect = warpUp ? getEffect(rawColor) : weftEffect;
+
+        if (effect.mode !== 'solid') {
+          flushRun(lc);
+          const x0 = Math.round(lc * cellPx);
+          const x1 = Math.round((lc + 1) * cellPx);
+          fillYarnEffectCell(ctx, x0, y0, x1 - x0, h, effect, rawColor);
+          continue;
         }
-        runColor = color;
+
+        if (rawColor === runColor) continue;
+        flushRun(lc);
+        runColor = rawColor;
         runStart = lc;
       }
-      if (runColor !== null) {
-        const x0 = Math.round(runStart * cellPx);
-        const x1 = Math.round(colLen * cellPx);
-        ctx.fillStyle = runColor;
-        ctx.fillRect(x0, y0, x1 - x0, h);
-      }
+      flushRun(colLen);
     }
 
     // Sleek, low-contrast woven-float edges only when cells are large enough on screen (>= 7 CSS px)
