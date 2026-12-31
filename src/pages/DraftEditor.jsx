@@ -952,11 +952,14 @@ export default function DraftEditor({ demoMode = false }) {
     setProjectNotes((prev) => ({ ...prev, fold_side: side === 'right' ? 'right' : 'left' }));
   }, []);
 
-  const handleFillAll = (target) => {
+  const handleFillAll = (target, effectOverride = null) => {
     const key = target === 'warp' ? 'warpColors' : 'weftColors';
     const count = target === 'warp' ? draft.warpEnds : draft.weftPicks;
     const color = target === 'warp' ? activeWarpColor : activeWeftColor;
-    const effect = parseYarnEffect(color);
+    const effect =
+      effectOverride && effectOverride.mode && effectOverride.mode !== 'solid'
+        ? effectOverride
+        : parseYarnEffect(color);
     let nextColors;
     if (effect.mode === 'ombre') {
       const grad = ombreColors(effect.colorA, effect.colorB, count);

@@ -186,6 +186,7 @@ export default function ColorPicker({
             </div>
 
             <Button
+              type="button"
               className="rounded-full w-full h-8"
               onClick={() => {
                 onArmEffect({ mode, colorA: primaryHex, colorB: secondColor });
@@ -194,8 +195,21 @@ export default function ColorPicker({
             >
               Place on {label.toLowerCase()} ✨
             </Button>
+            {onFillAll && (
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-full w-full h-8 border-primary/30 text-primary hover:bg-primary/10"
+                onClick={() => {
+                  onFillAll({ mode, colorA: primaryHex, colorB: secondColor });
+                  setOpen(false);
+                }}
+              >
+                Fill all {unit}
+              </Button>
+            )}
             <p className="text-[11px] font-body text-muted-foreground italic">
-              Then drag across the {unit} where you want it — it fills exactly that span.
+              Use &ldquo;Fill all {unit}&rdquo; to apply right away, or tap &ldquo;Place on {label.toLowerCase()}&rdquo; and drag across the {unit} you want.
             </p>
           </div>
         )}

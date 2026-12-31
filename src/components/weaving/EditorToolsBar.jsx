@@ -238,7 +238,7 @@ export default function EditorToolsBar({
             label="Warp"
             unit="ends"
             onArmEffect={(effect) => onArmYarnBrush?.({ target: 'warp', ...effect })}
-            onFillAll={() => onFillAll?.('warp')}
+            onFillAll={(effect) => onFillAll?.('warp', effect)}
             onCopyToBoth={() => onCopyColorsToBoth?.('warp')}
             onCopySequence={() => onCopyColorSequence?.('warp')}
             copySequenceLabel="Copy All Warp Colors to Weft"
@@ -252,7 +252,7 @@ export default function EditorToolsBar({
             label="Weft"
             unit="picks"
             onArmEffect={(effect) => onArmYarnBrush?.({ target: 'weft', ...effect })}
-            onFillAll={() => onFillAll?.('weft')}
+            onFillAll={(effect) => onFillAll?.('weft', effect)}
             onCopyToBoth={() => onCopyColorsToBoth?.('weft')}
             onCopySequence={() => onCopyColorSequence?.('weft')}
             copySequenceLabel="Copy All Weft Colors to Warp"
