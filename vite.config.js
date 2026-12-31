@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const appVersion =
   process.env.VITE_APP_VERSION ||
-  (pkg.version && pkg.version !== '0.0.0' ? pkg.version : '1.4.0');
+  (pkg.version && pkg.version !== '0.0.0' ? pkg.version : '1.5.0');
 
 const rawBuildDate = process.env.VITE_APP_BUILD_DATE || process.env.APP_BUILD_DATE;
 const now = new Date();
